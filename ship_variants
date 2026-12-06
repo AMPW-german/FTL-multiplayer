@@ -1,0 +1,11 @@
+$ python3 tools/hybrid_ships.py cache/art.log
+Traceback (most recent call last):
+  File "C:\Users\AMPW\source\repos\chonkestrel\tools\hybrid_ships.py", line 1233, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\AMPW\source\repos\chonkestrel\tools\hybrid_ships.py", line 1198, in main
+    dat = Dat(sys.argv[1])
+  File "C:\Users\AMPW\source\repos\chonkestrel\tools\ship_variants.py", line 275, in __init__
+    self.files[table[name_offset:table.index(b"\0", name_offset)].decode()] = (offset, size)
+                                 ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+ValueError: subsection not found

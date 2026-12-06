@@ -1,0 +1,589 @@
+package xyz.znix.xftl.coop.server
+
+import xyz.znix.xftl.Ship
+import xyz.znix.xftl.crew.AbstractCrew
+import xyz.znix.xftl.crew.LivingCrew
+import xyz.znix.xftl.coop.protocol.CampaignChoice
+import xyz.znix.xftl.coop.protocol.CoopCommandKind
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.SeatResources
+import xyz.znix.xftl.coop.protocol.StoreOfferKind
+import xyz.znix.xftl.game.DialogueWindow
+import xyz.znix.xftl.game.HeadlessEventSnapshot
+import xyz.znix.xftl.game.InGameState
+import xyz.znix.xftl.game.Resource
+import xyz.znix.xftl.game.StoreData
+import xyz.znix.xftl.layout.Room
+import xyz.znix.xftl.math.RoomPoint
+import xyz.znix.xftl.sector.Beacon
+import xyz.znix.xftl.sector.Event
+import xyz.znix.xftl.sector.GameMap
+import xyz.znix.xftl.systems.MainSystem
+import xyz.znix.xftl.systems.Teleporter
+import xyz.znix.xftl.augments.AugmentBlueprint
+import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
+import xyz.znix.xftl.weapons.DroneBlueprint
+import xyz.znix.xftl.weapons.IRoomTargetingWeapon
+import java.util.IdentityHashMap
+
+enum class SimulationHold {
+    TACTICAL,
+    CAMPAIGN,
+    EVENT,
+    RECONNECT,
+}
+
+data class BattleCrewSnapshot(
+    val id: Long,
+    val ownerShipId: Long?,
+    val roomId: Int,
+    val name: String,
+    val race: String,
+    val health: Float,
+    val isDead: Boolean,
+)
+
+data class BattleShipSnapshot(
+    val id: Long,
+    val blueprintId: String,
+    val hull: Float,
+    val maxHull: Float,
+    val hostile: Boolean,
+    val ally: Boolean,
+    val rooms: List<BattleRoomSnapshot>,
+    val systems: List<BattleSystemSnapshot>,
+    val crew: List<BattleCrewSnapshot>,
+    val ownerSeatId: Int?,
+)
+
+data class BattleRoomSnapshot(val id: Long, val localRoomId: Int, val systemId: Long?)
+
+data class BattleSystemSnapshot(
+    val id: Long,
+    val name: String,
+    val selectedPower: Int,
+    val maximumPower: Int,
+)
+
+data class BattleSnapshot(
+    val encounterId: Long,
+    val tick: Long,
+    val phase: String,
+    val ships: List<BattleShipSnapshot>,
+)
+
+class HeadlessBattleRuntime(
+    val game: InGameState,
+    private val maxCatchUpTicks: Int = 4,
+    seatShips: Map<Int, Ship> = mapOf(1 to game.player),
+) {
+    private val seatShips = seatShips.toMutableMap()
+    private val stepSeconds = 1.0 / TICKS_PER_SECOND
+    private val entityIds = IdentityHashMap<Any, Long>()
+    private val roomsById = HashMap<Long, Room>()
+    private val crewsById = HashMap<Long, LivingCrew>()
+    private val systemsById = HashMap<Long, MainSystem>()
+    private val holds = mutableSetOf<SimulationHold>()
+    private var routeTargets: Map<String, RouteTarget> = emptyMap()
+    private var activeEventWindow: DialogueWindow? = null
+    private var eventRevision = 0L
+    private var accumulator = 0.0
+    private var nextEntityId = 1L
+
+    var tick: Long = 0
+        private set
+
+    init {
+        require(maxCatchUpTicks > 0)
+        require(game.shipUI == null) { "Headless runtime cannot own a desktop ship UI" }
+        require(seatShips.values.any { it === game.player })
+        require(seatShips.keys.all { it in 1..3 } && seatShips.values.distinctBy { System.identityHashCode(it) }.size == seatShips.size)
+        game.setHeadlessEventHandler { event, seed -> openHeadlessEvent(event, seed) }
+    }
+
+    fun setHold(hold: SimulationHold, enabled: Boolean) {
+        if (enabled)
+            holds += hold
+        else
+            holds -= hold
+        if (holds.isNotEmpty())
+            accumulator = 0.0
+    }
+
+    fun removeSeat(seatId: Int) {
+        val departingShip = seatShips[seatId] ?: return
+        val replacementSeatId = if (departingShip === game.player)
+            seatShips.keys.firstOrNull { it != seatId }
+        else null
+        val replacementShip = replacementSeatId?.let(seatShips::get)
+        game.removeHeadlessCoopSeat(seatId, departingShip, replacementShip)
+        seatShips.remove(seatId)
+
+        val removedRooms = departingShip.rooms
+        val removedSystems = departingShip.systems
+        removedRooms.forEach { room ->
+            entityIds.remove(room)?.let(roomsById::remove)
+        }
+        removedSystems.forEach { system ->
+            entityIds.remove(system)?.let(systemsById::remove)
+        }
+        entityIds.remove(departingShip)
+
+        val orphanedCrew = crewsById.filterValues {
+            it.ownerShip === departingShip || it.room.ship === departingShip
+        }.keys
+        orphanedCrew.forEach { id ->
+            crewsById.remove(id)?.let(entityIds::remove)
+        }
+    }
+
+    fun canOpenCampaignBallot(): Boolean {
+        if (activeEventWindow != null || game.isFinished || game.opponents.any { it.hostile })
+            return false
+        val fleet = seatShips.values.filterNot { it.isGone }
+        return fleet.isNotEmpty() && fleet.all { it.isFtlReady && it.fuelCount >= it.fuelPerJump }
+    }
+
+    fun survivingSeatIds(): Set<Int> =
+        seatShips.filterValues { !it.isGone }.keys.toSet()
+
+    fun shipForSeat(seatId: Int): Ship? = seatShips[seatId]
+
+    fun checkpointSeatMappings(): Map<Int, Int?> = seatShips.mapValues { (_, ship) ->
+        if (ship === game.player)
+            null
+        else
+            game.opponents.indexOfFirst { it.ship === ship }.takeIf { it >= 0 }
+                ?: error("Co-op hull is missing from the saved opponent list")
+    }
+
+    fun isAtSafeBeacon(): Boolean =
+        activeEventWindow == null && !game.isInDanger() && game.opponents.none { it.hostile }
+
+    fun storeAtCurrentBeacon(): StoreData? = game.currentBeacon.getStore(game, seatShips.size)
+
+    fun storeInventory(revision: Long): CoopMessage.StoreInventoryState? {
+        val beacon = game.currentBeacon
+        val store = storeAtCurrentBeacon() ?: return null
+        val sector = beacon.sector
+        val info = sector.info
+        val beaconId = "${info.columnNumber}:${info.columnIndex}:${sector.beacons.indexOf(beacon)}"
+        val offers = buildMap {
+            if (StoreData.Section.WEAPONS in store.sections)
+                put(StoreOfferKind.WEAPON, store.weapons.map { it?.name.orEmpty() })
+            if (StoreData.Section.DRONES in store.sections)
+                put(StoreOfferKind.DRONE, store.drones.map { it?.name.orEmpty() })
+            if (StoreData.Section.AUGMENTS in store.sections)
+                put(StoreOfferKind.AUGMENT, store.augments.map { it?.name.orEmpty() })
+            if (StoreData.Section.SYSTEMS in store.sections)
+                put(StoreOfferKind.SYSTEM, store.systems.map { it?.name.orEmpty() })
+            if (StoreData.Section.CREW in store.sections)
+                put(StoreOfferKind.CREW, store.crew.map { it?.race?.name.orEmpty() })
+        }
+        return CoopMessage.StoreInventoryState(
+            beaconId,
+            revision,
+            Resource.entries.associate { it.name to (store.availableResources[it] ?: 0) },
+            offers,
+            store.freeDrone?.name,
+        )
+    }
+
+    fun resourcesState(revision: Long): CoopMessage.FleetResourcesState =
+        CoopMessage.FleetResourcesState(
+            revision,
+            seatShips.toSortedMap().map { (seatId, ship) ->
+                SeatResources(seatId, ship.fuelCount, ship.missilesCount, ship.dronesCount, ship.scrap)
+            },
+        )
+
+    fun applyFleetGift(donorSeatId: Int, request: CoopMessage.FleetGift): String? {
+        if (!isAtSafeBeacon())
+            return "UNSAFE_BEACON"
+        if (request.recipientSeatId !in 1..3 || donorSeatId == request.recipientSeatId)
+            return "INVALID_RECIPIENT"
+        val donor = seatShips[donorSeatId] ?: return "INVALID_DONOR"
+        val recipient = seatShips[request.recipientSeatId] ?: return "INVALID_RECIPIENT"
+        if (donor.isGone || recipient.isGone)
+            return "HULL_DESTROYED"
+        val amounts = listOf(request.fuel, request.missiles, request.droneParts, request.scrap)
+        if (amounts.any { it < 0 } || amounts.all { it == 0 } &&
+            request.blueprints.isEmpty() && request.crewEntityIds.isEmpty())
+            return "INVALID_GIFT"
+        if (donor.fuelCount < request.fuel || donor.missilesCount < request.missiles ||
+            donor.dronesCount < request.droneParts || donor.scrap < request.scrap)
+            return "INSUFFICIENT_FUNDS"
+        try {
+            Math.addExact(recipient.fuelCount, request.fuel)
+            Math.addExact(recipient.missilesCount, request.missiles)
+            Math.addExact(recipient.dronesCount, request.droneParts)
+            Math.addExact(recipient.scrap, request.scrap)
+        } catch (_: ArithmeticException) {
+            return "RESOURCE_OVERFLOW"
+        }
+
+        if (request.blueprints.map { it.slot }.distinct().size != request.blueprints.size)
+            return "DUPLICATE_BLUEPRINT_SLOT"
+        val items = request.blueprints.map { gift ->
+            if (gift.slot !in donor.cargoBlueprints.indices)
+                return "INVALID_BLUEPRINT_SLOT"
+            val item = donor.cargoBlueprints[gift.slot]
+                ?: return "BLUEPRINT_NOT_OWNED"
+            if (item.name != gift.blueprintId)
+                return "STALE_BLUEPRINT"
+            item
+        }
+
+        var freeCargo = recipient.cargoBlueprints.count { it == null }
+        var freeWeapons = (recipient.weaponSlots ?: recipient.hardpoints.size) -
+            recipient.hardpoints.take(recipient.weaponSlots ?: recipient.hardpoints.size).count { it.weapon != null }
+        var freeDrones = recipient.droneSystems.sumOf { system -> system.drones.count { it == null } }
+        var freeAugments = recipient.maxAugments - recipient.augments.size
+        val augmentNames = recipient.augments.map { it.name }.toMutableSet()
+        for (item in items) {
+            when (item) {
+                is AbstractWeaponBlueprint -> if (freeWeapons > 0) freeWeapons-- else freeCargo--
+                is DroneBlueprint -> if (freeDrones > 0) freeDrones-- else freeCargo--
+                is AugmentBlueprint -> {
+                    if (!item.stackable && !augmentNames.add(item.name))
+                        return "NO_CAPACITY"
+                    if (freeAugments <= 0)
+                        return "NO_CAPACITY"
+                    freeAugments--
+                }
+                else -> freeCargo--
+            }
+            if (freeCargo < 0)
+                return "NO_CAPACITY"
+        }
+
+        if (request.crewEntityIds.distinct().size != request.crewEntityIds.size)
+            return "DUPLICATE_CREW"
+        val crew = request.crewEntityIds.map { id ->
+            val member = crewsById[id] as? LivingCrew ?: return "INVALID_CREW"
+            if (member.ownerShip !== donor || member.room.ship !== donor ||
+                member.mode != AbstractCrew.SlotType.CREW || member.health <= 0f ||
+                member.isTeleporting || member.mindControlledBy != null)
+                return "CREW_NOT_GIFTABLE"
+            member
+        }
+        val recipientOwnedCrew = recipient.crew.filterIsInstance<LivingCrew>().count {
+            it.ownerShip === recipient && it.health > 0f
+        }
+        if (recipientOwnedCrew + crew.size > recipient.maxCrew)
+            return "NO_CREW_CAPACITY"
+        val freeCrewPoints = recipient.rooms.flatMap { room ->
+            (0 until room.cellCount).mapNotNull { slot ->
+                val point = room.slotToPoint(slot)
+                if (room.isSlotFree(point, AbstractCrew.SlotType.CREW)) RoomPoint(room, point.x, point.y) else null
+            }
+        }
+        if (crew.size > freeCrewPoints.size)
+            return "NO_CREW_CAPACITY"
+
+        donor.fuelCount -= request.fuel
+        donor.missilesCount -= request.missiles
+        donor.dronesCount -= request.droneParts
+        donor.scrap -= request.scrap
+        recipient.fuelCount += request.fuel
+        recipient.missilesCount += request.missiles
+        recipient.dronesCount += request.droneParts
+        recipient.scrap += request.scrap
+
+        items.forEach { item ->
+            check(donor.removeBlueprint(item))
+            check(recipient.addBlueprint(item, false))
+        }
+        crew.zip(freeCrewPoints).forEach { (member, destination) ->
+            member.removeFromShip()
+            member.ownerShip = recipient
+            recipient.crew.add(member)
+            member.jumpTo(destination)
+        }
+        donor.updateCrewReservedSlots()
+        recipient.updateCrewReservedSlots()
+        game.updatePlayerCrew()
+        return null
+    }
+
+    fun headlessEventState(): Pair<Long, HeadlessEventSnapshot>? =
+        activeEventWindow?.headlessSnapshot()?.let { eventRevision to it }
+
+    fun currentEventRevision(): Long = eventRevision
+
+    fun restoreEventRevision(revision: Long) {
+        require(revision >= 0)
+        eventRevision = revision
+    }
+
+    fun chooseHeadlessEventOption(choiceId: String): Boolean {
+        val window = activeEventWindow ?: return false
+        if (!window.headlessChoose(choiceId))
+            return false
+        eventRevision++
+        if (window.headlessSnapshot() == null) {
+            activeEventWindow = null
+            setHold(SimulationHold.EVENT, false)
+        }
+        return true
+    }
+
+    private fun openHeadlessEvent(event: Event, seed: Int) {
+        if (activeEventWindow != null)
+            return
+        val window = DialogueWindow.forHeadless(game, game.player, event, seed) {}
+        eventRevision++
+        activeEventWindow = window.takeIf { it.headlessSnapshot() != null }
+        setHold(SimulationHold.EVENT, activeEventWindow != null)
+    }
+
+    fun campaignChoices(): List<CampaignChoice> {
+        if (!canOpenCampaignBallot())
+            return emptyList()
+
+        val current = game.currentBeacon
+        val targets = linkedMapOf<String, RouteTarget>()
+        val choices = if (current.isExit) {
+            current.sector.info.nextSectors.sortedWith(compareBy({ it.columnNumber }, { it.columnIndex }))
+                .map { next ->
+                    val id = "sector:${next.columnNumber}:${next.columnIndex}"
+                    targets[id] = RouteTarget.SectorTarget(next)
+                    CampaignChoice(id, next.type.name, next.columnNumber, next.columnIndex)
+                }
+        } else {
+            current.neighbours.sortedWith(compareBy({ it.pos.x }, { it.pos.y })).mapNotNull { beacon ->
+                if (!game.canJumpTo(beacon))
+                    return@mapNotNull null
+                val index = beacon.sector.beacons.indexOf(beacon)
+                val info = beacon.sector.info
+                val id = "beacon:${info.columnNumber}:${info.columnIndex}:$index"
+                targets[id] = RouteTarget.BeaconTarget(beacon)
+                CampaignChoice(id, beacon.event.debugId, beacon.pos.x.toInt(), beacon.pos.y.toInt())
+            }
+        }
+        routeTargets = targets
+        return choices
+    }
+
+    fun commitCampaignChoice(choiceId: String): Boolean {
+        val target = routeTargets[choiceId] ?: return false
+        if (!canOpenCampaignBallot())
+            return false
+
+        val current = game.currentBeacon
+        val destination = when (target) {
+            is RouteTarget.BeaconTarget -> {
+                if (current.isExit || !game.canJumpTo(target.beacon))
+                    return false
+                target.beacon
+            }
+            is RouteTarget.SectorTarget -> {
+                if (!current.isExit || target.sector !in current.sector.info.nextSectors)
+                    return false
+                game.gameMap.generateSector(target.sector, game).startBeacon
+            }
+        }
+
+        val fleet = seatShips.values.filterNot { it.isGone }
+        val fuelCosts = fleet.map { ship -> ship to ship.fuelPerJump }
+        if (fuelCosts.any { (ship, cost) -> cost < 0 || ship.fuelCount < cost || !ship.isFtlReady })
+            return false
+
+        fuelCosts.forEach { (ship, cost) -> ship.fuelCount -= cost }
+        game.advanceFleet()
+        game.currentBeacon = destination
+        fleet.filter { it !== game.player }.forEach { it.resetAfterJump() }
+        routeTargets = emptyMap()
+        return true
+    }
+
+    fun advance(elapsedSeconds: Double): Int {
+        require(elapsedSeconds.isFinite() && elapsedSeconds >= 0.0)
+        if (holds.isNotEmpty()) {
+            accumulator = 0.0
+            return 0
+        }
+
+        accumulator = (accumulator + elapsedSeconds).coerceAtMost(maxCatchUpTicks * stepSeconds)
+        var steps = 0
+        while (accumulator >= stepSeconds && steps < maxCatchUpTicks) {
+            game.updateGameState(stepSeconds.toFloat())
+            accumulator -= stepSeconds
+            tick++
+            steps++
+        }
+        return steps
+    }
+
+    fun snapshot(encounterId: Long): BattleSnapshot {
+        val ships = buildList {
+            add(shipSnapshot(game.player, hostile = false, ally = true, ownerSeatId = seatFor(game.player)))
+            game.opponents.forEach { opponent ->
+                add(shipSnapshot(opponent.ship, opponent.hostile, opponent.ally, seatFor(opponent.ship)))
+            }
+        }
+        val active = game.opponents.any { it.hostile }
+        val phase = when {
+            game.isFinished -> "ENDED"
+            activeEventWindow != null -> "EVENT"
+            active -> "BATTLE"
+            else -> "CAMPAIGN"
+        }
+        return BattleSnapshot(encounterId, tick, phase, ships)
+    }
+
+    fun handleCommand(seatId: Int, command: CoopMessage.Command): CoopMessage.CommandResult {
+        if (seatId !in 1..3)
+            return rejected(command, "INVALID_SEAT")
+        val player = seatShips[seatId] ?: return rejected(command, "INVALID_SEAT")
+        val accepted = when (command.kind) {
+            CoopCommandKind.TARGET_ENEMY -> targetEnemy(player, command)
+            CoopCommandKind.SET_WEAPON_AUTO_FIRE -> setAutofire(player, command)
+            CoopCommandKind.MOVE_CREW -> moveCrew(player, command)
+            CoopCommandKind.SET_SYSTEM_POWER -> setSystemPower(player, command)
+            CoopCommandKind.CANCEL_ORDER -> cancelOrder(player, command)
+            CoopCommandKind.TELEPORT_GUEST -> teleportGuest(player, command)
+            CoopCommandKind.RECALL_GUEST -> recallGuest(player, command)
+        }
+        if (!accepted)
+            return rejected(command, "INVALID_OR_UNSUPPORTED_ORDER")
+        return CoopMessage.CommandResult(
+            command.commandId, true, tick, command.expectedRevision + 1, "ACCEPTED"
+        )
+    }
+
+    private fun shipSnapshot(ship: Ship, hostile: Boolean, ally: Boolean, ownerSeatId: Int?): BattleShipSnapshot =
+        BattleShipSnapshot(
+            entityId(ship),
+            ship.type.name,
+            ship.health.toFloat(),
+            ship.maxHealth.toFloat(),
+            hostile,
+            ally,
+            ship.rooms.map { room ->
+                val systemId = (room.system as? MainSystem)?.let { system ->
+                    entityId(system).also { systemsById[it] = system }
+                }
+                roomsById[entityId(room)] = room
+                BattleRoomSnapshot(entityId(room), room.id, systemId)
+            },
+            ship.systems.filterIsInstance<MainSystem>().map { system ->
+                val id = entityId(system)
+                systemsById[id] = system
+                BattleSystemSnapshot(
+                    id,
+                    system.codename,
+                    system.powerSelected,
+                    system.blueprint.maxPower,
+                )
+            },
+            ship.crew.filterIsInstance<LivingCrew>().map { crew ->
+                val id = entityId(crew)
+                crewsById[id] = crew
+                BattleCrewSnapshot(
+                    id,
+                    crew.ownerShip?.let(::entityId),
+                    crew.room.id,
+                    crew.info.name,
+                    crew.codename,
+                    crew.health,
+                    crew.health <= 0f,
+                )
+            },
+            ownerSeatId,
+        )
+
+    private fun targetEnemy(ship: Ship, command: CoopMessage.Command): Boolean {
+        val weaponIndex = command.entityId.toIntOrNull() ?: return false
+        val weapon = ship.hardpoints.getOrNull(weaponIndex)?.weapon ?: return false
+        if (weapon !is IRoomTargetingWeapon)
+            return false
+        val room = roomsById[command.value] ?: return false
+        if (!game.isEnemyOf(ship, room.ship))
+            return false
+        val system = ship.weaponsFor(weapon) ?: return false
+        system.selectedTargets.targetRoom(weaponIndex, room)
+        return true
+    }
+
+    private fun setAutofire(ship: Ship, command: CoopMessage.Command): Boolean {
+        val weaponIndex = command.entityId.toIntOrNull() ?: return false
+        if (command.value !in 0L..1L)
+            return false
+        val weapon = ship.hardpoints.getOrNull(weaponIndex)?.weapon ?: return false
+        val target = ship.weaponsFor(weapon)?.selectedTargets?.getTarget(weaponIndex) ?: return false
+        target.autofire = command.value == 1L
+        return true
+    }
+
+    private fun moveCrew(ship: Ship, command: CoopMessage.Command): Boolean {
+        val crew = crewsById[command.entityId] ?: return false
+        val destination = roomsById[command.value] ?: return false
+        return crew.ownerShip === ship && destination.ship === ship && crew.setTargetRoom(destination)
+    }
+
+    private fun teleportGuest(ship: Ship, command: CoopMessage.Command): Boolean {
+        val crew = crewsById[command.entityId] ?: return false
+        val targetSeat = command.value.toIntOrNull() ?: return false
+        val target = seatShips[targetSeat] ?: return false
+        if (target === ship || crew.ownerShip !== ship || crew.room.ship !== ship)
+            return false
+        return ship.teleporterSystems.firstOrNull()?.sendCoopGuest(crew, target) ?: false
+    }
+
+    private fun recallGuest(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (game.isInDanger())
+            return false
+        val crew = crewsById[command.entityId] ?: return false
+        val currentShip = crew.room.ship
+        if (crew.ownerShip !== ship || currentShip === ship ||
+            seatShips.values.none { it === currentShip } || crew.isTeleporting || crew.health <= 0f
+        )
+            return false
+        val destination = try {
+            ship.findSpaceForCrew(null, AbstractCrew.SlotType.CREW).room
+        } catch (_: IllegalStateException) {
+            return false
+        }
+        crew.teleportInstantlyTo(destination, updateVisuals = false)
+        return true
+    }
+
+    private fun setSystemPower(ship: Ship, command: CoopMessage.Command): Boolean {
+        val system = systemsById[command.entityId] ?: return false
+        val level = command.value.toIntOrNull() ?: return false
+        return system in ship.systems && level in 0..system.energyLevels &&
+            system.setPowerLevelForCommand(level)
+    }
+
+    private fun cancelOrder(ship: Ship, command: CoopMessage.Command): Boolean {
+        crewsById[command.entityId]?.let { crew ->
+            if (crew.ownerShip === ship)
+                return crew.setTargetRoom(crew.room)
+        }
+        val weaponIndex = command.entityId.toIntOrNull() ?: return false
+        val weapon = ship.hardpoints.getOrNull(weaponIndex)?.weapon ?: return false
+        ship.weaponsFor(weapon)?.selectedTargets?.unTarget(weaponIndex) ?: return false
+        return true
+    }
+
+    private fun rejected(command: CoopMessage.Command, reason: String) =
+        CoopMessage.CommandResult(command.commandId, false, tick, command.expectedRevision, reason)
+
+    private fun entityId(entity: Any): Long =
+        entityIds[entity] ?: nextEntityId++.also { entityIds[entity] = it }
+
+    private fun seatFor(ship: Ship): Int? = seatShips.entries.firstOrNull { it.value === ship }?.key
+
+    private sealed interface RouteTarget {
+        data class BeaconTarget(val beacon: Beacon) : RouteTarget
+        data class SectorTarget(val sector: GameMap.SectorInfo) : RouteTarget
+    }
+
+    private fun Long.toIntOrNull(): Int? =
+        takeIf { it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() }?.toInt()
+
+    companion object {
+        const val TICKS_PER_SECOND = 60
+    }
+}

@@ -45,6 +45,7 @@ import xyz.znix.xftl.weapons.Damage;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 public class InGameState extends MainGame.GameState {
@@ -132,6 +133,10 @@ public class InGameState extends MainGame.GameState {
     private ITooltipProvider lastFameTooltip;
 
     private PlayerShipUI shipUI;
+    private BiConsumer<Event, Integer> headlessEventHandler;
+    @Nullable
+    private Event pendingHeadlessEvent;
+    private int pendingHeadlessEventSeed;
 
     private Beacon currentBeacon;
     private boolean paused;
@@ -266,6 +271,15 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * Create a headless co-op campaign using the eight-sector stock map rules.
+     */
+    public static InGameState forHeadlessCoopCampaign(
+            GameContent content, String playerShipName, Difficulty difficulty) {
+        InGameState state = new InGameState(null, content, playerShipName, difficulty, null, null, false, true);
+        return state;
+    }
+
+    /**
      * A new game, with the crew names from {@code namePreset} (see CrewNameManager),
      * or from the one XFTL_NAMES picks if it's null.
      */
@@ -299,6 +313,12 @@ public class InGameState extends MainGame.GameState {
 
     private InGameState(MainGame mainGame, GameContent content, String playerShipName, Difficulty difficulty,
                         EditableShip customised, @Nullable String namePreset, boolean menuScene) {
+        this(mainGame, content, playerShipName, difficulty, customised, namePreset, menuScene, false);
+    }
+
+    private InGameState(MainGame mainGame, GameContent content, String playerShipName, Difficulty difficulty,
+                        EditableShip customised, @Nullable String namePreset, boolean menuScene,
+                        boolean stockCampaignRules) {
         this(mainGame, content);
         this.menuScene = menuScene;
         this.difficulty = difficulty;
@@ -310,7 +330,7 @@ public class InGameState extends MainGame.GameState {
             this.wildSpace = mainGame.getNewGameWildSpace();
         startingShipBlueprint = blueprintManager.getShip(playerShipName);
 
-        gameMap = new GameMap(df, eventManager, enableAdvancedEdition, Random.Default);
+        gameMap = new GameMap(df, eventManager, enableAdvancedEdition, Random.Default, stockCampaignRules);
 
         // Start at the first beacon of the first sector
         // Be sure we do this after creating the player ship, it's used by the enemy AI
@@ -1106,7 +1126,8 @@ public class InGameState extends MainGame.GameState {
         // This is called for the first beacon before the player is created.
         if (player != null) {
             // Make the store button appear and disappear.
-            shipUI.updateButtons();
+            if (shipUI != null)
+                shipUI.updateButtons();
 
             player.resetAfterJump();
             if (hunter != null && hunter.isWaitingAt(currentBeacon)) {
@@ -1324,6 +1345,140 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * Start a deterministic stock encounter without creating any desktop UI.
+     */
+    public void startHeadlessBattle(String enemySpecName, int enemyCount, int seed) {
+        if (mainGame != null)
+            throw new IllegalStateException("Headless battles require an InGameState without a desktop game");
+        if (enemyCount < 1 || enemyCount > Opponent.MAX_ENEMY_SHIPS)
+            throw new IllegalArgumentException("Enemy count must be between 1 and " + Opponent.MAX_ENEMY_SHIPS);
+        if (!opponents.isEmpty())
+            throw new IllegalStateException("A battle is already active");
+        pendingHeadlessEvent = null;
+
+        EnemyShipSpec spec = eventManager.getShip(enemySpecName);
+        int sector = currentBeacon.getSector().getDifficultySectorNumber();
+        Ship main = content.generator.buildShip(this, spec, sector, difficulty, seed, ShipShape.NORMAL);
+        setEnemy(main, true);
+        currentBeacon.setShip(main);
+        for (int slot = 1; slot < enemyCount; slot++) {
+            Ship wingman = content.generator.buildShip(
+                    this, spec, sector, difficulty, seed + slot, ShipShape.NORMAL
+            );
+            addWingman(wingman, true);
+        }
+        wingmenSpawnedFor = main;
+        opponentsChanged();
+    }
+
+    /**
+     * Add a separately-owned player hull to a headless co-op battle.
+     */
+    public Ship addHeadlessCoopAlly(int seatId, String shipBlueprintId) {
+        if (mainGame != null || shipUI != null)
+            throw new IllegalStateException("Co-op allied hulls require a headless game");
+        if (seatId < 2 || seatId > 3 || opponents.stream().anyMatch(it -> Objects.equals(it.getCoopSeatId(), seatId)))
+            throw new IllegalArgumentException("Invalid or duplicate co-op seat: " + seatId);
+        ShipBlueprint blueprint = blueprintManager.getShip(shipBlueprintId);
+        if (!blueprint.isPlayerShip())
+            throw new IllegalArgumentException("Co-op hull must use a player ship blueprint");
+
+        Ship ship = new Ship(blueprint, this, null, null, null);
+        ship.loadDefaultContents();
+        for (ShipBlueprint.InitialCrewSpec spec : blueprint.getInitialCrew()) {
+            CrewBlueprint race = (CrewBlueprint) blueprintManager.get(spec.getRace());
+            Room room = spec.getRoom() == null ? null : ship.getRooms().get(spec.getRoom());
+            for (int i = 0; i < spec.getAmount(); i++) {
+                LivingCrewInfo info = LivingCrewInfo.generateRandom(race, this);
+                ship.addCrewMember(info, true, false, room);
+            }
+        }
+        ship.saveCrewPositions();
+        Opponent ally = new Opponent(ship, player, opponents.size(), this);
+        ally.setHostile(false);
+        ally.setAlly(true);
+        ally.setCoopSeatId(seatId);
+        opponents.add(ally);
+        opponentsChanged();
+        return ship;
+    }
+
+    public List<Ship> getHeadlessCoopPlayerShips() {
+        if (mainGame != null || shipUI != null)
+            return Collections.emptyList();
+        List<Ship> ships = new ArrayList<>();
+        ships.add(player);
+        opponents.stream()
+                .filter(opponent -> opponent.getCoopSeatId() != null && opponent.getAlly())
+                .sorted(Comparator.comparingInt(Opponent::getCoopSeatId))
+                .map(Opponent::getShip)
+                .forEach(ships::add);
+        return ships;
+    }
+
+    /**
+     * Remove a disconnected co-op captain and their hull from a headless fleet.
+     */
+    public void removeHeadlessCoopSeat(int seatId, Ship departingShip, Ship replacementPlayerShip) {
+        if (mainGame != null || shipUI != null)
+            throw new IllegalStateException("Co-op seat removal requires a headless game");
+
+        Opponent departingOpponent = opponentFor(departingShip);
+        Opponent promotedOpponent = null;
+        if (seatId == 1) {
+            if (departingShip != player || replacementPlayerShip == null)
+                throw new IllegalArgumentException("Removing the primary seat requires a replacement hull");
+            promotedOpponent = opponentFor(replacementPlayerShip);
+            if (promotedOpponent == null || promotedOpponent.getCoopSeatId() == null)
+                throw new IllegalArgumentException("Replacement hull is not an allied co-op ship");
+        } else if (departingOpponent == null ||
+                !Objects.equals(departingOpponent.getCoopSeatId(), seatId)) {
+            throw new IllegalArgumentException("Ship does not belong to co-op seat " + seatId);
+        }
+
+        List<Ship> fleet = new ArrayList<>();
+        fleet.add(player);
+        opponents.forEach(opponent -> fleet.add(opponent.getShip()));
+        for (Ship ship : fleet) {
+            for (AbstractCrew crew : new ArrayList<>(ship.getCrew())) {
+                if (!(crew instanceof LivingCrew living))
+                    continue;
+                if (living.getOwnerShip() == departingShip) {
+                    living.removeFromShip();
+                } else if (living.getRoom().getShip() == departingShip) {
+                    List<Ship> destinations = new ArrayList<>();
+                    Ship home = living.getOwnerShip();
+                    if (home != null && home != departingShip)
+                        destinations.add(home);
+                    fleet.stream()
+                            .filter(candidate -> candidate != departingShip && !destinations.contains(candidate))
+                            .forEach(destinations::add);
+                    Room destination = null;
+                    for (Ship candidate : destinations) {
+                        try {
+                            destination = candidate.findSpaceForCrew(null, living.getMode()).getRoom();
+                            break;
+                        } catch (IllegalStateException ignored) {
+                        }
+                    }
+                    if (destination == null)
+                        living.removeFromShip();
+                    else
+                        living.teleportInstantlyTo(destination, false);
+                }
+            }
+        }
+
+        if (seatId == 1) {
+            opponents.remove(promotedOpponent);
+            player = replacementPlayerShip;
+        } else {
+            opponents.remove(departingOpponent);
+        }
+        opponentsChanged();
+    }
+
+    /**
      * Beat the main enemy ship as if its crew were all killed, without its
      * rewards (for tests).
      */
@@ -1405,6 +1560,9 @@ public class InGameState extends MainGame.GameState {
      * to the old enemy ship), [hostile] or not, or with null, no ship.
      */
     private void setEnemy(@Nullable Ship enemy, boolean hostile) {
+        List<Opponent> coopAllies = opponents.stream()
+                .filter(opponent -> opponent.getCoopSeatId() != null)
+                .toList();
         opponents.clear();
         storySurrendersOffered.clear();
         zoltanShieldsBoarded = 0;
@@ -1412,6 +1570,10 @@ public class InGameState extends MainGame.GameState {
             Opponent main = new Opponent(enemy, Objects.requireNonNull(player), 0, this);
             main.setHostile(hostile);
             opponents.add(main);
+        }
+        for (Opponent ally : coopAllies) {
+            ally.setSlot(opponents.size());
+            opponents.add(ally);
         }
 
         opponentsChanged();
@@ -2138,8 +2300,11 @@ public class InGameState extends MainGame.GameState {
         showEventDialogue(resolved, Random.Default.nextInt());
 
         DialogueWindow.SyntheticEvent salvage = ship == null ? null : BigShipRewards.salvage(this, ship, resolved, Random.Default);
-        if (salvage != null && shipUI != null) {
-            shipUI.showSyntheticDialogue(salvage);
+        if (salvage != null) {
+            if (shipUI != null)
+                shipUI.showSyntheticDialogue(salvage);
+            else
+                givePlayerResources(salvage.getResources());
         }
     }
 
@@ -2376,12 +2541,12 @@ public class InGameState extends MainGame.GameState {
         for (Opponent opponent : opponents) {
             if (opponent.getHostile())
                 return;
-            anyAlly |= opponent.getAlly();
+            anyAlly |= opponent.getAlly() && opponent.getCoopSeatId() == null;
         }
         if (!anyAlly)
             return;
         for (Opponent opponent : new ArrayList<>(opponents)) {
-            if (!opponent.getAlly())
+            if (!opponent.getAlly() || opponent.getCoopSeatId() != null)
                 continue;
             Ship ship = opponent.getShip();
             IPoint shipPos = opponent.getUi().getShipPos();
@@ -2820,24 +2985,26 @@ public class InGameState extends MainGame.GameState {
 
     @NotNull
     public Image getImg(String name) {
-        Image img = content.images.get(name);
-        if (img != null)
+        synchronized (content.images) {
+            Image img = content.images.get(name);
+            if (img != null)
+                return img;
+
+            // This is just a way to access the image by a path, since we need
+            // that for the missing animation.
+            if (name.equals(Constants.MISSING_FILE_PATH))
+                return getMissingImage();
+
+            FTLFile file = df.getOrNull(name);
+            if (file != null) {
+                img = df.readImage(content.resourceContext, file);
+            } else {
+                System.out.printf("[WARN] Missing image: '%s'%n", name);
+                img = getMissingImage();
+            }
+            content.images.put(name, img);
             return img;
-
-        // This is just a way to access the image by a path, since we need
-        // that for the missing animation.
-        if (name.equals(Constants.MISSING_FILE_PATH))
-            return getMissingImage();
-
-        FTLFile file = df.getOrNull(name);
-        if (file != null) {
-            img = df.readImage(content.resourceContext, file);
-        } else {
-            System.out.printf("[WARN] Missing image: '%s'%n", name);
-            img = getMissingImage();
         }
-        content.images.put(name, img);
-        return img;
     }
 
     /**
@@ -2848,17 +3015,19 @@ public class InGameState extends MainGame.GameState {
      */
     @Nullable
     public Image getImgIfExists(String name) {
-        Image img = content.images.get(name);
-        if (img != null)
+        synchronized (content.images) {
+            Image img = content.images.get(name);
+            if (img != null)
+                return img;
+
+            FTLFile file = df.getOrNull(name);
+            if (file == null)
+                return null;
+
+            img = df.readImage(content.resourceContext, file);
+            content.images.put(name, img);
             return img;
-
-        FTLFile file = df.getOrNull(name);
-        if (file == null)
-            return null;
-
-        img = df.readImage(content.resourceContext, file);
-        content.images.put(name, img);
-        return img;
+        }
     }
 
     /**
@@ -3171,7 +3340,9 @@ public class InGameState extends MainGame.GameState {
      */
     @NotNull
     public List<Opponent> getWingmen() {
-        return opponents.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(opponents.subList(1, opponents.size()));
+        return opponents.isEmpty() ? Collections.emptyList() : opponents.subList(1, opponents.size()).stream()
+                .filter(opponent -> opponent.getCoopSeatId() == null)
+                .toList();
     }
 
     /**
@@ -3432,6 +3603,182 @@ public class InGameState extends MainGame.GameState {
     }
 
     public void givePlayerResources(@NotNull ResourceSet resources) {
+        applyPlayerResources(resources, player, true, null, null);
+    }
+
+    public void giveHeadlessCoopEventResources(@NotNull ResourceSet resources, @NotNull Event event) {
+        List<Ship> ships = getHeadlessCoopPlayerShips();
+        if (ships.size() < 2) {
+            givePlayerResources(resources);
+            return;
+        }
+
+        List<ResolvedEventDamage> damageTargets = resolveEventDamageTargets(resources);
+        Integer intruderRoomIndex = resources.getIntruders().isEmpty()
+                ? null
+                : Random.Default.nextInt(player.getRooms().size());
+        Set<String> usedCrewNames = new HashSet<>();
+        Map<String, Set<Integer>> usedCrewColours = new HashMap<>();
+        for (LivingCrewInfo info : resources.getCrew())
+            rememberCrewAppearance(info, usedCrewNames, usedCrewColours);
+        for (LivingCrewInfo info : resources.getIntruders())
+            rememberCrewAppearance(info, usedCrewNames, usedCrewColours);
+
+        for (Ship ship : ships) {
+            ResourceSet shipResources = copyEventResourcesForShip(
+                    resources, event, ship, usedCrewNames, usedCrewColours
+            );
+            applyPlayerResources(shipResources, ship, false, intruderRoomIndex, damageTargets);
+        }
+
+        Sector currentSector = currentBeacon.getSector();
+        currentSector.setFleetAdvanceModifier(currentSector.getFleetAdvanceModifier() + resources.getModifyPursuit());
+    }
+
+    private ResourceSet copyEventResourcesForShip(
+            ResourceSet source,
+            Event event,
+            Ship targetShip,
+            Set<String> usedCrewNames,
+            Map<String, Set<Integer>> usedCrewColours
+    ) {
+        ResourceSet copy = new ResourceSet();
+        for (Resource resource : Resource.values())
+            copy.set(resource, source.get(resource) == null ? 0 : source.get(resource));
+        copy.getItems().addAll(source.getItems());
+
+        int fixedCrewCount = event.getAddedCrew().size();
+        for (int index = 0; index < source.getCrew().size(); index++) {
+            LivingCrewInfo info = source.getCrew().get(index);
+            if (targetShip == player) {
+                copy.getCrew().add(info);
+                continue;
+            }
+            boolean fixedByEvent = index < fixedCrewCount && event.getAddedCrew().get(index).getName() != null;
+            copy.getCrew().add(copyEventCrew(info, !fixedByEvent, usedCrewNames, usedCrewColours));
+        }
+
+        for (RemoveCrewEval removed : source.getLostCrew()) {
+            if (targetShip == player) {
+                copy.getLostCrew().add(removed);
+                continue;
+            }
+            String race = removed.getCrew().getBlueprint().getName();
+            LivingCrew matchingCrew = targetShip.getCrew().stream()
+                    .filter(LivingCrew.class::isInstance)
+                    .map(LivingCrew.class::cast)
+                    .filter(crew -> crew.getOwnerShip() == targetShip)
+                    .filter(crew -> crew.getBlueprint().getName().equals(race))
+                    .findFirst()
+                    .orElse(null);
+            if (matchingCrew != null)
+                copy.getLostCrew().add(new RemoveCrewEval(matchingCrew, removed.getInfo()));
+        }
+
+        for (LivingCrewInfo info : source.getIntruders()) {
+            copy.getIntruders().add(targetShip == player
+                    ? info
+                    : copyEventCrew(info, true, usedCrewNames, usedCrewColours));
+        }
+        copy.getDamage().addAll(source.getDamage());
+        copy.getUpgrades().addAll(source.getUpgrades());
+        return copy;
+    }
+
+    private LivingCrewInfo copyEventCrew(
+            LivingCrewInfo source,
+            boolean randomizeAppearance,
+            Set<String> usedCrewNames,
+            Map<String, Set<Integer>> usedCrewColours
+    ) {
+        LivingCrewInfo copy;
+        if (!randomizeAppearance) {
+            copy = LivingCrewInfo.Companion.generateWithName(source.getRace(), this, source.getName());
+            copy.setColour(source.getColour());
+        } else {
+            Set<Integer> usedColours = usedCrewColours.computeIfAbsent(
+                    source.getRace().getName(), ignored -> new HashSet<>()
+            );
+            int colourCount = source.getRace().getNumberOfColours();
+            boolean uniqueColourAvailable = usedColours.size() < colourCount;
+            copy = LivingCrewInfo.generateRandom(source.getRace(), this);
+            for (int attempt = 0; attempt < 128; attempt++) {
+                if (!usedCrewNames.contains(copy.getName()) &&
+                        (!uniqueColourAvailable || !usedColours.contains(copy.getColour())))
+                    break;
+                copy = LivingCrewInfo.generateRandom(source.getRace(), this);
+            }
+            if (usedCrewNames.contains(copy.getName())) {
+                int suffix = 2;
+                String baseName = copy.getName();
+                while (usedCrewNames.contains(baseName + " " + suffix))
+                    suffix++;
+                copy.setName(baseName + " " + suffix);
+            }
+            if (uniqueColourAvailable && usedColours.contains(copy.getColour())) {
+                for (int colour = 0; colour < colourCount; colour++) {
+                    if (!usedColours.contains(colour)) {
+                        copy.setColour(colour);
+                        break;
+                    }
+                }
+            }
+            usedCrewNames.add(copy.getName());
+            usedColours.add(copy.getColour());
+        }
+        copy.getSkills().putAll(source.getSkills());
+        return copy;
+    }
+
+    private void rememberCrewAppearance(
+            LivingCrewInfo info,
+            Set<String> usedCrewNames,
+            Map<String, Set<Integer>> usedCrewColours
+    ) {
+        usedCrewNames.add(info.getName());
+        usedCrewColours.computeIfAbsent(info.getRace().getName(), ignored -> new HashSet<>())
+                .add(info.getColour());
+    }
+
+    private List<ResolvedEventDamage> resolveEventDamageTargets(ResourceSet resources) {
+        List<ResolvedEventDamage> targets = new ArrayList<>();
+        for (EventHullDamage damage : resources.getDamage()) {
+            String systemName = damage.getSystem();
+            if (systemName == null) {
+                targets.add(new ResolvedEventDamage(null, -1));
+                continue;
+            }
+            if (systemName.equals("random")) {
+                AbstractSystem randomSystem = player.getSystems().get(Random.Default.nextInt(player.getSystems().size()));
+                targets.add(new ResolvedEventDamage(
+                        randomSystem.getCodename(),
+                        player.getRooms().indexOf(randomSystem.getRoom())
+                ));
+                continue;
+            }
+            if (systemName.equals("room")) {
+                targets.add(new ResolvedEventDamage(null, Random.Default.nextInt(player.getRooms().size())));
+                continue;
+            }
+            AbstractSystem system = player.getSystems().stream()
+                    .filter(candidate -> candidate.getCodename().equals(systemName))
+                    .findFirst()
+                    .orElse(null);
+            targets.add(system == null
+                    ? new ResolvedEventDamage(null, Random.Default.nextInt(player.getRooms().size()))
+                    : new ResolvedEventDamage(system.getCodename(), player.getRooms().indexOf(system.getRoom())));
+        }
+        return targets;
+    }
+
+    private void applyPlayerResources(
+            ResourceSet resources,
+            Ship targetShip,
+            boolean applyPursuit,
+            Integer intruderRoomIndex,
+            List<ResolvedEventDamage> resolvedDamageTargets
+    ) {
+        Ship player = targetShip;
         player.setFuelCount(player.getFuelCount() + resources.getFuel());
         player.setDronesCount(player.getDronesCount() + resources.getDroneParts());
         player.setMissilesCount(player.getMissilesCount() + resources.getMissiles());
@@ -3453,7 +3800,7 @@ public class InGameState extends MainGame.GameState {
 
             if (player.getClonebay() != null) {
                 String cloneMessage = info.getCloneText().resolve(Random.Default);
-                if (!cloneMessage.isBlank()) {
+                if (!cloneMessage.isBlank() && shipUI != null) {
                     shipUI.showSyntheticDialogue(new DialogueWindow.SyntheticEvent(cloneMessage));
                 }
 
@@ -3474,7 +3821,9 @@ public class InGameState extends MainGame.GameState {
         }
 
         // Put all the intruders in the same room, as far as possible.
-        int intruderRoomId = Random.Default.nextInt(player.getRooms().size());
+        int intruderRoomId = intruderRoomIndex == null
+                ? Random.Default.nextInt(player.getRooms().size())
+                : Math.floorMod(intruderRoomIndex, player.getRooms().size());
         Room intruderRoom = player.getRooms().get(intruderRoomId);
 
         for (LivingCrewInfo info : resources.getIntruders()) {
@@ -3487,7 +3836,12 @@ public class InGameState extends MainGame.GameState {
         // Apply the hull damage, with the sound of a hit on the hull
         if (resources.getDamage().stream().anyMatch(d -> d.getAmount() > 0))
             getSounds().getSample("hitHull" + (1 + Random.Default.nextInt(3))).play();
+        int damageIndex = 0;
         for (EventHullDamage damage : resources.getDamage()) {
+            ResolvedEventDamage resolvedTarget = resolvedDamageTargets == null
+                    ? null
+                    : resolvedDamageTargets.get(damageIndex);
+            damageIndex++;
             String system = damage.getSystem();
             if (system == null) {
                 // A null system means hull damage only
@@ -3497,7 +3851,20 @@ public class InGameState extends MainGame.GameState {
 
             Room targetRoom;
 
-            if (system.equals("random")) {
+            if (resolvedTarget != null) {
+                targetRoom = null;
+                if (resolvedTarget.systemName != null) {
+                    targetRoom = player.getSystems().stream()
+                            .filter(candidate -> candidate.getCodename().equals(resolvedTarget.systemName))
+                            .map(AbstractSystem::getRoom)
+                            .findFirst()
+                            .orElse(null);
+                }
+                if (targetRoom == null) {
+                    int roomIndex = Math.floorMod(resolvedTarget.roomIndex, player.getRooms().size());
+                    targetRoom = player.getRooms().get(roomIndex);
+                }
+            } else if (system.equals("random")) {
                 AbstractSystem randomSystem = player.getSystems().get(Random.Default.nextInt(player.getSystems().size()));
                 targetRoom = randomSystem.getRoom();
             } else if (system.equals("room")) {
@@ -3552,8 +3919,20 @@ public class InGameState extends MainGame.GameState {
         }
 
         // Apply the fleet pursuit modifier
-        Sector currentSector = currentBeacon.getSector();
-        currentSector.setFleetAdvanceModifier(currentSector.getFleetAdvanceModifier() + resources.getModifyPursuit());
+        if (applyPursuit) {
+            Sector currentSector = currentBeacon.getSector();
+            currentSector.setFleetAdvanceModifier(currentSector.getFleetAdvanceModifier() + resources.getModifyPursuit());
+        }
+    }
+
+    private static final class ResolvedEventDamage {
+        private final String systemName;
+        private final int roomIndex;
+
+        private ResolvedEventDamage(String systemName, int roomIndex) {
+            this.systemName = systemName;
+            this.roomIndex = roomIndex;
+        }
     }
 
     /**
@@ -3896,6 +4275,23 @@ public class InGameState extends MainGame.GameState {
         // The UI is null for automated tests
         if (shipUI != null) {
             shipUI.showEventDialogue(event, seed);
+        } else if (headlessEventHandler != null) {
+            headlessEventHandler.accept(event, seed);
+        } else {
+            pendingHeadlessEvent = event;
+            pendingHeadlessEventSeed = seed;
+        }
+    }
+
+    public void setHeadlessEventHandler(@Nullable BiConsumer<Event, Integer> eventHandler) {
+        if (shipUI != null && eventHandler != null)
+            throw new IllegalStateException("A desktop game cannot use a headless event handler");
+        headlessEventHandler = eventHandler;
+        if (eventHandler != null && pendingHeadlessEvent != null) {
+            Event event = pendingHeadlessEvent;
+            int seed = pendingHeadlessEventSeed;
+            pendingHeadlessEvent = null;
+            eventHandler.accept(event, seed);
         }
     }
 
@@ -3973,12 +4369,19 @@ public class InGameState extends MainGame.GameState {
          * the content loaded again (see MainGame.switchToMainMenu).
          */
         public GameContent(Datafile datafile, boolean enableAdvancedEdition, String language) {
+            this(datafile, enableAdvancedEdition, language, false);
+        }
+
+        /**
+         * Load gameplay definitions without initializing an audio device.
+         */
+        public GameContent(Datafile datafile, boolean enableAdvancedEdition, String language, boolean headless) {
             this.datafile = datafile;
             this.enableAdvancedEdition = enableAdvancedEdition;
 
             blueprintManager = new BlueprintManager(datafile, enableAdvancedEdition);
             animations = new Animations(datafile);
-            sounds = createSounds(datafile, resourceContext);
+            sounds = headless ? new SilentSoundManager() : createSounds(datafile, resourceContext);
             generator = new ShipGenerator(datafile, blueprintManager);
             translator = new Translator(datafile, language);
             eventManager = new EventManager(datafile, translator, blueprintManager);

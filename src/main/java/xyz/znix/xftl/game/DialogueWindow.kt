@@ -24,7 +24,39 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
-class DialogueWindow private constructor(val game: InGameState, val playerShip: Ship, val close: () -> Unit) :
+data class EventRewardSnapshot(
+    val resources: Map<String, Int>,
+    val itemIds: List<String>,
+    val crew: List<Pair<String, String>>,
+    val lostCrewNames: List<String>,
+    val intruders: List<Pair<String, String>>,
+    val damage: List<Triple<Int, String?, Pair<Boolean, Boolean>>>,
+    val upgrades: List<Pair<String, Int>>,
+    val pursuitChange: Int,
+)
+
+data class EventChoiceSnapshot(
+    val choiceId: String,
+    val text: String,
+    val blue: Boolean,
+    val enabled: Boolean,
+    val rewards: EventRewardSnapshot,
+)
+
+data class HeadlessEventSnapshot(
+    val eventId: String,
+    val text: String,
+    val extraText: String,
+    val rewards: EventRewardSnapshot,
+    val choices: List<EventChoiceSnapshot>,
+)
+
+class DialogueWindow private constructor(
+    val game: InGameState,
+    val playerShip: Ship,
+    val close: () -> Unit,
+    private val headless: Boolean,
+) :
     Window() {
 
     // Vanilla's size, which grows to fit a lot of rewards (such as a fight
@@ -34,12 +66,20 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
     private var height = BASE_HEIGHT
     override val size: IPoint get() = ConstPoint(width, height)
 
-    private val resourceNumFont = game.getFont("JustinFont10")
-    private val font = game.getFont("JustinFont11Bold")
+    private lateinit var resourceNumFont: SILFontLoader
+    private lateinit var font: SILFontLoader
 
-    private val augmentStringWidth = font.getWidth(game.translator["augment"])
+    private var augmentStringWidth = 0
 
     private val shipUnlockSound = game.sounds.getSample("unlock")
+
+    init {
+        if (!headless) {
+            resourceNumFont = game.getFont("JustinFont10")
+            font = game.getFont("JustinFont11Bold")
+            augmentStringWidth = font.getWidth(game.translator["augment"])
+        }
+    }
 
     /**
      * The currently-shown event. This is null if there's only [syntheticEvents]
@@ -77,7 +117,7 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
     }
 
     constructor(game: InGameState, playerShip: Ship, startingEvent: Event?, seed: Int, close: () -> Unit)
-            : this(game, playerShip, close) {
+            : this(game, playerShip, close, false) {
 
         // Starting event can be null to get the window open before adding
         // a synthetic event.
@@ -146,12 +186,15 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
         if (unlockShip != null) {
             val family = game.content.shipFamilies.families.firstOrNull { it.unlockId == unlockShip }
             checkNotNull(family) { "No ship family with unlock ID: '$unlockShip'" }
-            val oldStatus = game.mainGame.profile.getShipUnlock(family)
-            game.mainGame.profile.unlockShip(family, game.difficulty)
+            val profile = game.mainGame?.profile
+            if (profile != null) {
+                val oldStatus = profile.getShipUnlock(family)
+                profile.unlockShip(family, game.difficulty)
 
-            if (oldStatus == null) {
-                shipUnlockSound.play()
-                extraText += "\n\n" + game.translator["unlock_ship_$unlockShip"]
+                if (oldStatus == null) {
+                    shipUnlockSound.play()
+                    extraText += "\n\n" + game.translator["unlock_ship_$unlockShip"]
+                }
             }
         }
 
@@ -221,6 +264,7 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
     }
 
     override fun draw(g: Graphics) {
+        check(!headless) { "A headless event session has no renderer" }
         // Draw the frame
         game.windowRenderer.render(position.x, position.y, size.x, size.y)
 
@@ -717,22 +761,27 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
             return true
 
         val res = event.resources
-
-        // Check we have enough stuff, if any of the resources are negative
-        if (playerShip.scrap < -res.scrap)
-            return false
-        if (playerShip.missilesCount < -res.missiles)
-            return false
-        if (playerShip.dronesCount < -res.droneParts)
-            return false
-        if (playerShip.fuelCount < -res.fuel)
-            return false
+        val resourceShips = if (headless) {
+            game.getHeadlessCoopPlayerShips().ifEmpty { listOf(playerShip) }
+        } else {
+            listOf(playerShip)
+        }
 
         // A hull repair that costs something (as a repair station's) has
         // nothing to buy with the hull already whole
         val repairOnly = res.damage.isNotEmpty() && res.damage.all { it.amount < 0 && it.system == null }
-        if (res.scrap < 0 && repairOnly && playerShip.health >= playerShip.maxHealth)
-            return false
+        for (ship in resourceShips) {
+            if (ship.scrap < -res.scrap)
+                return false
+            if (ship.missilesCount < -res.missiles)
+                return false
+            if (ship.dronesCount < -res.droneParts)
+                return false
+            if (ship.fuelCount < -res.fuel)
+                return false
+            if (res.scrap < 0 && repairOnly && ship.health >= ship.maxHealth)
+                return false
+        }
 
         return hasRequiredEquipment(event)
     }
@@ -753,16 +802,23 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
         return event.choice?.let { checkReq(it) } ?: true
     }
 
-    private fun checkReq(choice: Choice): Boolean {
+    internal fun checkReq(choice: Choice): Boolean {
         val req = choice.req ?: return true
 
         // The events viewer opens every blue option (see EventsDemo)
         if (XftlDebug.eventsDemo != null)
             return true
 
-        return BlueOptions.meets(
-            playerShip, game.blueprintManager, req, choice.minLevel, choice.maxLevel, choice.xftlCount
-        )
+        val ships = if (headless) {
+            game.getHeadlessCoopPlayerShips().ifEmpty { listOf(playerShip) }
+        } else {
+            listOf(playerShip)
+        }
+        return ships.any { ship ->
+            BlueOptions.meets(
+                ship, game.blueprintManager, req, choice.minLevel, choice.maxLevel, choice.xftlCount
+            )
+        }
     }
 
     override fun updateUI(x: Int, y: Int) {
@@ -850,6 +906,68 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
         return result
     }
 
+    internal fun headlessSnapshot(): HeadlessEventSnapshot? {
+        check(headless) { "Only headless event sessions can be inspected this way" }
+
+        val synthetic = syntheticEvents.firstOrNull()
+        if (synthetic != null) {
+            return HeadlessEventSnapshot(
+                "synthetic",
+                synthetic.text,
+                "",
+                eventRewardSnapshot(synthetic.resources),
+                listOf(EventChoiceSnapshot("continue", game.translator["continue"], false, true, eventRewardSnapshot(ResourceSet()))),
+            )
+        }
+
+        val event = currentEvent ?: return null
+        return HeadlessEventSnapshot(
+            event.event.deserialisationId,
+            event.text ?: "",
+            extraText,
+            eventRewardSnapshot(event.resources),
+            options.mapNotNull { option ->
+                if (option.isDebugSkip)
+                    return@mapNotNull null
+                EventChoiceSnapshot(
+                    option.headlessChoiceId,
+                    option.choiceText,
+                    option.choice?.blue == true,
+                    isConditionsSatisfied(option),
+                    eventRewardSnapshot(if (option.isContinue) ResourceSet() else option.choiceResources),
+                )
+            },
+        )
+    }
+
+    internal fun headlessChoose(choiceId: String): Boolean {
+        check(headless) { "Only headless event sessions can be controlled this way" }
+        if (syntheticEvents.isNotEmpty()) {
+            if (choiceId != "continue")
+                return false
+            selectOption(0)
+            return true
+        }
+        if (currentEvent == null)
+            return false
+        val index = options.indexOfFirst { !it.isDebugSkip && it.headlessChoiceId == choiceId }
+        if (index < 0 || !isConditionsSatisfied(options[index]))
+            return false
+        selectOption(index)
+        return true
+    }
+
+    private fun eventRewardSnapshot(resources: ResourceSet) = EventRewardSnapshot(
+        resources.entries.associate { it.key.name to it.value },
+        resources.items.map { it.name },
+        resources.crew.map { it.race.name to it.name },
+        resources.lostCrew.map { it.crew.info.name },
+        resources.intruders.map { it.race.name to it.name },
+        resources.damage.map { Triple(it.amount, it.system, it.effectFire to it.effectBreach) },
+        resources.upgrades.map { it.system to it.amount },
+        resources.modifyPursuit,
+    )
+
     fun selectOption(idx: Int) {
         // Pressing continue on a synthetic event closes it
         val syntheticEvent = syntheticEvents.firstOrNull()
@@ -919,7 +1037,15 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
     }
 
     private fun addResources(event: EvaluatedEvent) {
-        game.givePlayerResources(event.resources)
+        val playerShips = if (headless) {
+            game.getHeadlessCoopPlayerShips().ifEmpty { listOf(playerShip) }
+        } else {
+            listOf(playerShip)
+        }
+        if (headless && playerShips.size > 1)
+            game.giveHeadlessCoopEventResources(event.resources, event.event)
+        else
+            game.givePlayerResources(event.resources)
 
         // Remove blueprints
         removeStuff@ for (name in event.event.removedStuff) {
@@ -929,58 +1055,53 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
                 // This isn't used in vanilla, but seems like a logical behaviour
                 // that mods will probably use.
                 for (item in blueprint.list().shuffled()) {
-                    if (playerShip.removeBlueprint(item))
+                    if (playerShip.removeBlueprint(item)) {
+                        playerShips.drop(1).forEach { it.removeBlueprint(item) }
                         continue@removeStuff
+                    }
                 }
             } else {
                 // Cast is safe, as IBlueprint is always either
                 // Blueprint or BlueprintList.
-                playerShip.removeBlueprint(blueprint as Blueprint)
+                playerShips.forEach { it.removeBlueprint(blueprint as Blueprint) }
             }
         }
 
         // Apply the status effects
         effectLoop@ for (effect in event.event.statuses) {
-            val ship = when (effect.target) {
-                EventStatus.Target.PLAYER -> playerShip
-                EventStatus.Target.ENEMY -> game.enemy
-                    ?: error("Cannot add enemy status in event '${event.event.debugId}' where no enemy is present!")
-            }
-
             val beacon = game.currentBeacon
-
-            // Find the system this effect applies to
-            val system = ship.systems.firstOrNull { it.codename == effect.system }
-            if (system == null) {
-                println("Warning: event '${event.event.debugId}' is applying a status effect to system '${effect.system}', which ship ${effect.target} doesn't have!")
-                continue
-            }
-
-            // Note: we currently don't apply effects cumulatively. I don't know
-            // if vanilla FTL does, but it seems quite unlikely that it'd matter.
-
-            val maxPower: Int? = when (effect.op) {
-                EventStatus.Operation.CLEAR -> {
-                    // Clear removes all effects from a given system
-                    null
-                }
-
-                EventStatus.Operation.DIVIDE -> system.energyLevels / effect.amount
-                EventStatus.Operation.LIMIT -> effect.amount
-                EventStatus.Operation.LOSS -> system.energyLevels - effect.amount
-            }
-
             if (effect.target == EventStatus.Target.PLAYER) {
+                val system = playerShip.systems.firstOrNull { it.codename == effect.system }
+                if (system == null) {
+                    println("Warning: event '${event.event.debugId}' is applying a status effect to system '${effect.system}', which ship PLAYER doesn't have!")
+                    continue@effectLoop
+                }
+                val maxPower: Int? = when (effect.op) {
+                    EventStatus.Operation.CLEAR -> null
+                    EventStatus.Operation.DIVIDE -> system.energyLevels / effect.amount
+                    EventStatus.Operation.LIMIT -> effect.amount
+                    EventStatus.Operation.LOSS -> system.energyLevels - effect.amount
+                }
                 if (maxPower == null) {
                     beacon.powerLimitEffects.remove(system.codename)
                 } else {
                     beacon.powerLimitEffects[system.codename] = maxPower.coerceIn(0..system.energyLevels)
                 }
-
-                // It's a bit unnecessary to call this multiple times if multiple
-                // effects are applied, but it's not a notable waste of resources.
-                ship.updateScriptedPowerLimits()
+                playerShips.forEach { it.updateScriptedPowerLimits() }
             } else {
+                val ship = game.enemy
+                    ?: error("Cannot add enemy status in event '${event.event.debugId}' where no enemy is present!")
+                val system = ship.systems.firstOrNull { it.codename == effect.system }
+                if (system == null) {
+                    println("Warning: event '${event.event.debugId}' is applying a status effect to system '${effect.system}', which ship ENEMY doesn't have!")
+                    continue@effectLoop
+                }
+                val maxPower: Int? = when (effect.op) {
+                    EventStatus.Operation.CLEAR -> null
+                    EventStatus.Operation.DIVIDE -> system.energyLevels / effect.amount
+                    EventStatus.Operation.LIMIT -> effect.amount
+                    EventStatus.Operation.LOSS -> system.energyLevels - effect.amount
+                }
                 system.scriptedPowerLimit = maxPower
             }
         }
@@ -1103,7 +1224,7 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
      * Deserialise an event window from XML
      */
     constructor(game: InGameState, playerShip: Ship, elem: Element, refs: RefLoader, close: () -> Unit)
-            : this(game, playerShip, close) {
+            : this(game, playerShip, close, false) {
 
         val currentEventElem = elem.getChild("currentEvent")
         if (currentEventElem != null) {
@@ -1257,9 +1378,23 @@ class DialogueWindow private constructor(val game: InGameState, val playerShip: 
 
             return@lazy result
         }
+
+        val headlessChoiceId: String get() = choice?.deserialisationId ?: "continue"
     }
 
     companion object {
+        internal fun forHeadless(
+            game: InGameState,
+            playerShip: Ship,
+            startingEvent: Event,
+            seed: Int,
+            close: () -> Unit,
+        ): DialogueWindow {
+            val window = DialogueWindow(game, playerShip, close, headless = true)
+            window.loadEvent(EvaluatedEvent(startingEvent, game, null, seed))
+            return window
+        }
+
         /**
          * The req name for the size of the player's ship, an XFTL extension
          * (see [BlueOptions]).

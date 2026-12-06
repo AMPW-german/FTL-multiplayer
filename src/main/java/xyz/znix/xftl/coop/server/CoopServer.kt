@@ -1,0 +1,1607 @@
+package xyz.znix.xftl.coop.server
+
+import xyz.znix.xftl.coop.protocol.COOP_PROTOCOL_VERSION
+import xyz.znix.xftl.coop.protocol.CampaignChoice
+import xyz.znix.xftl.coop.protocol.CampaignBallotKind
+import xyz.znix.xftl.coop.protocol.CampaignEventPresentation
+import xyz.znix.xftl.coop.protocol.EventChoicePresentation
+import xyz.znix.xftl.coop.protocol.EventCrewReward
+import xyz.znix.xftl.coop.protocol.EventDamageReward
+import xyz.znix.xftl.coop.protocol.EventRewardSummary
+import xyz.znix.xftl.coop.protocol.EventSystemUpgradeReward
+import xyz.znix.xftl.coop.protocol.CoopCommandKind
+import xyz.znix.xftl.coop.protocol.CoopDifficulty
+import xyz.znix.xftl.coop.protocol.CoopFrameCodec
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.LobbySeat
+import xyz.znix.xftl.coop.protocol.SnapshotCrew
+import xyz.znix.xftl.coop.protocol.SnapshotRoom
+import xyz.znix.xftl.coop.protocol.SnapshotShip
+import xyz.znix.xftl.coop.protocol.SnapshotSystem
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.nio.file.Path
+import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+
+private fun hashCredential(credential: String): String =
+    MessageDigest.getInstance("SHA-256").digest(credential.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+
+internal const val DEFAULT_COOP_MAX_CONNECTIONS = 12
+internal const val DEFAULT_COOP_MAX_SESSIONS = 4
+
+fun interface CoopCommandHandler {
+    fun handle(gameId: String, seatId: Int, command: CoopMessage.Command): CoopMessage.CommandResult
+}
+
+fun interface CoopRuntimeFactory {
+    fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime
+
+    fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+        throw UnsupportedOperationException("Runtime factory must support per-seat hulls")
+
+    fun createFleet(
+        gameId: String,
+        seats: List<CoopSeatLoadout>,
+        difficulty: CoopDifficulty,
+    ): HeadlessBattleRuntime {
+        require(difficulty == CoopDifficulty.NORMAL) {
+            "Runtime factory must support host-selected difficulty"
+        }
+        return createFleet(gameId, seats)
+    }
+
+    fun restoreCheckpoint(file: Path, gameplayFingerprint: String): RestoredCheckpoint =
+        throw UnsupportedOperationException("Runtime factory does not support checkpoint restore")
+}
+
+data class CoopSeatLoadout(val seatId: Int, val shipBlueprintId: String)
+
+internal class BoundedOutboundQueue(capacity: Int) {
+    private val queue = ArrayBlockingQueue<CoopMessage>(capacity.also { require(it > 0) })
+
+    fun offer(message: CoopMessage): Boolean = queue.offer(message)
+    fun poll(timeout: Long, unit: TimeUnit): CoopMessage? = queue.poll(timeout, unit)
+    val size: Int get() = queue.size
+}
+
+/**
+ * Headless TCP control plane. Socket readers submit decoded messages to one
+ * bounded session-writer queue; socket writers only drain bounded outbound queues.
+ */
+class CoopServer(
+    private val bindAddress: InetAddress,
+    private val port: Int,
+    private val buildVersion: String,
+    private val gameplayFingerprint: String,
+    private val commandHandler: CoopCommandHandler = CoopCommandHandler { _, _, command ->
+        CoopMessage.CommandResult(command.commandId, false, 0, 0, "ENGINE_NOT_ATTACHED")
+    },
+    private val maxConnections: Int = DEFAULT_COOP_MAX_CONNECTIONS,
+    private val maxSessions: Int = DEFAULT_COOP_MAX_SESSIONS,
+    private val outboundQueueCapacity: Int = 32,
+    private val stateQueueCapacity: Int = 128,
+    private val pendingOrderCapacity: Int = 128,
+    private val inviteLifetimeMillis: Long = TimeUnit.MINUTES.toMillis(5),
+    private val reconnectGraceMillis: Long = TimeUnit.SECONDS.toMillis(30),
+    private val commandHistorySize: Int = 256,
+    private val runtimeFactory: CoopRuntimeFactory? = null,
+    private val availableHullIds: Set<String> = setOf("PLAYER_SHIP_HARD"),
+    private val defaultHullId: String = "PLAYER_SHIP_HARD",
+    private val campaignBallotTimeoutMillis: Long = TimeUnit.SECONDS.toMillis(30),
+    private val checkpointDirectory: Path? = null,
+) : AutoCloseable {
+    init {
+        require(maxConnections > 0)
+        require(maxSessions > 0)
+        require(outboundQueueCapacity > 0)
+        require(stateQueueCapacity > 0)
+        require(pendingOrderCapacity > 0)
+        require(inviteLifetimeMillis > 0)
+        require(reconnectGraceMillis > 0)
+        require(commandHistorySize > 0)
+        require(campaignBallotTimeoutMillis > 0)
+        require(availableHullIds.isNotEmpty() && defaultHullId in availableHullIds)
+    }
+
+    private val running = AtomicBoolean(false)
+    private val connectionCount = AtomicInteger(0)
+    private val peers = ConcurrentHashMap.newKeySet<Peer>()
+    private val random = SecureRandom()
+    private val readerPool = Executors.newFixedThreadPool(maxConnections) { task ->
+        Thread(task, "coop-client-reader").apply { isDaemon = true }
+    }
+    private val deadlines: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
+        Thread(task, "coop-deadlines").apply { isDaemon = true }
+    }
+    private val stateWriter = ThreadPoolExecutor(
+        1,
+        1,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(stateQueueCapacity),
+        { task -> Thread(task, "coop-session-writer").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
+    private var serverSocket: ServerSocket? = null
+    private var acceptThread: Thread? = null
+    private val lobbies = ConcurrentHashMap<String, Lobby>()
+
+    val localPort: Int
+        get() = serverSocket?.localPort ?: error("Server has not started")
+
+    fun start() {
+        check(running.compareAndSet(false, true)) { "Server is already running" }
+        try {
+            restoreCheckpointIfPresent()
+            serverSocket = ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(bindAddress, port), maxConnections)
+            }
+        } catch (exception: Exception) {
+            running.set(false)
+            throw exception
+        }
+        acceptThread = Thread(::acceptClients, "coop-accept").apply {
+            isDaemon = true
+            start()
+        }
+        deadlines.scheduleAtFixedRate(::expireReconnects, 100, 100, TimeUnit.MILLISECONDS)
+        deadlines.scheduleAtFixedRate(::advanceRuntime, 16_666_667, 16_666_667, TimeUnit.NANOSECONDS)
+    }
+
+    private fun restoreCheckpointIfPresent() {
+        val directory = checkpointDirectory ?: return
+        if (!java.nio.file.Files.isDirectory(directory))
+            return
+        val files = java.nio.file.Files.list(directory).use { paths ->
+            paths.filter { it.fileName.toString().endsWith(".coop.xml") }
+                .filter { file ->
+                    val gameId = file.fileName.toString().removeSuffix(".coop.xml")
+                    !java.nio.file.Files.exists(directory.resolve("$gameId.ended"))
+                }
+                .toList()
+        }
+        if (files.isEmpty())
+            return
+        require(files.size <= maxSessions) {
+            "Checkpoint count exceeds the configured session capacity ($maxSessions)"
+        }
+        val factory = runtimeFactory ?: error("Checkpoint restore requires a headless runtime factory")
+        files.forEach { file ->
+            val restored = factory.restoreCheckpoint(file, gameplayFingerprint)
+            val restoredRuntime = restored.createRuntime()
+            val now = System.currentTimeMillis()
+            val game = Lobby(
+                id = restored.gameId,
+                inviteCode = randomToken(),
+                inviteDeadline = now,
+                ownerSeatId = restored.ownerSeatId,
+            )
+            game.started = true
+            game.revision = restored.committedRevision
+            game.encounterId = restored.encounterId
+            game.nextCampaignBallotId = restored.nextCampaignBallotId
+            game.difficulty = CoopDifficulty.valueOf(restored.game.difficulty.name)
+            game.reconnectHold = true
+            game.restoredFromCheckpoint = true
+            game.rollbackNotice = restored.rollbackNotice
+            game.checkpointRevision = restored.committedRevision
+            restored.seats.forEach { savedSeat ->
+                val ship = restoredRuntime.shipForSeat(savedSeat.seatId)
+                    ?: error("Checkpoint has no runtime hull for seat ${savedSeat.seatId}")
+                val seat = Seat(savedSeat.seatId, savedSeat.playerName, randomToken(), null, ship.type.name)
+                seat.reconnectDeadline = now + reconnectGraceMillis
+                game.seats[seat.id] = seat
+            }
+            restoredRuntime.setHold(SimulationHold.RECONNECT, true)
+            game.runtime = restoredRuntime
+            game.storeTransactions = CoopStoreTransactions(restoredRuntime.game)
+            require(lobbies.putIfAbsent(game.id, game) == null) { "Duplicate checkpoint game id ${game.id}" }
+        }
+    }
+
+    private fun acceptClients() {
+        while (running.get()) {
+            val socket = try {
+                serverSocket!!.accept()
+            } catch (_: IOException) {
+                if (running.get())
+                    System.err.println("Co-op listener stopped accepting connections")
+                return
+            }
+            if (connectionCount.incrementAndGet() > maxConnections) {
+                connectionCount.decrementAndGet()
+                socket.close()
+                continue
+            }
+            socket.tcpNoDelay = true
+            socket.keepAlive = true
+            socket.soTimeout = 30_000
+            val peer = Peer(socket)
+            peers += peer
+            readerPool.execute { serve(peer) }
+        }
+    }
+
+    private fun serve(peer: Peer) {
+        try {
+            val first = CoopFrameCodec.read(peer.input)
+            if (first !is CoopMessage.Hello) {
+                peer.writeDirect(CoopMessage.Error("HANDSHAKE_REQUIRED", "Send Hello as the first message"))
+                return
+            }
+            if (first.protocolVersion != COOP_PROTOCOL_VERSION) {
+                peer.writeDirect(CoopMessage.Error("PROTOCOL_MISMATCH", "Unsupported protocol version"))
+                return
+            }
+            if (first.buildVersion != buildVersion) {
+                peer.writeDirect(CoopMessage.Error("BUILD_MISMATCH", "Server and client builds differ"))
+                return
+            }
+            if (first.gameplayFingerprint != gameplayFingerprint) {
+                peer.writeDirect(CoopMessage.Error("CONTENT_MISMATCH", "Gameplay content differs"))
+                return
+            }
+            peer.writeDirect(CoopMessage.HelloAccepted(buildVersion, gameplayFingerprint))
+            peer.socket.soTimeout = 0
+            peer.startWriter()
+
+            while (running.get() && !peer.isClosed) {
+                val message = CoopFrameCodec.read(peer.input) ?: break
+                if (!submitPeerState(peer, message) { handle(peer, message) }) {
+                    peer.send(CoopMessage.Error("SERVER_BUSY", "Server command queue is full"))
+                    peer.close()
+                    break
+                }
+            }
+        } catch (exception: IOException) {
+            if (!peer.isClosed && running.get())
+                peer.send(CoopMessage.Error("CONNECTION_ERROR", exception.message ?: "Connection failed"))
+        } finally {
+            peer.close()
+            while (running.get() && !submitPeerState(peer, null) { disconnect(peer) }) {
+                try {
+                    Thread.sleep(10)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+            peers -= peer
+            connectionCount.decrementAndGet()
+        }
+    }
+
+    private fun handle(peer: Peer, message: CoopMessage) {
+        if (peer.seat != null && !ownsSeat(peer)) {
+            peer.send(CoopMessage.Error("STALE_CONNECTION", "This connection no longer owns its seat"))
+            return
+        }
+        when (message) {
+            is CoopMessage.Hello -> peer.send(CoopMessage.Error("ALREADY_AUTHENTICATED", "Hello is only valid once"))
+            is CoopMessage.CreateLobby -> createLobby(peer, message.playerName)
+            is CoopMessage.JoinLobby -> joinLobby(peer, message)
+            is CoopMessage.RestoreSeatClaim -> restoreSeatClaim(peer, message)
+            is CoopMessage.SelectHull -> selectHull(peer, message.shipBlueprintId)
+            is CoopMessage.SetReady -> setReady(peer, message.ready)
+            is CoopMessage.SetDifficulty -> setDifficulty(peer, message.difficulty)
+            is CoopMessage.CampaignVote -> campaignVote(peer, message)
+            CoopMessage.RequestStoreInventory -> requestStoreInventory(peer)
+            is CoopMessage.StorePurchase -> storePurchase(peer, message)
+            is CoopMessage.FleetGift -> fleetGift(peer, message)
+            is CoopMessage.StartLobby -> startLobby(peer)
+            is CoopMessage.Reconnect -> reconnect(peer, message)
+            is CoopMessage.RequestPause -> requestPause(peer)
+            is CoopMessage.ReleasePause -> releasePause(peer)
+            is CoopMessage.PauseVote -> votePause(peer, message.release)
+            is CoopMessage.ReconnectVote -> voteReconnect(peer, message.resume)
+            is CoopMessage.Command -> command(peer, message)
+            else -> peer.send(CoopMessage.Error("UNEXPECTED_MESSAGE", "Message is not valid in this direction"))
+        }
+    }
+
+    private fun createLobby(peer: Peer, rawName: String) {
+        if (peer.seat != null) {
+            peer.send(CoopMessage.Error("ALREADY_SEATED", "Connection already owns a seat"))
+            return
+        }
+        if (lobbies.size >= maxSessions) {
+            peer.send(CoopMessage.Error("SERVER_FULL", "The server has reached its session capacity"))
+            return
+        }
+        val name = normalizeName(rawName) ?: run {
+            peer.send(CoopMessage.Error("INVALID_NAME", "Player name must contain 1-40 characters"))
+            return
+        }
+        val now = System.currentTimeMillis()
+        val game = Lobby(
+            id = UUID.randomUUID().toString(),
+            inviteCode = randomToken(),
+            inviteDeadline = now + inviteLifetimeMillis,
+            ownerSeatId = 1,
+        )
+        val credential = randomToken()
+        val seat = Seat(1, name, credential, peer, defaultHullId)
+        game.seats[seat.id] = seat
+        peer.seat = seat
+        lobbies[game.id] = game
+        peer.send(CoopMessage.LobbyCreated(game.id, seat.id, game.inviteCode, credential))
+        peer.lobbyId = game.id
+        broadcastLobby(game)
+    }
+
+    private fun joinLobby(peer: Peer, message: CoopMessage.JoinLobby) {
+        if (peer.seat != null) {
+            peer.send(CoopMessage.Error("ALREADY_SEATED", "Connection already owns a seat"))
+            return
+        }
+        val game = lobbies.values.firstOrNull {
+            constantTimeEquals(it.inviteCode, message.inviteCode)
+        }
+        if (game == null) {
+            peer.send(CoopMessage.Error("INVITE_INVALID", "Invite is invalid or expired"))
+            return
+        }
+        if (game.started) {
+            peer.send(CoopMessage.Error("LOBBY_UNAVAILABLE", "No joinable lobby is available"))
+            return
+        }
+        if (System.currentTimeMillis() > game.inviteDeadline) {
+            peer.send(CoopMessage.Error("INVITE_INVALID", "Invite is invalid or expired"))
+            return
+        }
+        val name = normalizeName(message.playerName) ?: run {
+            peer.send(CoopMessage.Error("INVALID_NAME", "Player name must contain 1-40 characters"))
+            return
+        }
+        if (game.seats.values.any { it.name.equals(name, ignoreCase = true) }) {
+            peer.send(CoopMessage.Error("NAME_TAKEN", "Player name is already in use in this campaign"))
+            return
+        }
+        val seatId = (1..3).firstOrNull { it !in game.seats }
+        if (seatId == null) {
+            peer.send(CoopMessage.Error("LOBBY_FULL", "All player seats are occupied"))
+            return
+        }
+        val credential = randomToken()
+        val seat = Seat(seatId, name, credential, peer, defaultHullId)
+        game.seats[seatId] = seat
+        peer.seat = seat
+        peer.lobbyId = game.id
+        game.revision++
+        peer.send(CoopMessage.LobbyJoined(game.id, seat.id, credential))
+        broadcastLobby(game)
+    }
+
+    private fun restoreSeatClaim(peer: Peer, message: CoopMessage.RestoreSeatClaim) {
+        if (peer.seat != null) {
+            peer.send(CoopMessage.Error("ALREADY_SEATED", "Connection already owns a seat"))
+            return
+        }
+        val game = lobbies[message.gameId]
+        val name = normalizeName(message.playerName)
+        val seat = game?.takeIf { it.id == message.gameId && it.restoredFromCheckpoint && !it.ended }
+            ?.seats?.values?.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        if (game == null || name == null || seat == null || seat.connection != null) {
+            peer.send(CoopMessage.Error("RESTORE_REJECTED", "No unclaimed restored seat matches this player name"))
+            return
+        }
+        val newCredential = randomToken()
+        seat.credentialHash = hashCredential(newCredential)
+        seat.connection = peer
+        seat.reconnectDeadline = 0
+        peer.seat = seat
+        peer.lobbyId = game.id
+        game.reconnectHold = game.seats.values.any { it.connection == null }
+        if (!game.reconnectHold) {
+            game.reconnectVoteOpen = false
+            game.resumeVotes.clear()
+            game.endVotes.clear()
+        }
+        game.runtime?.setHold(SimulationHold.RECONNECT, game.reconnectHold)
+        game.revision++
+        peer.send(CoopMessage.SeatReclaimed(seat.id, newCredential))
+        peer.send(
+            CoopMessage.CheckpointNotice(
+                game.checkpointRevision ?: game.revision,
+                game.rollbackNotice ?: "Restored checkpoint; later progress may be rolled back.",
+            ),
+        )
+        peer.send(CoopMessage.GameStarted(game.id))
+        sendPauseState(game)
+        if (game.reconnectVoteOpen)
+            broadcastReconnectVote(game)
+        broadcastLobby(game)
+        refreshCampaignEligibility(game)
+        game.runtime?.let {
+            broadcastCampaignEvent(game, it, force = true)
+            broadcastFleetResources(game, it)
+            broadcastBattleSnapshot(game)
+        }
+        if (game.campaignBallot != null)
+            broadcastCampaignBallot(game)
+    }
+
+    private fun startLobby(peer: Peer) {
+        val game = lobbyFor(peer) ?: return
+        if (peer.seat!!.id != game.ownerSeatId) {
+            peer.send(CoopMessage.Error("NOT_LOBBY_OWNER", "Only the lobby creator can start"))
+            return
+        }
+        if (game.seats.values.count { it.connection != null } < 2) {
+            peer.send(CoopMessage.Error("NOT_ENOUGH_PLAYERS", "At least two connected players are required"))
+            return
+        }
+        if (game.started) {
+            peer.send(CoopMessage.Error("ALREADY_STARTED", "The session has already started"))
+            return
+        }
+        if (game.seats.values.any { it.id != game.ownerSeatId && !it.ready }) {
+            peer.send(CoopMessage.Error("GUESTS_NOT_READY", "Every joined guest must be ready"))
+            return
+        }
+        val activeSeats = game.seats.values.filter { it.connection != null }
+        val newRuntime = try {
+            runtimeFactory?.createFleet(
+                game.id,
+                activeSeats.map { CoopSeatLoadout(it.id, it.shipBlueprintId) },
+                game.difficulty,
+            )
+        } catch (exception: Exception) {
+            peer.send(CoopMessage.Error("GAME_START_FAILED", exception.message ?: "Could not create game"))
+            return
+        }
+        game.runtime = newRuntime
+        game.storeTransactions = newRuntime?.let { CoopStoreTransactions(it.game) }
+        game.started = true
+        game.revision++
+        game.seats.values.forEach { it.connection?.send(CoopMessage.GameStarted(game.id)) }
+        broadcastLobby(game)
+        newRuntime?.let { broadcastFleetResources(game, it) }
+        broadcastBattleSnapshot(game)
+    }
+
+    private fun selectHull(peer: Peer, shipBlueprintId: String) {
+        val game = lobbyFor(peer) ?: return
+        if (game.started) {
+            peer.send(CoopMessage.Error("LOBBY_STARTED", "Hull selection is locked after the session starts"))
+            return
+        }
+        if (shipBlueprintId !in availableHullIds) {
+            peer.send(CoopMessage.Error("INVALID_HULL", "The selected player ship is not available"))
+            return
+        }
+        val seat = peer.seat!!
+        if (seat.shipBlueprintId != shipBlueprintId) {
+            seat.shipBlueprintId = shipBlueprintId
+            if (seat.id != game.ownerSeatId)
+                seat.ready = false
+            game.revision++
+        }
+        broadcastLobby(game)
+    }
+
+    private fun setReady(peer: Peer, ready: Boolean) {
+        val game = lobbyFor(peer) ?: return
+        if (game.started) {
+            peer.send(CoopMessage.Error("LOBBY_STARTED", "Ready state is locked after the session starts"))
+            return
+        }
+        val seat = peer.seat!!
+        if (seat.id == game.ownerSeatId) {
+            peer.send(CoopMessage.Error("HOST_READY_NOT_REQUIRED", "The host starts the game"))
+            return
+        }
+        if (seat.ready != ready) {
+            seat.ready = ready
+            game.revision++
+        }
+        broadcastLobby(game)
+    }
+
+    private fun setDifficulty(peer: Peer, difficulty: CoopDifficulty) {
+        val game = lobbyFor(peer) ?: return
+        if (peer.seat!!.id != game.ownerSeatId) {
+            peer.send(CoopMessage.Error("NOT_LOBBY_OWNER", "Only the lobby creator can set difficulty"))
+            return
+        }
+        if (game.started) {
+            peer.send(CoopMessage.Error("LOBBY_STARTED", "Difficulty is locked after the session starts"))
+            return
+        }
+        if (game.difficulty != difficulty) {
+            game.difficulty = difficulty
+            game.seats.values.filter { it.id != game.ownerSeatId }.forEach { it.ready = false }
+            game.revision++
+        }
+        broadcastLobby(game)
+    }
+
+    private fun campaignVote(peer: Peer, message: CoopMessage.CampaignVote) {
+        val game = lobbyFor(peer) ?: return
+        if (game.reconnectHold || game.reconnectVoteOpen) {
+            peer.send(CoopMessage.CampaignVoteResult(message.ballotId, false, "RECONNECT_HOLD", 0, null))
+            return
+        }
+        val ballot = game.campaignBallot
+        if (ballot == null || ballot.ballotId != message.ballotId) {
+            peer.send(CoopMessage.CampaignVoteResult(message.ballotId, false, "NO_ACTIVE_BALLOT", 0, null))
+            return
+        }
+
+        val result = ballot.vote(peer.seat!!.id, message.choiceId, message.expectedRevision)
+        peer.send(
+            CoopMessage.CampaignVoteResult(
+                ballot.ballotId,
+                result.accepted,
+                result.reason,
+                result.snapshot.revision,
+                result.snapshot.resolvedChoiceId,
+            ),
+        )
+        if (!result.accepted)
+            return
+        broadcastCampaignBallot(game)
+        result.snapshot.resolvedChoiceId?.let { resolveCampaignBallot(game, it) }
+    }
+
+    private fun requestStoreInventory(peer: Peer) {
+        val game = lobbyFor(peer) ?: return
+        val activeRuntime = game.runtime
+        if (!game.started || activeRuntime == null) {
+            peer.send(CoopMessage.Error("GAME_NOT_STARTED", "The campaign has not started"))
+            return
+        }
+        if (!activeRuntime.isAtSafeBeacon()) {
+            peer.send(CoopMessage.Error("UNSAFE_BEACON", "Store inventory is only available at a safe beacon"))
+            return
+        }
+        val state = activeRuntime.storeInventory(game.revision)
+        if (state == null) {
+            peer.send(CoopMessage.Error("NO_STORE", "There is no store at the current beacon"))
+            return
+        }
+        peer.send(state)
+    }
+
+    private fun storePurchase(peer: Peer, message: CoopMessage.StorePurchase) {
+        val game = lobbyFor(peer) ?: return
+        val seat = peer.seat!!
+        val activeRuntime = game.runtime
+        if (!game.started || activeRuntime == null) {
+            peer.send(CoopMessage.StoreTransactionResult(message.actionId, false, "GAME_NOT_STARTED", game.revision, 0))
+            return
+        }
+        seat.transactionResults[message.actionId]?.let {
+            peer.send(it)
+            return
+        }
+        if (message.actionId <= seat.lastTransactionActionId) {
+            peer.send(CoopMessage.StoreTransactionResult(message.actionId, false, "DUPLICATE_ACTION", game.revision, 0))
+            return
+        }
+        seat.lastTransactionActionId = message.actionId
+        val reason = when {
+            game.reconnectHold || game.reconnectVoteOpen -> "RECONNECT_HOLD"
+            game.campaignBallot != null -> "CAMPAIGN_HOLD"
+            message.expectedRevision != game.revision -> "STALE_REVISION"
+            !activeRuntime.isAtSafeBeacon() -> "UNSAFE_BEACON"
+            else -> null
+        }
+        if (reason != null) {
+            sendTransactionResult(seat, message.actionId, false, reason, game)
+            return
+        }
+        val store = activeRuntime.storeAtCurrentBeacon()
+        if (store == null) {
+            sendTransactionResult(seat, message.actionId, false, "NO_STORE", game)
+            return
+        }
+        val buyer = activeRuntime.shipForSeat(seat.id)
+        if (buyer == null) {
+            sendTransactionResult(seat, message.actionId, false, "INVALID_SEAT", game)
+            return
+        }
+        val transactions = game.storeTransactions
+        if (transactions == null) {
+            sendTransactionResult(seat, message.actionId, false, "RUNTIME_UNAVAILABLE", game)
+            return
+        }
+        val result = transactions.purchase(
+            store,
+            buyer,
+            message.kind,
+            message.slot,
+            message.itemId,
+            message.units,
+        )
+        if (result.accepted)
+            game.revision++
+        sendTransactionResult(seat, message.actionId, result.accepted, result.reason, game, result.totalCost)
+        if (result.accepted) {
+            broadcastStoreInventory(game, activeRuntime)
+            broadcastFleetResources(game, activeRuntime)
+            broadcastLobby(game)
+            broadcastBattleSnapshot(game)
+            persistCheckpointIfStable(game, activeRuntime)
+        }
+    }
+
+    private fun fleetGift(peer: Peer, message: CoopMessage.FleetGift) {
+        val game = lobbyFor(peer) ?: return
+        val seat = peer.seat!!
+        val activeRuntime = game.runtime
+        if (!game.started || activeRuntime == null) {
+            peer.send(CoopMessage.StoreTransactionResult(message.actionId, false, "GAME_NOT_STARTED", game.revision, 0))
+            return
+        }
+        seat.transactionResults[message.actionId]?.let {
+            peer.send(it)
+            return
+        }
+        if (message.actionId <= seat.lastTransactionActionId) {
+            peer.send(CoopMessage.StoreTransactionResult(message.actionId, false, "DUPLICATE_ACTION", game.revision, 0))
+            return
+        }
+        seat.lastTransactionActionId = message.actionId
+        val reason = when {
+            game.reconnectHold || game.reconnectVoteOpen -> "RECONNECT_HOLD"
+            game.campaignBallot != null -> "CAMPAIGN_HOLD"
+            message.expectedRevision != game.revision -> "STALE_REVISION"
+            else -> null
+        }
+        if (reason != null) {
+            sendTransactionResult(seat, message.actionId, false, reason, game)
+            return
+        }
+        val failure = activeRuntime.applyFleetGift(seat.id, message)
+        if (failure != null) {
+            sendTransactionResult(seat, message.actionId, false, failure, game)
+            return
+        }
+        game.revision++
+        sendTransactionResult(seat, message.actionId, true, "GIFT_SENT", game)
+        broadcastFleetResources(game, activeRuntime)
+        broadcastLobby(game)
+        broadcastBattleSnapshot(game)
+        persistCheckpointIfStable(game, activeRuntime)
+    }
+
+    private fun sendTransactionResult(
+        seat: Seat,
+        actionId: Long,
+        accepted: Boolean,
+        reason: String,
+        game: Lobby,
+        totalCost: Int = 0,
+    ) {
+        val result = CoopMessage.StoreTransactionResult(actionId, accepted, reason, game.revision, totalCost)
+        seat.transactionResults[actionId] = result
+        while (seat.transactionResults.size > 32)
+            seat.transactionResults.remove(seat.transactionResults.keys.first())
+        seat.connection?.send(result)
+    }
+
+    private fun broadcastFleetResources(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        val state = activeRuntime.resourcesState(game.revision)
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
+    }
+
+    private fun broadcastStoreInventory(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        val state = activeRuntime.storeInventory(game.revision) ?: CoopMessage.StoreInventoryState(
+            "none",
+            game.revision,
+            emptyMap(),
+            emptyMap(),
+            null,
+        )
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
+    }
+
+    private fun persistCheckpointIfStable(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        val directory = checkpointDirectory ?: return
+        if (!game.started || game.ended || game.reconnectHold || game.reconnectVoteOpen ||
+            game.pauseOwner != null || game.campaignBallot != null ||
+            activeRuntime.headlessEventState() != null || !activeRuntime.isAtSafeBeacon())
+            return
+        try {
+            CoopCheckpointStore(directory.resolve("${game.id}.coop.xml"), gameplayFingerprint).save(
+                activeRuntime,
+                game.id,
+                game.seats.values.map { CheckpointSeat(it.id, it.name) },
+                game.revision,
+                game.ownerSeatId,
+                game.encounterId,
+                game.nextCampaignBallotId,
+            )
+        } catch (exception: Exception) {
+            System.err.println("Could not save co-op checkpoint for ${game.id}: ${exception.message}")
+        }
+    }
+
+    private fun refreshCampaignEligibility(game: Lobby) {
+        val ballot = game.campaignBallot ?: return
+        val activeRuntime = game.runtime ?: return
+        val eligible = game.seats.values
+            .filter { it.connection != null && it.id in activeRuntime.survivingSeatIds() }
+            .map { it.id }
+            .toSet()
+        if (eligible.isEmpty())
+            return
+        val before = ballot.snapshot()
+        val after = ballot.updateEligibleSeats(eligible)
+        if (after != before) {
+            broadcastCampaignBallot(game)
+            after.resolvedChoiceId?.let { resolveCampaignBallot(game, it) }
+        }
+    }
+
+    private fun openCampaignBallot(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        if (game.campaignBallot != null || game.reconnectHold || game.reconnectVoteOpen ||
+            game.pauseOwner != null || !activeRuntime.canOpenCampaignBallot())
+            return
+
+        val choices = activeRuntime.campaignChoices()
+        if (choices.isEmpty())
+            return
+        beginCampaignBallot(game, activeRuntime, CampaignBallotKind.NAVIGATION, choices)
+    }
+
+    private fun openEventBallot(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        if (game.campaignBallot != null || game.reconnectHold || game.reconnectVoteOpen || game.pauseOwner != null)
+            return
+        val (_, event) = activeRuntime.headlessEventState() ?: return
+        val choices = event.choices.filter { it.enabled }.map {
+            CampaignChoice(it.choiceId, it.text, 0, 0)
+        }
+        if (choices.isEmpty())
+            return
+        beginCampaignBallot(game, activeRuntime, CampaignBallotKind.EVENT, choices)
+    }
+
+    private fun beginCampaignBallot(
+        game: Lobby,
+        activeRuntime: HeadlessBattleRuntime,
+        kind: CampaignBallotKind,
+        choices: List<CampaignChoice>,
+    ) {
+        val survivingSeats = activeRuntime.survivingSeatIds()
+        val eligible = game.seats.values.filter { it.connection != null && it.id in survivingSeats }
+            .map { it.id }.toSet()
+        if (eligible.isEmpty())
+            return
+
+        val ballotId = game.nextCampaignBallotId++
+        val now = System.currentTimeMillis()
+        game.campaignChoices = choices
+        game.campaignBallot = CampaignBallot(
+            ballotId,
+            eligible,
+            choices.map { it.choiceId },
+            now,
+            campaignBallotTimeoutMillis,
+        )
+        game.campaignBallotKind = kind
+        activeRuntime.setHold(if (kind == CampaignBallotKind.EVENT) SimulationHold.EVENT else SimulationHold.CAMPAIGN, true)
+        game.revision++
+        broadcastCampaignEvent(game, activeRuntime)
+        broadcastCampaignBallot(game)
+        broadcastLobby(game)
+    }
+
+    private fun resolveCampaignBallot(game: Lobby, choiceId: String) {
+        val ballot = game.campaignBallot ?: return
+        if (ballot.snapshot().resolvedChoiceId != choiceId || game.reconnectHold || game.reconnectVoteOpen)
+            return
+        val activeRuntime = game.runtime ?: return
+        val kind = game.campaignBallotKind
+        val committed = when (kind) {
+            CampaignBallotKind.NAVIGATION -> activeRuntime.commitCampaignChoice(choiceId)
+            CampaignBallotKind.EVENT -> activeRuntime.chooseHeadlessEventOption(choiceId)
+        }
+        if (!committed) {
+            if (kind == CampaignBallotKind.NAVIGATION)
+                activeRuntime.setHold(SimulationHold.CAMPAIGN, false)
+            game.campaignBallot = null
+            game.campaignChoices = emptyList()
+            game.revision++
+            broadcastCampaignEvent(game, activeRuntime)
+            broadcastLobby(game)
+            broadcastBattleSnapshot(game)
+            return
+        }
+
+        broadcastCampaignBallot(game)
+        game.campaignBallot = null
+        game.campaignChoices = emptyList()
+        game.encounterId++
+        game.revision++
+        if (kind == CampaignBallotKind.NAVIGATION)
+            activeRuntime.setHold(SimulationHold.CAMPAIGN, false)
+        broadcastCampaignEvent(game, activeRuntime)
+        broadcastStoreInventory(game, activeRuntime)
+        broadcastFleetResources(game, activeRuntime)
+        broadcastLobby(game)
+        broadcastBattleSnapshot(game)
+        persistCheckpointIfStable(game, activeRuntime)
+    }
+
+    private fun broadcastCampaignBallot(game: Lobby) {
+        val ballot = game.campaignBallot ?: return
+        val state = ballot.snapshot()
+        val message = CoopMessage.CampaignBallotState(
+            state.ballotId,
+            game.campaignBallotKind,
+            state.revision,
+            state.eligibleSeatIds.sorted(),
+            game.campaignChoices,
+            state.votes,
+            state.resolvedChoiceId,
+            state.deadlineMillis,
+        )
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
+    }
+
+    private fun broadcastCampaignEvent(
+        game: Lobby,
+        activeRuntime: HeadlessBattleRuntime,
+        force: Boolean = false,
+    ) {
+        val current = activeRuntime.headlessEventState()
+        val presentation = if (current != null) {
+            if (!force && game.lastEventOpen && game.lastEventRevision == current.first)
+                return
+            game.lastEventOpen = true
+            game.lastEventRevision = current.first
+            val event = current.second
+            CampaignEventPresentation(
+                true,
+                current.first,
+                event.eventId,
+                event.text,
+                event.extraText,
+                event.rewards.toProtocol(),
+                event.choices.map { choice ->
+                    EventChoicePresentation(
+                        choice.choiceId,
+                        choice.text,
+                        choice.blue,
+                        choice.enabled,
+                        choice.rewards.toProtocol(),
+                    )
+                },
+            )
+        } else {
+            if (!game.lastEventOpen)
+                return
+            val revision = activeRuntime.currentEventRevision()
+            game.lastEventOpen = false
+            game.lastEventRevision = revision
+            CampaignEventPresentation(false, revision, "", "", "", null, emptyList())
+        }
+        val message = CoopMessage.CampaignEventState(presentation)
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
+    }
+
+    private fun xyz.znix.xftl.game.EventRewardSnapshot.toProtocol() = EventRewardSummary(
+        resources["FUEL"] ?: 0,
+        resources["MISSILES"] ?: 0,
+        resources["DRONES"] ?: 0,
+        resources["SCRAP"] ?: 0,
+        itemIds,
+        crew.map { EventCrewReward(it.first, it.second) },
+        lostCrewNames,
+        intruders.map { EventCrewReward(it.first, it.second) },
+        damage.map { (amount, system, effects) ->
+            EventDamageReward(amount, system, effects.first, effects.second)
+        },
+        upgrades.map { (system, amount) -> EventSystemUpgradeReward(system, amount) },
+        pursuitChange,
+    )
+
+    private fun reconnect(peer: Peer, message: CoopMessage.Reconnect) {
+        if (peer.seat != null) {
+            peer.send(CoopMessage.Error("ALREADY_SEATED", "Connection already owns a seat"))
+            return
+        }
+        val game = lobbies[message.gameId]
+        val seat = game?.takeIf { it.id == message.gameId }?.seats?.get(message.seatId)
+        if (game == null || seat == null || seat.connection != null ||
+            seat.reconnectDeadline <= System.currentTimeMillis() ||
+            !constantTimeEquals(seat.credentialHash, hashCredential(message.credential))
+        ) {
+            peer.send(CoopMessage.Error("RECONNECT_REJECTED", "Seat is unavailable or credentials are invalid"))
+            return
+        }
+        val newCredential = randomToken()
+        seat.credentialHash = hashCredential(newCredential)
+        seat.connection = peer
+        seat.reconnectDeadline = 0
+        peer.seat = seat
+        peer.lobbyId = game.id
+        game.reconnectHold = game.seats.values.any { it.connection == null && it.reconnectDeadline > 0 }
+        if (!game.reconnectHold) {
+            game.reconnectVoteOpen = false
+            game.resumeVotes.clear()
+            game.endVotes.clear()
+        }
+        game.runtime?.setHold(SimulationHold.RECONNECT, game.reconnectHold)
+        game.revision++
+        peer.send(CoopMessage.SeatReclaimed(seat.id, newCredential))
+        sendPauseState(game)
+        broadcastLobby(game)
+        refreshCampaignEligibility(game)
+        game.runtime?.let { broadcastCampaignEvent(game, it, force = true) }
+        if (game.campaignBallot != null)
+            broadcastCampaignBallot(game)
+        drainPendingOrders(game)
+    }
+
+    private fun requestPause(peer: Peer) {
+        val game = lobbyFor(peer) ?: return
+        if (!game.started) {
+            peer.send(CoopMessage.Error("NOT_STARTED", "Tactical pause is only available after start"))
+            return
+        }
+        if (game.reconnectHold) {
+            peer.send(CoopMessage.Error("RECONNECT_HOLD", "A disconnected seat is holding the session"))
+            return
+        }
+        if (game.campaignBallot != null || game.runtime?.headlessEventState() != null) {
+            peer.send(CoopMessage.Error("CAMPAIGN_BALLOT_OPEN", "Tactical pause is unavailable during a route ballot"))
+            return
+        }
+        if (game.pauseOwner == null) {
+            game.pauseOwner = peer.seat!!.id
+            game.releaseVotes.clear()
+            game.revision++
+            game.runtime?.setHold(SimulationHold.TACTICAL, true)
+        }
+        sendPauseState(game)
+    }
+
+    private fun releasePause(peer: Peer) {
+        val game = lobbyFor(peer) ?: return
+        if (game.pauseOwner == peer.seat!!.id) {
+            game.pauseOwner = null
+            game.releaseVotes.clear()
+            game.revision++
+            game.runtime?.setHold(SimulationHold.TACTICAL, false)
+            sendPauseState(game)
+            drainPendingOrders(game)
+        } else {
+            peer.send(CoopMessage.Error("NOT_PAUSE_OWNER", "Only the pause owner can release directly"))
+        }
+    }
+
+    private fun votePause(peer: Peer, release: Boolean) {
+        val game = lobbyFor(peer) ?: return
+        if (game.pauseOwner == null) {
+            peer.send(CoopMessage.Error("NOT_PAUSED", "There is no tactical pause to vote on"))
+            return
+        }
+        val seatId = peer.seat!!.id
+        val ownerIsConnected = game.seats[game.pauseOwner]?.connection != null
+        if (seatId != game.pauseOwner && ownerIsConnected) {
+            peer.send(CoopMessage.Error("PAUSE_OWNER_CONNECTED", "The pause owner is still connected"))
+            return
+        }
+        if (release)
+            game.releaseVotes += seatId
+        else
+            game.releaseVotes -= seatId
+        val eligible = game.seats.values.count { it.connection != null }
+        if (game.releaseVotes.size > eligible / 2) {
+            game.pauseOwner = null
+            game.releaseVotes.clear()
+            game.revision++
+            game.runtime?.setHold(SimulationHold.TACTICAL, false)
+        }
+        sendPauseState(game)
+        if (game.pauseOwner == null)
+            drainPendingOrders(game)
+    }
+
+    private fun voteReconnect(peer: Peer, resume: Boolean) {
+        val game = lobbyFor(peer) ?: return
+        if (!game.reconnectVoteOpen || !game.reconnectHold) {
+            peer.send(CoopMessage.Error("NO_RECONNECT_VOTE", "No reconnect-timeout vote is open"))
+            return
+        }
+        val seatId = peer.seat!!.id
+        if (resume) {
+            game.endVotes -= seatId
+            game.resumeVotes += seatId
+        } else {
+            game.resumeVotes -= seatId
+            game.endVotes += seatId
+        }
+
+        val eligible = game.seats.values.filter { it.connection != null }.map { it.id }
+        val majority = eligible.size / 2
+        var resolved = false
+        when {
+            game.resumeVotes.size > majority -> {
+                val departed = game.seats.values.filter { it.connection == null }.toList()
+                departed.forEach { seat ->
+                    game.runtime?.removeSeat(seat.id)
+                    game.seats.remove(seat.id)
+                    game.pendingOrders.entries.removeIf { it.value.seatId == seat.id }
+                }
+                if (game.ownerSeatId !in game.seats)
+                    game.ownerSeatId = game.seats.keys.minOrNull() ?: game.ownerSeatId
+                game.reconnectHold = false
+                game.reconnectVoteOpen = false
+                game.revision++
+                game.runtime?.setHold(SimulationHold.RECONNECT, false)
+                resolved = true
+            }
+            game.endVotes.size > majority -> {
+                game.ended = true
+                game.reconnectHold = false
+                game.reconnectVoteOpen = false
+                game.revision++
+                game.runtime?.setHold(SimulationHold.RECONNECT, false)
+                resolved = true
+            }
+        }
+        broadcastReconnectVote(game)
+        sendPauseState(game)
+        broadcastLobby(game)
+        if (resolved && !game.ended)
+            refreshCampaignEligibility(game)
+        if (resolved) {
+            drainPendingOrders(game)
+            if (!game.ended)
+                broadcastBattleSnapshot(game)
+            else {
+                markCheckpointEnded(game)
+                game.seats.values.mapNotNull { it.connection }.forEach {
+                    it.send(CoopMessage.Error("SESSION_ENDED", "The captains ended this campaign"))
+                    it.seat = null
+                    it.lobbyId = null
+                }
+                game.seats.clear()
+                game.runtime = null
+                game.storeTransactions = null
+                lobbies.remove(game.id)
+                game.closeWriter()
+            }
+            if (!game.ended)
+                game.runtime?.let { persistCheckpointIfStable(game, it) }
+        }
+    }
+
+    private fun markCheckpointEnded(game: Lobby) {
+        val directory = checkpointDirectory ?: return
+        try {
+            java.nio.file.Files.createDirectories(directory)
+            java.nio.file.Files.writeString(directory.resolve("${game.id}.ended"), "ended\n")
+        } catch (exception: Exception) {
+            System.err.println("Could not mark co-op checkpoint ended for ${game.id}: ${exception.message}")
+        }
+    }
+
+    private fun command(peer: Peer, message: CoopMessage.Command) {
+        val game = lobbyFor(peer) ?: return
+        val seat = peer.seat!!
+        if (game.ended) {
+            peer.send(CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "SESSION_ENDED"))
+            return
+        }
+        if (!game.started) {
+            peer.send(CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "NOT_STARTED"))
+            return
+        }
+        val previous = seat.commandResults[message.commandId]
+        if (previous != null) {
+            peer.send(previous)
+            return
+        }
+        if (message.commandId <= seat.lastCommandId) {
+            peer.send(CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "STALE_COMMAND_ID"))
+            return
+        }
+        if (message.commandId <= 0) {
+            val result = CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "INVALID_COMMAND_ID")
+            rememberResult(seat, result)
+            peer.send(result)
+            return
+        }
+        if (message.expectedRevision != game.revision) {
+            val result = CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "STALE_REVISION")
+            rememberResult(seat, result)
+            peer.send(result)
+            return
+        }
+        if (message.encounterId != game.encounterId) {
+            val result = CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "STALE_ENCOUNTER")
+            rememberResult(seat, result)
+            peer.send(result)
+            return
+        }
+        if (game.campaignBallot != null || game.runtime?.headlessEventState() != null) {
+            val result = CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "CAMPAIGN_BALLOT_OPEN")
+            rememberResult(seat, result)
+            peer.send(result)
+            return
+        }
+        val result = if (game.pauseOwner != null || game.reconnectHold)
+            queueOrder(game, seat, message)
+        else
+            executeCommand(game, seat, message)
+        rememberResult(seat, result)
+        peer.send(result)
+    }
+
+    private fun queueOrder(game: Lobby, seat: Seat, command: CoopMessage.Command): CoopMessage.CommandResult {
+        if (command.kind == CoopCommandKind.CANCEL_ORDER) {
+            val kind = command.value
+                .takeIf { it in 0..CoopCommandKind.entries.lastIndex.toLong() }
+                ?.toInt()
+                ?.let(CoopCommandKind.entries::getOrNull)
+                ?.takeUnless { it == CoopCommandKind.CANCEL_ORDER }
+                ?: return CoopMessage.CommandResult(command.commandId, false, 0, game.revision, "INVALID_ORDER_KIND")
+            val key = OrderKey(seat.id, command.encounterId, kind, command.entityId)
+            val pending = game.pendingOrders.remove(key)
+            if (pending != null)
+                completePending(game, pending, accepted = false, reason = "CANCELLED")
+            return CoopMessage.CommandResult(
+                command.commandId,
+                true,
+                0,
+                game.revision,
+                if (pending == null) "NO_PENDING_ORDER" else "CANCELLED",
+            )
+        }
+
+        val key = OrderKey(seat.id, command.encounterId, command.kind, command.entityId)
+        val replaced = game.pendingOrders.remove(key)
+        if (replaced != null)
+            completePending(game, replaced, accepted = false, reason = "REPLACED")
+        if (game.pendingOrders.size >= pendingOrderCapacity)
+            return CoopMessage.CommandResult(command.commandId, false, 0, game.revision, "PENDING_QUEUE_FULL")
+
+        game.pendingOrders[key] = PendingOrder(seat.id, command)
+        return CoopMessage.CommandResult(command.commandId, true, 0, game.revision, "QUEUED_PAUSED")
+    }
+
+    private fun drainPendingOrders(game: Lobby) {
+        if (game.pauseOwner != null || game.reconnectHold || game.ended)
+            return
+        val pending = game.pendingOrders.values.toList()
+        game.pendingOrders.clear()
+        for (order in pending) {
+            val seat = game.seats[order.seatId] ?: continue
+            val result = if (order.command.encounterId != game.encounterId) {
+                CoopMessage.CommandResult(order.command.commandId, false, 0, game.revision, "STALE_ENCOUNTER")
+            } else {
+                executeCommand(game, seat, order.command.copy(expectedRevision = game.revision))
+            }
+            rememberResult(seat, result)
+            seat.connection?.send(result)
+        }
+    }
+
+    private fun completePending(
+        game: Lobby,
+        pending: PendingOrder,
+        accepted: Boolean,
+        reason: String,
+    ) {
+        val seat = game.seats[pending.seatId] ?: return
+        val result = CoopMessage.CommandResult(
+            pending.command.commandId, accepted, 0, game.revision, reason
+        )
+        rememberResult(seat, result)
+        seat.connection?.send(result)
+    }
+
+    private fun executeCommand(
+        game: Lobby,
+        seat: Seat,
+        command: CoopMessage.Command,
+    ): CoopMessage.CommandResult = try {
+        val handled = game.runtime?.handleCommand(seat.id, command)
+            ?: commandHandler.handle(game.id, seat.id, command)
+        when {
+            handled.commandId != command.commandId ->
+                CoopMessage.CommandResult(command.commandId, false, 0, game.revision, "INVALID_HANDLER_RESULT")
+            handled.accepted && handled.revision < game.revision ->
+                CoopMessage.CommandResult(command.commandId, false, 0, game.revision, "INVALID_HANDLER_RESULT")
+            else -> {
+                if (handled.accepted)
+                    game.revision = handled.revision
+                handled.copy(revision = game.revision)
+            }
+        }
+    } catch (exception: Exception) {
+        CoopMessage.CommandResult(command.commandId, false, 0, game.revision, "COMMAND_HANDLER_ERROR")
+    }
+
+    private fun rememberResult(seat: Seat, result: CoopMessage.CommandResult) {
+        seat.commandResults[result.commandId] = result
+        seat.lastCommandId = maxOf(seat.lastCommandId, result.commandId)
+        while (seat.commandResults.size > commandHistorySize) {
+            val oldest = seat.commandResults.keys.first()
+            seat.commandResults.remove(oldest)
+        }
+    }
+
+    private fun lobbyFor(peer: Peer): Lobby? {
+        val game = peer.lobbyId?.let(lobbies::get)
+        if (game == null || peer.seat == null || !ownsSeat(peer)) {
+            peer.send(CoopMessage.Error("NOT_SEATED", "Connection does not own a lobby seat"))
+            return null
+        }
+        return game
+    }
+
+    private fun ownsSeat(peer: Peer): Boolean = peer.seat?.connection === peer
+
+    private fun broadcastLobby(game: Lobby) {
+        val state = CoopMessage.LobbyState(
+            game.id,
+            game.started,
+            game.ownerSeatId,
+            game.revision,
+            game.seats.values.map {
+                LobbySeat(it.id, it.name, it.connection != null, it.shipBlueprintId, it.ready)
+            },
+            game.difficulty,
+        )
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
+    }
+
+    private fun sendPauseState(game: Lobby) {
+        val state = CoopMessage.PauseState(game.pauseOwner != null, game.pauseOwner, game.reconnectHold, game.revision)
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
+    }
+
+    private fun broadcastReconnectVote(game: Lobby) {
+        val eligible = game.seats.values.filter { it.connection != null }.map { it.id }.sorted()
+        val state = CoopMessage.ReconnectVoteState(
+            eligible,
+            game.resumeVotes.size,
+            game.endVotes.size,
+            !game.reconnectVoteOpen,
+            game.ended,
+            game.revision,
+        )
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
+    }
+
+    private fun expireReconnects() {
+        val now = System.currentTimeMillis()
+        lobbies.values.forEach { game ->
+            game.submit {
+                if (!game.started || !game.reconnectHold || game.reconnectVoteOpen)
+                    return@submit
+                if (game.seats.values.none { it.connection == null && it.reconnectDeadline in 1..now })
+                    return@submit
+                game.reconnectVoteOpen = true
+                game.resumeVotes.clear()
+                game.endVotes.clear()
+                broadcastReconnectVote(game)
+            }
+        }
+    }
+
+    private fun disconnect(peer: Peer) {
+        val seat = peer.seat ?: return
+        if (seat.connection !== peer)
+            return
+        val game = peer.lobbyId?.let(lobbies::get) ?: return
+        seat.connection = null
+        if (!game.started) {
+            if (seat.id == game.ownerSeatId) {
+                lobbies.remove(game.id)
+                game.seats.values.mapNotNull { it.connection }.forEach {
+                    it.seat = null
+                    it.lobbyId = null
+                    it.send(CoopMessage.Error("LOBBY_CLOSED", "The host disconnected before the game started"))
+                }
+                game.closeWriter()
+            } else {
+                game.seats.remove(seat.id)
+                game.revision++
+                broadcastLobby(game)
+            }
+            return
+        }
+        seat.reconnectDeadline = System.currentTimeMillis() + reconnectGraceMillis
+        game.reconnectHold = true
+        game.runtime?.setHold(SimulationHold.RECONNECT, true)
+        game.releaseVotes.clear()
+        game.resumeVotes.clear()
+        game.endVotes.clear()
+        game.revision++
+        val notice = CoopMessage.SeatReserved(seat.id, seat.reconnectDeadline)
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(notice) }
+        sendPauseState(game)
+        if (game.reconnectVoteOpen)
+            broadcastReconnectVote(game)
+        broadcastLobby(game)
+    }
+
+    private fun submitState(action: () -> Unit): Boolean {
+        if (!running.get())
+            return false
+        return try {
+            stateWriter.execute(action)
+            true
+        } catch (_: RejectedExecutionException) {
+            false
+        }
+    }
+
+    private fun submitPeerState(peer: Peer, message: CoopMessage?, action: () -> Unit): Boolean {
+        val game = peer.lobbyId?.let(lobbies::get) ?: when (message) {
+            is CoopMessage.JoinLobby -> lobbies.values.firstOrNull {
+                constantTimeEquals(it.inviteCode, message.inviteCode)
+            }
+            is CoopMessage.Reconnect -> lobbies[message.gameId]
+            is CoopMessage.RestoreSeatClaim -> lobbies[message.gameId]
+            else -> null
+        }
+        return if (game == null) submitState(action) else game.submit(action)
+    }
+
+    private fun advanceRuntime() {
+        val now = System.nanoTime()
+        lobbies.values.forEach { game ->
+            if (!game.tickQueued.compareAndSet(false, true))
+                return@forEach
+            val accepted = game.submit {
+                try {
+                val elapsed = (now - game.lastRuntimeNanos).coerceAtLeast(0L) / 1_000_000_000.0
+                game.lastRuntimeNanos = now
+                val activeRuntime = game.runtime ?: return@submit
+                if (!game.started || game.ended)
+                    return@submit
+                if (activeRuntime.advance(elapsed) > 0 && activeRuntime.tick % 4L == 0L)
+                    broadcastBattleSnapshot(game)
+                advanceCampaign(game, activeRuntime)
+                } finally {
+                    game.tickQueued.set(false)
+                }
+            }
+            if (!accepted)
+                game.tickQueued.set(false)
+        }
+    }
+
+    private fun advanceCampaign(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        broadcastCampaignEvent(game, activeRuntime)
+        if (activeRuntime.headlessEventState() != null) {
+            val ballot = game.campaignBallot
+            if (ballot == null) {
+                openEventBallot(game, activeRuntime)
+            } else if (game.campaignBallotKind == CampaignBallotKind.EVENT) {
+                advanceCampaignBallot(game, ballot)
+            }
+            return
+        }
+        if (game.campaignBallotKind == CampaignBallotKind.EVENT)
+            return
+        val ballot = game.campaignBallot
+        if (ballot == null) {
+            openCampaignBallot(game, activeRuntime)
+            return
+        }
+        advanceCampaignBallot(game, ballot)
+    }
+
+    private fun advanceCampaignBallot(game: Lobby, ballot: CampaignBallot) {
+        if (game.reconnectHold || game.reconnectVoteOpen)
+            return
+
+        val resolved = ballot.snapshot().resolvedChoiceId
+        if (resolved != null) {
+            resolveCampaignBallot(game, resolved)
+        } else if (ballot.reopenAfterTimeout(System.currentTimeMillis())) {
+            broadcastCampaignBallot(game)
+        }
+    }
+
+    private fun broadcastBattleSnapshot(game: Lobby) {
+        val state = game.runtime?.snapshot(game.encounterId) ?: return
+        val message = CoopMessage.BattleSnapshot(
+            game.id,
+            state.encounterId,
+            state.tick,
+            game.revision,
+            state.phase,
+            state.ships.map { ship ->
+                SnapshotShip(
+                    ship.id,
+                    ship.blueprintId,
+                    ship.hull,
+                    ship.maxHull,
+                    ship.hostile,
+                    ship.ally,
+                    ship.rooms.map { SnapshotRoom(it.id, it.localRoomId, it.systemId) },
+                    ship.systems.map { SnapshotSystem(it.id, it.name, it.selectedPower, it.maximumPower) },
+                    ship.crew.map {
+                        SnapshotCrew(it.id, it.ownerShipId, it.roomId, it.name, it.race, it.health, it.isDead)
+                    },
+                    ship.ownerSeatId,
+                )
+            },
+        )
+        game.seats.values.mapNotNull { it.connection }.forEach { it.sendSnapshot(message) }
+    }
+
+    private fun normalizeName(name: String): String? =
+        name.trim().takeIf { it.isNotEmpty() && it.length <= 40 && it.none(Char::isISOControl) }
+
+    private fun randomToken(): String = ByteArray(24).also(random::nextBytes)
+        .joinToString("") { "%02x".format(it) }
+
+    private fun constantTimeEquals(left: String, right: String): Boolean =
+        MessageDigest.isEqual(left.toByteArray(Charsets.UTF_8), right.toByteArray(Charsets.UTF_8))
+
+    override fun close() {
+        if (!running.compareAndSet(true, false))
+            return
+        serverSocket?.close()
+        peers.forEach(Peer::close)
+        deadlines.shutdownNow()
+        stateWriter.shutdownNow()
+        lobbies.values.forEach(Lobby::closeWriter)
+        readerPool.shutdownNow()
+        acceptThread?.join(1000)
+    }
+
+    private inner class Peer(val socket: Socket) {
+        val input = DataInputStream(socket.getInputStream())
+        private val output = DataOutputStream(socket.getOutputStream())
+        private val outbound = BoundedOutboundQueue(outboundQueueCapacity)
+        private val latestSnapshot = AtomicReference<CoopMessage.BattleSnapshot?>()
+        private val closed = AtomicBoolean(false)
+        @Volatile var seat: Seat? = null
+        @Volatile var lobbyId: String? = null
+
+        val isClosed: Boolean get() = closed.get()
+
+        fun writeDirect(message: CoopMessage) = CoopFrameCodec.write(output, message)
+
+        fun startWriter() {
+            Thread({
+                while (!closed.get()) {
+                    try {
+                        val next = outbound.poll(50, TimeUnit.MILLISECONDS)
+                            ?: latestSnapshot.getAndSet(null)
+                            ?: continue
+                        CoopFrameCodec.write(output, next)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    } catch (_: IOException) {
+                        close()
+                    }
+                }
+            }, "coop-client-writer").apply {
+                isDaemon = true
+                start()
+            }
+        }
+
+        fun send(message: CoopMessage) {
+            if (closed.get())
+                return
+            if (!outbound.offer(message))
+                close()
+        }
+
+        fun sendSnapshot(message: CoopMessage.BattleSnapshot) {
+            if (!closed.get())
+                latestSnapshot.set(message)
+        }
+
+        fun close() {
+            if (closed.compareAndSet(false, true)) {
+                try {
+                    socket.close()
+                } catch (_: IOException) {
+                }
+            }
+        }
+    }
+
+    private inner class Lobby(
+        val id: String,
+        val inviteCode: String,
+        val inviteDeadline: Long,
+        var ownerSeatId: Int,
+    ) {
+        val seats = linkedMapOf<Int, Seat>()
+        var started = false
+        var revision = 0L
+        var difficulty = CoopDifficulty.NORMAL
+        var encounterId = 1L
+        var pauseOwner: Int? = null
+        var reconnectHold = false
+        var reconnectVoteOpen = false
+        var ended = false
+        val resumeVotes = mutableSetOf<Int>()
+        val endVotes = mutableSetOf<Int>()
+        val releaseVotes = mutableSetOf<Int>()
+        val pendingOrders = LinkedHashMap<OrderKey, PendingOrder>()
+        var campaignBallot: CampaignBallot? = null
+        var campaignBallotKind = CampaignBallotKind.NAVIGATION
+        var campaignChoices = emptyList<CampaignChoice>()
+        var nextCampaignBallotId = 1L
+        var lastEventRevision = -1L
+        var lastEventOpen = false
+        var restoredFromCheckpoint = false
+        var rollbackNotice: String? = null
+        var checkpointRevision: Long? = null
+        var runtime: HeadlessBattleRuntime? = null
+        var storeTransactions: CoopStoreTransactions? = null
+        var lastRuntimeNanos = System.nanoTime()
+        val tickQueued = AtomicBoolean(false)
+        private val writer = ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(stateQueueCapacity),
+            { task -> Thread(task, "coop-session-$id").apply { isDaemon = true } },
+            ThreadPoolExecutor.AbortPolicy(),
+        )
+
+        fun submit(action: () -> Unit): Boolean = try {
+            writer.execute(action)
+            true
+        } catch (_: RejectedExecutionException) {
+            false
+        }
+
+        fun closeWriter() = writer.shutdownNow()
+    }
+
+    private inner class Seat(
+        val id: Int,
+        val name: String,
+        credential: String,
+        connection: Peer?,
+        var shipBlueprintId: String,
+    ) {
+        var credentialHash: String = hashCredential(credential)
+        var connection: Peer? = connection
+        var ready = false
+        var reconnectDeadline = 0L
+        var lastCommandId = 0L
+        val commandResults = LinkedHashMap<Long, CoopMessage.CommandResult>()
+        var lastTransactionActionId = 0L
+        val transactionResults = LinkedHashMap<Long, CoopMessage.StoreTransactionResult>()
+    }
+
+    private data class OrderKey(
+        val seatId: Int,
+        val encounterId: Long,
+        val kind: CoopCommandKind,
+        val entityId: Long,
+    )
+
+    private data class PendingOrder(val seatId: Int, val command: CoopMessage.Command)
+}

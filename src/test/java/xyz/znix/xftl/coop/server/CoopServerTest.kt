@@ -1,0 +1,716 @@
+package xyz.znix.xftl.coop.server
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import xyz.znix.xftl.coop.protocol.COOP_PROTOCOL_VERSION
+import xyz.znix.xftl.coop.protocol.CoopDifficulty
+import xyz.znix.xftl.coop.protocol.MAX_FRAME_BYTES
+import xyz.znix.xftl.coop.protocol.CoopCommandKind
+import xyz.znix.xftl.coop.protocol.CoopFrameCodec
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetAddress
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+
+class CoopServerTest {
+    @Test
+    fun threeSeatsStartPauseVoteAndReconnectWithoutDuplicatingASeat() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val second = connect(server)
+            val secondSeat = join(second, lobby.inviteCode, "guest2")
+            host.receive<CoopMessage.LobbyState>()
+            val third = connect(server)
+            val thirdSeat = join(third, lobby.inviteCode, "guest3")
+            host.receive<CoopMessage.LobbyState>()
+            second.receive<CoopMessage.LobbyState>()
+            assertEquals(2, secondSeat.seatId)
+            assertEquals(3, thirdSeat.seatId)
+
+            second.send(CoopMessage.SetReady(true))
+            listOf(host, second, third).forEach { it.receive<CoopMessage.LobbyState>() }
+            third.send(CoopMessage.SetReady(true))
+            listOf(host, second, third).forEach { it.receive<CoopMessage.LobbyState>() }
+            host.send(CoopMessage.StartLobby)
+            for (peer in listOf(host, second, third)) {
+                assertEquals(lobby.gameId, peer.receive<CoopMessage.GameStarted>().gameId)
+                val state = peer.receive<CoopMessage.LobbyState>()
+                assertEquals(listOf(1, 2, 3), state.connectedSeats)
+                assertEquals(listOf("captain", "guest2", "guest3"), state.seats.map { it.playerName })
+            }
+        }
+    }
+
+    @Test
+    fun sessionsCanStartAndPauseIndependentlyUpToConfiguredCapacity() {
+        withServer(maxConnections = 6, maxSessions = 2, reconnectGraceMillis = 100) { server ->
+            val hostA = connect(server)
+            val lobbyA = create(hostA)
+            val hostB = connect(server)
+            val lobbyB = create(hostB)
+            assertNotEquals(lobbyA.gameId, lobbyB.gameId)
+
+            val guestA = connect(server)
+            join(guestA, lobbyA.inviteCode)
+            hostA.receive<CoopMessage.LobbyState>()
+            val guestB = connect(server)
+            join(guestB, lobbyB.inviteCode)
+            hostB.receive<CoopMessage.LobbyState>()
+
+            start(hostA, guestA)
+            start(hostB, guestB)
+
+            hostA.send(CoopMessage.RequestPause)
+            assertTrue(hostA.receive<CoopMessage.PauseState>().tacticalPaused)
+            assertTrue(guestA.receive<CoopMessage.PauseState>().tacticalPaused)
+            hostB.send(CoopMessage.RequestPause)
+            assertTrue(hostB.receive<CoopMessage.PauseState>().tacticalPaused)
+            assertTrue(guestB.receive<CoopMessage.PauseState>().tacticalPaused)
+            assertFalse(hostA.hasData())
+            assertFalse(guestA.hasData())
+
+            guestA.close()
+            hostA.receive<CoopMessage.SeatReserved>()
+            hostA.receive<CoopMessage.PauseState>()
+            hostA.receive<CoopMessage.LobbyState>()
+            assertFalse(hostA.receive<CoopMessage.ReconnectVoteState>().resolved)
+            hostA.send(CoopMessage.ReconnectVote(resume = false))
+            assertTrue(hostA.receive<CoopMessage.ReconnectVoteState>().ended)
+            hostA.receive<CoopMessage.PauseState>()
+            hostA.receive<CoopMessage.LobbyState>()
+            assertEquals("SESSION_ENDED", hostA.receive<CoopMessage.Error>().code)
+
+            val overflow = connect(server)
+            overflow.send(CoopMessage.CreateLobby("third-host"))
+            assertTrue(overflow.receive<CoopMessage.LobbyCreated>().gameId.isNotBlank())
+
+            hostB.send(CoopMessage.ReleasePause)
+            assertFalse(hostB.receive<CoopMessage.PauseState>().tacticalPaused)
+            assertFalse(guestB.receive<CoopMessage.PauseState>().tacticalPaused)
+        }
+    }
+
+    @Test
+    fun handshakeRejectsProtocolBuildAndContentMismatches() {
+        withServer { server ->
+            val wrongProtocol = rawConnect(server)
+            wrongProtocol.send(CoopMessage.Hello(999, "build", "fingerprint"))
+            assertEquals("PROTOCOL_MISMATCH", wrongProtocol.receive<CoopMessage.Error>().code)
+            wrongProtocol.close()
+
+            val wrongBuild = rawConnect(server)
+            wrongBuild.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "old", "fingerprint"))
+            assertEquals("BUILD_MISMATCH", wrongBuild.receive<CoopMessage.Error>().code)
+            wrongBuild.close()
+
+            val wrongContent = rawConnect(server)
+            wrongContent.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "build", "different"))
+            assertEquals("CONTENT_MISMATCH", wrongContent.receive<CoopMessage.Error>().code)
+            wrongContent.close()
+        }
+    }
+
+    @Test
+    fun bindsAndAcceptsHandshakeOnConfiguredPrivateInterface() {
+        val bindAddressText = System.getenv("COOP_TEST_BIND_ADDRESS")
+        assumeTrue("Set COOP_TEST_BIND_ADDRESS to a local private interface address", bindAddressText != null)
+        val bindAddress = InetAddress.getByName(bindAddressText)
+        CoopServer(bindAddress, 0, "build", "fingerprint").use { server ->
+            server.start()
+            TestPeer(Socket(bindAddress, server.localPort).apply { soTimeout = 2000 }).use { peer ->
+                peer.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "build", "fingerprint"))
+                assertEquals(CoopMessage.HelloAccepted("build", "fingerprint"), peer.receive())
+            }
+        }
+    }
+
+    @Test
+    fun requiresHandshakeAndClosesMalformedOversizedPeerFrames() {
+        withServer { server ->
+            val unauthenticated = rawConnect(server)
+            unauthenticated.send(CoopMessage.CreateLobby("intruder"))
+            assertEquals("HANDSHAKE_REQUIRED", unauthenticated.receive<CoopMessage.Error>().code)
+            unauthenticated.close()
+
+            val malformed = connect(server)
+            malformed.sendRawLength(MAX_FRAME_BYTES + 1)
+            assertTrue(malformed.isClosed())
+        }
+    }
+
+    @Test
+    fun hullSelectionIsValidatedRevisionedAndBroadcastToTheLobby() {
+        withServer(
+            availableHullIds = setOf("PLAYER_SHIP_HARD", "PLAYER_SHIP_STEALTH"),
+        ) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            val joined = host.receive<CoopMessage.LobbyState>()
+
+            guest.send(CoopMessage.SelectHull("NOT_A_PLAYER_SHIP"))
+            assertEquals("INVALID_HULL", guest.receive<CoopMessage.Error>().code)
+
+            guest.send(CoopMessage.SelectHull("PLAYER_SHIP_STEALTH"))
+            val hostSelected = host.receive<CoopMessage.LobbyState>()
+            val guestSelected = guest.receive<CoopMessage.LobbyState>()
+            assertEquals(joined.revision + 1, hostSelected.revision)
+            assertEquals(hostSelected, guestSelected)
+            assertEquals("PLAYER_SHIP_STEALTH", hostSelected.seats.first { it.seatId == 2 }.shipBlueprintId)
+
+            guest.send(CoopMessage.SetReady(true))
+            host.receive<CoopMessage.LobbyState>()
+            guest.receive<CoopMessage.LobbyState>()
+            guest.send(CoopMessage.SelectHull("PLAYER_SHIP_HARD"))
+            val selectionChanged = host.receive<CoopMessage.LobbyState>()
+            assertEquals(selectionChanged, guest.receive<CoopMessage.LobbyState>())
+            assertFalse(selectionChanged.seats.first { it.seatId == 2 }.ready)
+        }
+    }
+
+    @Test
+    fun onlyGuestsReadyHostSetsDifficultyAndStartRequiresFinalReadyState() {
+        withServer(availableHullIds = setOf("PLAYER_SHIP_HARD", "PLAYER_SHIP_STEALTH")) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            host.send(CoopMessage.SetReady(true))
+            assertEquals("HOST_READY_NOT_REQUIRED", host.receive<CoopMessage.Error>().code)
+            guest.send(CoopMessage.SetDifficulty(CoopDifficulty.HARD))
+            assertEquals("NOT_LOBBY_OWNER", guest.receive<CoopMessage.Error>().code)
+
+            host.send(CoopMessage.SetDifficulty(CoopDifficulty.HARD))
+            val hardState = host.receive<CoopMessage.LobbyState>()
+            assertEquals(hardState, guest.receive<CoopMessage.LobbyState>())
+            assertEquals(CoopDifficulty.HARD, hardState.difficulty)
+
+            guest.send(CoopMessage.SetReady(true))
+            val readyState = host.receive<CoopMessage.LobbyState>()
+            assertEquals(readyState, guest.receive<CoopMessage.LobbyState>())
+            assertTrue(readyState.seats.first { it.seatId == 2 }.ready)
+
+            host.send(CoopMessage.SetDifficulty(CoopDifficulty.EASY))
+            val changedDifficulty = host.receive<CoopMessage.LobbyState>()
+            assertEquals(changedDifficulty, guest.receive<CoopMessage.LobbyState>())
+            assertEquals(CoopDifficulty.EASY, changedDifficulty.difficulty)
+            assertFalse(changedDifficulty.seats.first { it.seatId == 2 }.ready)
+
+            host.send(CoopMessage.StartLobby)
+            assertEquals("GUESTS_NOT_READY", host.receive<CoopMessage.Error>().code)
+            guest.send(CoopMessage.SetReady(true))
+            host.receive<CoopMessage.LobbyState>()
+            guest.receive<CoopMessage.LobbyState>()
+            host.send(CoopMessage.StartLobby)
+            host.receive<CoopMessage.GameStarted>()
+            guest.receive<CoopMessage.GameStarted>()
+            val started = host.receive<CoopMessage.LobbyState>()
+            assertEquals(started, guest.receive<CoopMessage.LobbyState>())
+            assertEquals(CoopDifficulty.EASY, started.difficulty)
+
+            val lateGuest = connect(server)
+            lateGuest.send(CoopMessage.JoinLobby(lobby.inviteCode, "late"))
+            assertEquals("LOBBY_UNAVAILABLE", lateGuest.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
+    fun preStartGuestDisconnectImmediatelyExpiresItsSeat() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            val joined = join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            guest.close()
+            val updated = host.receive<CoopMessage.LobbyState>()
+            assertEquals(listOf(1), updated.seats.map { it.seatId })
+            val replacement = connect(server)
+            join(replacement, lobby.inviteCode)
+            assertEquals(2, host.receive<CoopMessage.LobbyState>().seats.last().seatId)
+
+            val staleReconnect = connect(server)
+            staleReconnect.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
+            assertEquals("RECONNECT_REJECTED", staleReconnect.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
+    fun preStartHostDisconnectClosesTheUnownedLobby() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            host.close()
+            assertEquals("LOBBY_CLOSED", guest.receive<CoopMessage.Error>().code)
+            guest.send(CoopMessage.CreateLobby("new-host"))
+            assertNotEquals(lobby.gameId, guest.receive<CoopMessage.LobbyCreated>().gameId)
+        }
+    }
+
+    @Test
+    fun duplicateCommandsReturnOneAuthoritativeResultAndOldIdsAreRejected() {
+        val handled = AtomicInteger()
+        withServer(commandHandler = { _, _, command ->
+            handled.incrementAndGet()
+            CoopMessage.CommandResult(
+                command.commandId, true, command.commandId, command.expectedRevision + 1, "accepted"
+            )
+        }, commandHistorySize = 2) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val revision = start(host, guest)
+
+            val command = CoopMessage.Command(1, 1, 17, revision, CoopCommandKind.TARGET_ENEMY, 5)
+            host.send(command)
+            val first = host.receive<CoopMessage.CommandResult>()
+            host.send(command)
+            assertEquals(first, host.receive<CoopMessage.CommandResult>())
+            assertEquals(1, handled.get())
+
+            var currentRevision = first.revision
+            for (id in 2L..3L) {
+                host.send(command.copy(commandId = id, expectedRevision = currentRevision))
+                val result = host.receive<CoopMessage.CommandResult>()
+                assertTrue(result.accepted)
+                currentRevision = result.revision
+            }
+            host.send(command)
+            val stale = host.receive<CoopMessage.CommandResult>()
+            assertFalse(stale.accepted)
+            assertEquals("STALE_COMMAND_ID", stale.reason)
+            assertEquals(3, handled.get())
+        }
+    }
+
+    @Test
+    fun commandRevisionIsCheckedAndRejectionsAreIdempotent() {
+        val handled = AtomicInteger()
+        withServer(commandHandler = { _, _, command ->
+            handled.incrementAndGet()
+            CoopMessage.CommandResult(command.commandId, true, 2, command.expectedRevision + 1, "accepted")
+        }) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val revision = start(host, guest)
+
+            val stale = CoopMessage.Command(1, 1, 9, revision - 1, CoopCommandKind.MOVE_CREW, 1)
+            host.send(stale)
+            val rejected = host.receive<CoopMessage.CommandResult>()
+            assertFalse(rejected.accepted)
+            assertEquals("STALE_REVISION", rejected.reason)
+            host.send(stale)
+            assertEquals(rejected, host.receive<CoopMessage.CommandResult>())
+            assertEquals(0, handled.get())
+
+            host.send(stale.copy(commandId = 2, expectedRevision = revision))
+            assertTrue(host.receive<CoopMessage.CommandResult>().accepted)
+            assertEquals(1, handled.get())
+        }
+    }
+
+    @Test
+    fun pausedOrdersAreReplacedCancelledAndAppliedAfterResume() {
+        val handled = AtomicInteger()
+        withServer(commandHandler = { _, _, command ->
+            handled.incrementAndGet()
+            CoopMessage.CommandResult(
+                command.commandId, true, 9, command.expectedRevision + 1, "applied"
+            )
+        }) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val revision = start(host, guest)
+
+            host.send(CoopMessage.RequestPause)
+            val paused = host.receive<CoopMessage.PauseState>()
+            guest.receive<CoopMessage.PauseState>()
+            val targetOrder = CoopMessage.Command(
+                1, 1, 17, paused.revision, CoopCommandKind.TARGET_ENEMY, 5
+            )
+            host.send(targetOrder)
+            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+            assertEquals(0, handled.get())
+
+            host.send(targetOrder.copy(commandId = 2, value = 7))
+            assertEquals("REPLACED", host.receive<CoopMessage.CommandResult>().reason)
+            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+
+            host.send(
+                CoopMessage.Command(
+                    3, 1, 17, paused.revision, CoopCommandKind.CANCEL_ORDER,
+                    CoopCommandKind.TARGET_ENEMY.ordinal.toLong(),
+                )
+            )
+            assertEquals("CANCELLED", host.receive<CoopMessage.CommandResult>().reason)
+            assertEquals("CANCELLED", host.receive<CoopMessage.CommandResult>().reason)
+
+            val move = CoopMessage.Command(4, 1, 9, paused.revision, CoopCommandKind.MOVE_CREW, 3)
+            host.send(move)
+            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+            host.send(CoopMessage.ReleasePause)
+            val resumed = host.receive<CoopMessage.PauseState>()
+            assertEquals(revision + 2, resumed.revision)
+            val applied = host.receive<CoopMessage.CommandResult>()
+            assertEquals(4, applied.commandId)
+            assertTrue(applied.accepted)
+            assertEquals("applied", applied.reason)
+            assertEquals(1, handled.get())
+
+            host.send(move)
+            assertEquals(applied, host.receive<CoopMessage.CommandResult>())
+            assertEquals(1, handled.get())
+        }
+    }
+
+    @Test
+    fun slowReceiverIsDisconnectedWithoutBlockingOtherSeats() {
+        val largeReason = "x".repeat(4000)
+        withServer(maxConnections = 6, maxSessions = 2, outboundQueueCapacity = 2, commandHandler = { _, _, command ->
+            CoopMessage.CommandResult(command.commandId, true, command.commandId, command.expectedRevision + 1, largeReason)
+        }) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            var revision = start(host, guest)
+
+            val otherHost = connect(server)
+            otherHost.send(CoopMessage.CreateLobby("other-host"))
+            val otherLobby = otherHost.receive<CoopMessage.LobbyCreated>()
+            otherHost.receive<CoopMessage.LobbyState>()
+            val otherGuest = connect(server)
+            join(otherGuest, otherLobby.inviteCode, "other-guest")
+            otherHost.receive<CoopMessage.LobbyState>()
+            start(otherHost, otherGuest)
+
+            val sent = host.sendUntilClosed { id ->
+                val command = CoopMessage.Command(id, 1, 5, revision, CoopCommandKind.CANCEL_ORDER, 1)
+                revision++
+                command
+            }
+            assertTrue("Expected a full outbound queue to close its slow peer", sent < 5000)
+            assertTrue(host.isClosed())
+
+            assertEquals(1, guest.receive<CoopMessage.SeatReserved>().seatId)
+            val pause = guest.receive<CoopMessage.PauseState>()
+            assertTrue(pause.reconnectHold)
+            assertEquals(listOf(2), guest.receive<CoopMessage.LobbyState>().connectedSeats)
+
+            otherHost.send(CoopMessage.RequestPause)
+            assertTrue(otherHost.receive<CoopMessage.PauseState>().tacticalPaused)
+            assertTrue(otherGuest.receive<CoopMessage.PauseState>().tacticalPaused)
+        }
+    }
+
+    @Test
+    fun pauseOwnerCanReleaseAndOtherCaptainsCanVoteToResume() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val startRevision = start(host, guest)
+
+            host.send(CoopMessage.RequestPause)
+            assertEquals(CoopMessage.PauseState(true, 1, false, startRevision + 1), host.receive())
+            assertEquals(CoopMessage.PauseState(true, 1, false, startRevision + 1), guest.receive())
+
+            guest.send(CoopMessage.ReleasePause)
+            assertEquals("NOT_PAUSE_OWNER", guest.receive<CoopMessage.Error>().code)
+            guest.send(CoopMessage.PauseVote(true))
+            assertEquals("PAUSE_OWNER_CONNECTED", guest.receive<CoopMessage.Error>().code)
+            host.send(CoopMessage.ReleasePause)
+            assertEquals(CoopMessage.PauseState(false, null, false, startRevision + 2), host.receive())
+            guest.receive<CoopMessage.PauseState>()
+
+            host.send(CoopMessage.RequestPause)
+            host.receive<CoopMessage.PauseState>()
+            guest.receive<CoopMessage.PauseState>()
+            host.close()
+            assertEquals(1, guest.receive<CoopMessage.SeatReserved>().seatId)
+            val held = guest.receive<CoopMessage.PauseState>()
+            assertTrue(held.tacticalPaused)
+            assertTrue(held.reconnectHold)
+            guest.receive<CoopMessage.LobbyState>()
+
+            guest.send(CoopMessage.PauseVote(true))
+            val released = guest.receive<CoopMessage.PauseState>()
+            assertFalse(released.tacticalPaused)
+            assertTrue(released.reconnectHold)
+        }
+    }
+
+    @Test
+    fun reconnectRotatesCredentialAndReservesTheSameSeat() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            val joined = join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            guest.close()
+            assertEquals(2, host.receive<CoopMessage.SeatReserved>().seatId)
+            host.receive<CoopMessage.PauseState>()
+            host.receive<CoopMessage.LobbyState>()
+
+            val returning = connect(server)
+            returning.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
+            val reclaimed = returning.receive<CoopMessage.SeatReclaimed>()
+            assertEquals(joined.seatId, reclaimed.seatId)
+            assertNotEquals(joined.reconnectCredential, reclaimed.reconnectCredential)
+            returning.receive<CoopMessage.PauseState>()
+            returning.receive<CoopMessage.LobbyState>()
+            host.receive<CoopMessage.PauseState>()
+            val state = host.receive<CoopMessage.LobbyState>()
+            assertEquals(listOf(1, 2), state.connectedSeats)
+
+            val staleAttempt = connect(server)
+            staleAttempt.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
+            assertEquals("RECONNECT_REJECTED", staleAttempt.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
+    fun rejectsBadInvitesAndAFullLobby() {
+        withServer(maxConnections = 4) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val badInvite = connect(server)
+            badInvite.send(CoopMessage.JoinLobby("not-the-invite", "bad"))
+            assertEquals("INVITE_INVALID", badInvite.receive<CoopMessage.Error>().code)
+            badInvite.close()
+
+            val second = connect(server)
+            join(second, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val third = connect(server)
+            join(third, lobby.inviteCode, "guest2")
+            host.receive<CoopMessage.LobbyState>()
+            second.receive<CoopMessage.LobbyState>()
+            val fourth = connect(server)
+            fourth.send(CoopMessage.JoinLobby(lobby.inviteCode, "fourth"))
+            assertEquals("LOBBY_FULL", fourth.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
+    fun invitationsExpireAndOnlyCreatorCanStart() {
+        withServer(inviteLifetimeMillis = 100) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            Thread.sleep(150)
+            guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+            assertEquals("INVITE_INVALID", guest.receive<CoopMessage.Error>().code)
+        }
+
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            guest.send(CoopMessage.StartLobby)
+            assertEquals("NOT_LOBBY_OWNER", guest.receive<CoopMessage.Error>().code)
+            start(host, guest)
+        }
+    }
+
+    @Test
+    fun reconnectTimeoutRequiresRemainingCaptainsToVoteResumeOrEnd() {
+        withServer(reconnectGraceMillis = 100) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            val joined = join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val startRevision = start(host, guest)
+            guest.close()
+            host.receive<CoopMessage.SeatReserved>()
+            host.receive<CoopMessage.PauseState>()
+            host.receive<CoopMessage.LobbyState>()
+
+            val opened = host.receive<CoopMessage.ReconnectVoteState>()
+            assertFalse(opened.resolved)
+            assertEquals(listOf(1), opened.eligibleSeatIds)
+            host.send(CoopMessage.ReconnectVote(resume = true))
+            val result = host.receive<CoopMessage.ReconnectVoteState>()
+            assertTrue(result.resolved)
+            assertFalse(result.ended)
+            assertEquals(1, result.resumeVotes)
+            assertEquals(CoopMessage.PauseState(false, null, false, startRevision + 2), host.receive())
+            val resumedLobby = host.receive<CoopMessage.LobbyState>()
+            assertEquals(listOf(1), resumedLobby.seats.map { it.seatId })
+
+            val reconnect = connect(server)
+            reconnect.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
+            assertEquals("RECONNECT_REJECTED", reconnect.receive<CoopMessage.Error>().code)
+        }
+
+        withServer(reconnectGraceMillis = 100) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val startRevision = start(host, guest)
+            guest.close()
+            host.receive<CoopMessage.SeatReserved>()
+            host.receive<CoopMessage.PauseState>()
+            host.receive<CoopMessage.LobbyState>()
+            host.receive<CoopMessage.ReconnectVoteState>()
+            host.send(CoopMessage.ReconnectVote(resume = false))
+            val result = host.receive<CoopMessage.ReconnectVoteState>()
+            assertTrue(result.resolved)
+            assertTrue(result.ended)
+            assertEquals(CoopMessage.PauseState(false, null, false, startRevision + 2), host.receive())
+        }
+    }
+
+    private fun start(host: TestPeer, guest: TestPeer): Long {
+        guest.send(CoopMessage.SetReady(true))
+        val hostReady = host.receive<CoopMessage.LobbyState>()
+        val guestReady = guest.receive<CoopMessage.LobbyState>()
+        assertTrue(hostReady.seats.first { it.seatId == 2 }.ready)
+        assertEquals(hostReady, guestReady)
+        host.send(CoopMessage.StartLobby)
+        host.receive<CoopMessage.GameStarted>()
+        guest.receive<CoopMessage.GameStarted>()
+        val state = host.receive<CoopMessage.LobbyState>()
+        guest.receive<CoopMessage.LobbyState>()
+        return state.revision
+    }
+
+    private fun create(peer: TestPeer): CoopMessage.LobbyCreated {
+        peer.send(CoopMessage.CreateLobby("captain"))
+        val created = peer.receive<CoopMessage.LobbyCreated>()
+        peer.receive<CoopMessage.LobbyState>()
+        return created
+    }
+
+    private fun join(peer: TestPeer, invite: String, name: String = "guest"): CoopMessage.LobbyJoined {
+        peer.send(CoopMessage.JoinLobby(invite, name))
+        val joined = peer.receive<CoopMessage.LobbyJoined>()
+        peer.receive<CoopMessage.LobbyState>()
+        return joined
+    }
+
+    private fun connect(server: CoopServer): TestPeer {
+        val peer = rawConnect(server)
+        peer.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "build", "fingerprint"))
+        assertEquals(CoopMessage.HelloAccepted("build", "fingerprint"), peer.receive())
+        return peer
+    }
+
+    private fun rawConnect(server: CoopServer): TestPeer =
+        TestPeer(Socket(InetAddress.getLoopbackAddress(), server.localPort).apply { soTimeout = 2000 })
+
+    private fun withServer(
+        maxConnections: Int = 3,
+        maxSessions: Int = 4,
+        commandHistorySize: Int = 256,
+        reconnectGraceMillis: Long = 30_000,
+        inviteLifetimeMillis: Long = 5 * 60_000,
+        outboundQueueCapacity: Int = 32,
+        availableHullIds: Set<String> = setOf("PLAYER_SHIP_HARD"),
+        defaultHullId: String = "PLAYER_SHIP_HARD",
+        commandHandler: (String, Int, CoopMessage.Command) -> CoopMessage.CommandResult =
+            { _, _, command -> CoopMessage.CommandResult(command.commandId, true, 1, 1, "accepted") },
+        block: (CoopServer) -> Unit,
+    ) {
+        val server = CoopServer(
+            InetAddress.getLoopbackAddress(),
+            0,
+            "build",
+            "fingerprint",
+            CoopCommandHandler(commandHandler),
+            maxConnections = maxConnections,
+            maxSessions = maxSessions,
+            outboundQueueCapacity = outboundQueueCapacity,
+            inviteLifetimeMillis = inviteLifetimeMillis,
+            reconnectGraceMillis = reconnectGraceMillis,
+            commandHistorySize = commandHistorySize,
+            availableHullIds = availableHullIds,
+            defaultHullId = defaultHullId,
+        )
+        server.start()
+        try {
+            block(server)
+        } finally {
+            server.close()
+        }
+    }
+
+    private class TestPeer(private val socket: Socket) : AutoCloseable {
+        private val input = DataInputStream(socket.getInputStream())
+        private val output = DataOutputStream(socket.getOutputStream())
+
+        fun send(message: CoopMessage) = CoopFrameCodec.write(output, message)
+
+        fun sendUntilClosed(makeMessage: (Long) -> CoopMessage.Command): Int {
+            var sent = 0
+            try {
+                while (sent < 5000) {
+                    send(makeMessage((sent + 1).toLong()))
+                    sent++
+                }
+            } catch (_: IOException) {
+            }
+            return sent
+        }
+
+        fun sendRawLength(length: Int) {
+            output.writeInt(length)
+            output.flush()
+        }
+
+        fun isClosed(): Boolean = try {
+            while (input.read() >= 0) {
+                // The server may send a final protocol error before closing.
+            }
+            true
+        } catch (_: SocketTimeoutException) {
+            false
+        } catch (_: java.io.IOException) {
+            true
+        }
+
+        fun hasData(): Boolean = input.available() > 0
+
+        @Suppress("UNCHECKED_CAST")
+        fun <T : CoopMessage> receive(): T =
+            requireNotNull(CoopFrameCodec.read(input)) { "Server closed the connection" } as T
+
+        override fun close() = socket.close()
+    }
+}

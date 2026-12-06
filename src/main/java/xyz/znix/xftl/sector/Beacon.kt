@@ -302,7 +302,7 @@ class Beacon(
         eventSeed = rand.nextInt()
     }
 
-    fun getStore(game: InGameState): StoreData? {
+    fun getStore(game: InGameState, fleetSize: Int = 1): StoreData? {
         if (!hasStore)
             return null
         if (internalStore != null)
@@ -312,7 +312,7 @@ class Beacon(
         internalStore = StoreData()
         internalStore!!.generateRandomContents(
             game, Random(storeSeed), StoreProfile.of(sector.info), StoreProfile.progress(sector.info),
-            sector.info.type
+            sector.info.type, fleetSize,
         )
         return internalStore
     }

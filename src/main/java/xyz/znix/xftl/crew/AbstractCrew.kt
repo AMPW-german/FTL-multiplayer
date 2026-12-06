@@ -1536,7 +1536,9 @@ abstract class AbstractCrew(
      * devutil/Trailer.kt). It counts as a teleport, so the reconstructive
      * teleport heals them.
      */
-    fun teleportInstantlyTo(destination: Room) {
+    fun teleportInstantlyTo(destination: Room) = teleportInstantlyTo(destination, updateVisuals = true)
+
+    fun teleportInstantlyTo(destination: Room, updateVisuals: Boolean) {
         teleportingTo = null
         teleportTimer = 0f
         if (destination.ship == room.ship)
@@ -1555,7 +1557,8 @@ abstract class AbstractCrew(
         room = free.room
         positionChanged()
         room.ship.updateCrewReservedSlots()
-        updateAnimation()
+        if (updateVisuals)
+            updateAnimation()
         onMidTeleport()
         room.ship.sys.updatePlayerCrew()
     }

@@ -25,7 +25,14 @@ import kotlin.random.Random
  * Represents the overall map of the game. This loads and parses the sector data (which defines all the
  * different types of sectors) and generates a random set of them to be used in the sector map.
  */
-class GameMap private constructor(df: Datafile, private val eventManager: EventManager, enableAE: Boolean) {
+class GameMap private constructor(
+    df: Datafile,
+    private val eventManager: EventManager,
+    enableAE: Boolean,
+    private val generatedSectorCount: Int = SECTOR_COUNT,
+    private val includeXftlMidpoint: Boolean = true,
+    private val useStockSectorPools: Boolean = false,
+) {
     private val sectorClasses = HashMap<SectorClass, List<SectorType>>()
     private val sectorTypes = HashMap<String, SectorType>()
 
@@ -83,8 +90,21 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
     /**
      * Create a new, random game map.
      */
-    constructor(df: Datafile, eventManager: EventManager, enableAE: Boolean, random: Random)
-            : this(df, eventManager, enableAE) {
+    @JvmOverloads
+    constructor(
+        df: Datafile,
+        eventManager: EventManager,
+        enableAE: Boolean,
+        random: Random,
+        stockCampaignRules: Boolean = false,
+    ) : this(
+        df,
+        eventManager,
+        enableAE,
+        if (stockCampaignRules) VANILLA_SECTOR_COUNT else SECTOR_COUNT,
+        !stockCampaignRules,
+        stockCampaignRules,
+    ) {
 
         // This assertion lets us modify the sectors array in the constructor
         require(sectors is ArrayList)
@@ -100,7 +120,7 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
 
         // Add the intermediate columns: six in vanilla, between the
         // starting sector and the last stand.
-        for (columnNum in 1..SECTOR_COUNT - 2) {
+        for (columnNum in 1..generatedSectorCount - 2) {
             val lastColumn = sectors.last()
 
             // Longer games have a sector between the two acts, which every
@@ -204,7 +224,7 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
 
         // Add the last stand (sector 8 in vanilla)
         val finalType = sectorTypes["FINAL"] ?: error("Cannot find FINAL sector for the boss fight")
-        val finalSector = SectorInfo(SECTOR_COUNT - 1, 0, finalType, SectorClass.HOSTILE)
+        val finalSector = SectorInfo(generatedSectorCount - 1, 0, finalType, SectorClass.HOSTILE)
         sectors.add(listOf(finalSector))
 
         // ... and link up all the sectors from the previous column, so it's accessible
@@ -227,7 +247,7 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
                 column != 0 && column != midpointColumn && !sector.type.unique && !sector.type.always &&
                         (type.act == null || type.act == actOf(column)) &&
                         (type.sectors == null || nominalSectorNumber(column) in type.sectors) &&
-                        vanillaSectorNumber(column, SECTOR_COUNT) >= type.minSector
+                        vanillaSectorNumber(column, generatedSectorCount) >= type.minSector
             }
             val sector = places.randomOrNull(random) ?: continue
             sector.type = type
@@ -247,7 +267,8 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
     /**
      * The sector type between the two acts, if there is one.
      */
-    private val midpointType: SectorType? get() = sectorTypes.values.firstOrNull { it.isMidpoint }
+    private val midpointType: SectorType?
+        get() = if (includeXftlMidpoint) sectorTypes.values.firstOrNull { it.isMidpoint } else null
 
     /**
      * The column of the sector between the two acts, or null if this game
@@ -256,7 +277,9 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
      * act, sector 8 of 16.
      */
     private val midpointColumn: Int?
-        get() = if (SECTOR_COUNT >= MIN_SECTORS_FOR_ACTS && midpointType != null) SECTOR_COUNT / 2 - 1 else null
+        get() = if (generatedSectorCount >= MIN_SECTORS_FOR_ACTS && midpointType != null)
+            generatedSectorCount / 2 - 1
+        else null
 
     /**
      * How many sectors a column of the map can have: two to four in act 1
@@ -284,7 +307,7 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
     fun actTwoProgress(columnNumber: Int): Float {
         val midpoint = midpointColumn ?: return 0f
         val first = midpoint + 1
-        val last = SECTOR_COUNT - 2
+        val last = generatedSectorCount - 2
         if (columnNumber < first || last <= first)
             return 0f
         return ((columnNumber - first).toFloat() / (last - first)).coerceIn(0f, 1f)
@@ -296,9 +319,11 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
      * sixteen-sector game, it's just the sector's number.
      */
     fun nominalSectorNumber(columnNumber: Int): Int {
-        if (SECTOR_COUNT <= 1)
+        if (useStockSectorPools)
             return columnNumber + 1
-        return columnNumber * (NOMINAL_SECTOR_COUNT - 1) / (SECTOR_COUNT - 1) + 1
+        if (generatedSectorCount <= 1)
+            return columnNumber + 1
+        return columnNumber * (NOMINAL_SECTOR_COUNT - 1) / (generatedSectorCount - 1) + 1
     }
 
     /**
@@ -310,7 +335,7 @@ class GameMap private constructor(df: Datafile, private val eventManager: EventM
         return allTypes.filter {
             // Gated to later sectors. If the game is longer than
             // vanilla, these are scaled to match.
-            if (vanillaSectorNumber(columnNum, SECTOR_COUNT) < it.minSector)
+            if (vanillaSectorNumber(columnNum, generatedSectorCount) < it.minSector)
                 return@filter false
 
             // Some sectors only appear in one act, or some sectors

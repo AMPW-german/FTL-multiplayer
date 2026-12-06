@@ -54,6 +54,9 @@ class Opponent(val ship: Ship, player: Ship, slot: Int, game: InGameState) {
      */
     var ally: Boolean = false
 
+    /** The co-op seat that owns this allied hull, or null for ordinary wingmen. */
+    var coopSeatId: Int? = null
+
     /**
      * Whether it's had its chance to offer to turn on its leader, for a
      * bribe (see InGameState.offerTurncoat): once a fight.

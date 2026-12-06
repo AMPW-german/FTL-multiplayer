@@ -19,6 +19,34 @@ import xyz.znix.xftl.weapons.IProjectile
 import kotlin.math.*
 import kotlin.random.Random
 
+internal class DelayedTargetSwitch<T : Any>(private val delaySeconds: Float) {
+    private var pendingTarget: T? = null
+    private var elapsed = 0f
+
+    fun update(current: T, desired: T, dt: Float): T {
+        if (current == desired) {
+            reset()
+            return current
+        }
+        if (pendingTarget != desired) {
+            pendingTarget = desired
+            elapsed = 0f
+        }
+        elapsed += dt
+        if (elapsed < delaySeconds)
+            return current
+        reset()
+        return desired
+    }
+
+    fun reset() {
+        pendingTarget = null
+        elapsed = 0f
+    }
+}
+
+private const val COOP_TARGET_FOLLOW_DELAY = 1f
+
 abstract class AbstractExternalDrone(
     type: DroneBlueprint,
 
@@ -71,6 +99,7 @@ abstract class AbstractExternalDrone(
 
     override val isStunned: Boolean get() = super.isStunned || ionStunTimer > 0f
     private var ionStunTimer: Float = 0f
+    private val coopTargetSwitchDelay = DelayedTargetSwitch<Ship>(COOP_TARGET_FOLLOW_DELAY)
 
     protected var stunRotationAnimation: Float = 0f
     private var stunSparksAnimation: FTLAnimation? = null
@@ -86,6 +115,12 @@ abstract class AbstractExternalDrone(
         // ship are during deserialisation.
         if (!this::targetShip.isInitialized) {
             targetShip = when {
+                onEnemy && ownerShip.sys.getHeadlessCoopPlayerShips().size > 1 ->
+                    ownerShip.sys.opponentFor(ownerShip)?.ai?.player
+                        ?.takeIf { !it.isDead && ownerShip.sys.isEnemyOf(ownerShip, it) }
+                        ?: ownerShip.sys.pickDroneTarget(ownerShip)
+                        ?: error("Cannot deploy drone '${type.name}' with no enemy present!")
+
                 // There may be several enemy ships, so spread the drones out
                 onEnemy -> ownerShip.sys.pickDroneTarget(ownerShip)
                     ?: error("Cannot deploy drone '${type.name}' with no enemy present!")
@@ -119,6 +154,7 @@ abstract class AbstractExternalDrone(
         }
 
         ionStunTimer = max(0f, ionStunTimer - dt)
+        updateCoopTarget(dt)
 
         if (isStunned) {
             stunRotationAnimation += Math.toRadians(480.0).toFloat() * dt
@@ -128,6 +164,35 @@ abstract class AbstractExternalDrone(
         stunRotationAnimation = 0f
 
         flightController.update(dt)
+    }
+
+    private fun updateCoopTarget(dt: Float) {
+        if (!onEnemy || game.getHeadlessCoopPlayerShips().size <= 1) {
+            coopTargetSwitchDelay.reset()
+            return
+        }
+        val desired = game.opponentFor(ownerShip)?.ai?.player
+        if (desired == null || desired.isDead || !game.isEnemyOf(ownerShip, desired)) {
+            coopTargetSwitchDelay.reset()
+            return
+        }
+        if (targetShip.isDead || !game.isEnemyOf(ownerShip, targetShip)) {
+            retargetTo(desired)
+            return
+        }
+        val next = coopTargetSwitchDelay.update(targetShip, desired, dt)
+        if (next != targetShip)
+            retargetTo(next)
+    }
+
+    private fun retargetTo(next: Ship) {
+        if (next == targetShip)
+            return
+        targetShip.externalDrones.remove(this)
+        targetShip = next
+        targetShip.externalDrones.add(this)
+        flightController.init()
+        coopTargetSwitchDelay.reset()
     }
 
     override fun destroy() {
@@ -155,14 +220,16 @@ abstract class AbstractExternalDrone(
 
         // With other ships still fighting, it moves on to the one with the
         // fewest of its ship's drones round it (see doc/game/drone-sizes.md)
-        val next = ownerShip.sys.getOpponentShips(ownerShip)
+        val coopShips = ownerShip.sys.getHeadlessCoopPlayerShips()
+        val ownerTarget = if (coopShips.size > 1) {
+            ownerShip.sys.opponentFor(ownerShip)?.ai?.player
+                ?.takeIf { !it.isDead && ownerShip.sys.isEnemyOf(ownerShip, it) }
+        } else null
+        val next = ownerTarget ?: ownerShip.sys.getOpponentShips(ownerShip)
             .filter { it != targetShip && ownerShip.sys.isEnemyOf(ownerShip, it) && !it.isDead }
             .minByOrNull { ship -> ship.externalDrones.count { it.ownerShip == ownerShip } }
         if (next != null) {
-            targetShip.externalDrones.remove(this)
-            targetShip = next
-            next.externalDrones.add(this)
-            flightController.init()
+            retargetTo(next)
             return
         }
 
@@ -171,6 +238,7 @@ abstract class AbstractExternalDrone(
         // as if by a jump (see Drones.onJump)
         if (ownerShip.hasAugment(AugmentBlueprint.DRONE_RECOVERY_ARM))
             ownerShip.dronesCount++
+        coopTargetSwitchDelay.reset()
         removeInstance()
         targetShip.externalDrones.remove(this)
     }

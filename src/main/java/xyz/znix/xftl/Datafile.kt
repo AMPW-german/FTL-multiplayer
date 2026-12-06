@@ -14,6 +14,7 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.*
 
 const val HEADER_SIZE = 16
@@ -40,7 +41,7 @@ interface IVanillaDatafile {
     val xmlCacheSupported: Boolean
 }
 
-class VanillaDatafile(val underlyingFile: File) : IVanillaDatafile {
+class VanillaDatafile(val underlyingFile: File) : IVanillaDatafile, AutoCloseable {
     private val files: MutableMap<String, Entry> = HashMap()
     private val fi: RandomAccessFile = RandomAccessFile(underlyingFile, "r")
 
@@ -122,16 +123,19 @@ class VanillaDatafile(val underlyingFile: File) : IVanillaDatafile {
 
     override fun containsFile(name: String): Boolean = files.containsKey(name)
 
+    @Synchronized
     override fun read(file: Entry): ByteArray {
         fi.seek(file.offset.toLong())
         val bytes = ByteArray(file.length)
-        fi.read(bytes)
+        fi.readFully(bytes)
         return bytes
     }
 
     override fun getAllFiles(): List<Entry> {
         return files.values.toList()
     }
+
+    override fun close() = fi.close()
 
     class Entry(val name: String, val offset: Int, val length: Int)
 
@@ -144,10 +148,14 @@ class VanillaDatafile(val underlyingFile: File) : IVanillaDatafile {
     }
 }
 
-open class Datafile(val vanilla: IVanillaDatafile, slipstreamMods: List<SlipstreamMod>) {
+open class Datafile(
+    val vanilla: IVanillaDatafile,
+    slipstreamMods: List<SlipstreamMod>,
+    xmlCacheDirectory: Path? = PlatformSpecific.INSTANCE.xmlCacheDirectory,
+) {
     // TODO handle closing this, to close the zip files
     private val patcher = SlipstreamPatcher(vanilla)
-    private val xmlCache = PatchedXMLCache(PlatformSpecific.INSTANCE.xmlCacheDirectory)
+    private val xmlCache = xmlCacheDirectory?.let(::PatchedXMLCache)
     private val files: Map<String, FTLFile>
 
     init {
@@ -179,7 +187,7 @@ open class Datafile(val vanilla: IVanillaDatafile, slipstreamMods: List<Slipstre
         val canCache = source !is VanillaFileSource && vanilla.containsFile(file.name)
                 && vanilla.xmlCacheSupported
 
-        if (canCache) {
+        if (canCache && xmlCache != null) {
             // Try to re-use a previous copy of this file, if possible.
             // Applying patches doesn't take that long, but it's not trivial either.
             xmlCache.lookup(file, source)?.let { return it }
@@ -187,7 +195,7 @@ open class Datafile(val vanilla: IVanillaDatafile, slipstreamMods: List<Slipstre
 
         val document = source.openXML()
 
-        if (canCache) {
+        if (canCache && xmlCache != null) {
             println("Caching patched XML file '${file.name}'")
             xmlCache.save(file, source, document)
         }

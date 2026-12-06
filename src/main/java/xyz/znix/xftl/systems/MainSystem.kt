@@ -318,6 +318,8 @@ abstract class MainSystem(blueprint: SystemBlueprint) : AbstractSystem(blueprint
         return true
     }
 
+    fun setPowerLevelForCommand(level: Int): Boolean = setSystemPower(level)
+
     /**
      * Deduct this system's power usage from the ship's available power, and reduce
      * this system's power usage if there's not enough left.

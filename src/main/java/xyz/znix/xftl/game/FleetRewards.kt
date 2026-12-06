@@ -118,7 +118,11 @@ class FleetRewards(private val game: InGameState) {
 
         val event = DialogueWindow.SyntheticEvent(text.toString())
         event.resources += total
-        game.shipUI.showSyntheticDialogue(event)
+        if (game.shipUI != null) {
+            game.shipUI.showSyntheticDialogue(event)
+        } else {
+            game.givePlayerResources(event.resources)
+        }
     }
 
     private fun describe(resources: ResourceSet): String {

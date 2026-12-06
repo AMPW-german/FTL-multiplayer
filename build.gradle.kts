@@ -158,3 +158,14 @@ tasks.test {
     // ContinueSave)
     systemProperty("xftl.tests", "true")
 }
+
+tasks.register<JavaExec>("runCoopServer") {
+    group = "application"
+    description = "Runs the standalone headless co-op connection server."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("xyz.znix.xftl.coop.server.CoopServerMainKt")
+    args = providers.gradleProperty("coopServerArgs").orNull
+        ?.split(Regex("\\s+"))
+        ?.filter(String::isNotBlank)
+        ?: emptyList()
+}

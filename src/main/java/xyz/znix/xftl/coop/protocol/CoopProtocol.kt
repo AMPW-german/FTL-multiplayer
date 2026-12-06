@@ -1,0 +1,1024 @@
+package xyz.znix.xftl.coop.protocol
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.EOFException
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+
+const val COOP_PROTOCOL_VERSION = 7
+const val MAX_FRAME_BYTES = 64 * 1024
+private const val MAX_STRING_BYTES = 4096
+private const val MAX_SEATS = 3
+private const val MAX_SNAPSHOT_SHIPS = 6
+private const val MAX_SNAPSHOT_ROOMS = 64
+private const val MAX_SNAPSHOT_SYSTEMS = 64
+private const val MAX_SNAPSHOT_CREW = 128
+private const val MAX_CAMPAIGN_CHOICES = 64
+private const val MAX_EVENT_CHOICES = 32
+private const val MAX_EVENT_REWARDS = 128
+private const val MAX_STORE_SLOTS = 24
+private const val MAX_GIFT_ITEMS = 24
+
+enum class CampaignBallotKind {
+    NAVIGATION,
+    EVENT,
+}
+
+enum class StoreOfferKind {
+    RESOURCE,
+    WEAPON,
+    DRONE,
+    AUGMENT,
+    SYSTEM,
+    CREW,
+}
+
+enum class CoopCommandKind {
+    TARGET_ENEMY,
+    SET_WEAPON_AUTO_FIRE,
+    MOVE_CREW,
+    TELEPORT_GUEST,
+    RECALL_GUEST,
+    SET_SYSTEM_POWER,
+    CANCEL_ORDER,
+}
+
+enum class CoopDifficulty {
+    EASY,
+    NORMAL,
+    HARD,
+    INSANE,
+}
+
+data class LobbySeat(
+    val seatId: Int,
+    val playerName: String,
+    val connected: Boolean,
+    val shipBlueprintId: String = "PLAYER_SHIP_HARD",
+    val ready: Boolean = false,
+)
+data class SnapshotRoom(val id: Long, val localRoomId: Int, val systemId: Long?)
+data class SnapshotSystem(val id: Long, val name: String, val selectedPower: Int, val maximumPower: Int)
+data class SnapshotCrew(
+    val id: Long,
+    val ownerShipId: Long?,
+    val roomId: Int,
+    val name: String,
+    val race: String,
+    val health: Float,
+    val dead: Boolean,
+)
+data class SnapshotShip(
+    val id: Long,
+    val blueprintId: String,
+    val hull: Float,
+    val maxHull: Float,
+    val hostile: Boolean,
+    val ally: Boolean,
+    val rooms: List<SnapshotRoom>,
+    val systems: List<SnapshotSystem>,
+    val crew: List<SnapshotCrew>,
+    val ownerSeatId: Int? = null,
+)
+data class SeatResources(
+    val seatId: Int,
+    val fuel: Int,
+    val missiles: Int,
+    val droneParts: Int,
+    val scrap: Int,
+)
+data class GiftedBlueprint(val slot: Int, val blueprintId: String)
+
+data class CampaignChoice(
+    val choiceId: String,
+    val contentId: String,
+    val x: Int,
+    val y: Int,
+)
+
+data class EventCrewReward(val raceBlueprintId: String, val name: String)
+data class EventDamageReward(val amount: Int, val system: String?, val fire: Boolean, val breach: Boolean)
+data class EventSystemUpgradeReward(val system: String, val amount: Int)
+
+data class EventRewardSummary(
+    val fuel: Int,
+    val missiles: Int,
+    val droneParts: Int,
+    val scrap: Int,
+    val itemBlueprintIds: List<String>,
+    val crew: List<EventCrewReward>,
+    val lostCrewNames: List<String>,
+    val intruders: List<EventCrewReward>,
+    val damage: List<EventDamageReward>,
+    val upgrades: List<EventSystemUpgradeReward>,
+    val pursuitChange: Int,
+)
+
+data class EventChoicePresentation(
+    val choiceId: String,
+    val text: String,
+    val blue: Boolean,
+    val enabled: Boolean,
+    val rewards: EventRewardSummary,
+)
+
+data class CampaignEventPresentation(
+    val open: Boolean,
+    val revision: Long,
+    val eventId: String,
+    val text: String,
+    val extraText: String,
+    val rewards: EventRewardSummary?,
+    val choices: List<EventChoicePresentation>,
+)
+
+sealed interface CoopMessage {
+    data class Hello(val protocolVersion: Int, val buildVersion: String, val gameplayFingerprint: String) : CoopMessage
+    data class CreateLobby(val playerName: String) : CoopMessage
+    data class JoinLobby(val inviteCode: String, val playerName: String) : CoopMessage
+    data class SelectHull(val shipBlueprintId: String) : CoopMessage
+    data class SetReady(val ready: Boolean) : CoopMessage
+    data class SetDifficulty(val difficulty: CoopDifficulty) : CoopMessage
+    data class CampaignVote(val ballotId: Long, val expectedRevision: Long, val choiceId: String) : CoopMessage
+    data object RequestStoreInventory : CoopMessage
+    data class StorePurchase(
+        val actionId: Long,
+        val expectedRevision: Long,
+        val kind: StoreOfferKind,
+        val slot: Int,
+        val itemId: String,
+        val units: Int = 1,
+    ) : CoopMessage
+    data class FleetGift(
+        val actionId: Long,
+        val expectedRevision: Long,
+        val recipientSeatId: Int,
+        val fuel: Int,
+        val missiles: Int,
+        val droneParts: Int,
+        val scrap: Int,
+        val blueprints: List<GiftedBlueprint>,
+        val crewEntityIds: List<Long>,
+    ) : CoopMessage
+    data object StartLobby : CoopMessage
+    data class Reconnect(val gameId: String, val seatId: Int, val credential: String) : CoopMessage
+    data class RestoreSeatClaim(val gameId: String, val playerName: String) : CoopMessage
+    data object RequestPause : CoopMessage
+    data object ReleasePause : CoopMessage
+    data class PauseVote(val release: Boolean) : CoopMessage
+    data class ReconnectVote(val resume: Boolean) : CoopMessage
+    data class Command(
+        val commandId: Long,
+        val encounterId: Long,
+        val entityId: Long,
+        val expectedRevision: Long,
+        val kind: CoopCommandKind,
+        val value: Long,
+    ) : CoopMessage
+
+    data class HelloAccepted(val serverBuild: String, val gameplayFingerprint: String) : CoopMessage
+    data class LobbyCreated(
+        val gameId: String,
+        val seatId: Int,
+        val inviteCode: String,
+        val reconnectCredential: String,
+    ) : CoopMessage
+
+    data class LobbyJoined(val gameId: String, val seatId: Int, val reconnectCredential: String) : CoopMessage
+    data class LobbyState(
+        val gameId: String,
+        val started: Boolean,
+        val ownerSeatId: Int,
+        val revision: Long,
+        val seats: List<LobbySeat>,
+        val difficulty: CoopDifficulty = CoopDifficulty.NORMAL,
+    ) : CoopMessage {
+        val connectedSeats: List<Int> get() = seats.filter { it.connected }.map { it.seatId }
+    }
+
+    data class GameStarted(val gameId: String) : CoopMessage
+    data class BattleSnapshot(
+        val gameId: String,
+        val encounterId: Long,
+        val tick: Long,
+        val revision: Long,
+        val phase: String,
+        val ships: List<SnapshotShip>,
+    ) : CoopMessage
+    data class CampaignBallotState(
+        val ballotId: Long,
+        val kind: CampaignBallotKind,
+        val revision: Long,
+        val eligibleSeatIds: List<Int>,
+        val choices: List<CampaignChoice>,
+        val votes: Map<Int, String>,
+        val resolvedChoiceId: String?,
+        val deadlineMillis: Long,
+    ) : CoopMessage
+    data class CampaignEventState(val presentation: CampaignEventPresentation) : CoopMessage
+    data class StoreInventoryState(
+        val beaconId: String,
+        val revision: Long,
+        val resources: Map<String, Int>,
+        val offers: Map<StoreOfferKind, List<String>>,
+        val freeDroneId: String?,
+    ) : CoopMessage
+    data class StoreTransactionResult(
+        val actionId: Long,
+        val accepted: Boolean,
+        val reason: String,
+        val revision: Long,
+        val totalCost: Int,
+    ) : CoopMessage
+    data class FleetResourcesState(val revision: Long, val seats: List<SeatResources>) : CoopMessage
+    data class CampaignVoteResult(
+        val ballotId: Long,
+        val accepted: Boolean,
+        val reason: String,
+        val revision: Long,
+        val resolvedChoiceId: String?,
+    ) : CoopMessage
+    data class SeatReserved(val seatId: Int, val reconnectDeadlineMillis: Long) : CoopMessage
+    data class SeatReclaimed(val seatId: Int, val reconnectCredential: String) : CoopMessage
+    data class CheckpointNotice(val committedRevision: Long, val notice: String) : CoopMessage
+    data class PauseState(
+        val tacticalPaused: Boolean,
+        val ownerSeatId: Int?,
+        val reconnectHold: Boolean,
+        val revision: Long,
+    ) : CoopMessage
+    data class ReconnectVoteState(
+        val eligibleSeatIds: List<Int>,
+        val resumeVotes: Int,
+        val endVotes: Int,
+        val resolved: Boolean,
+        val ended: Boolean,
+        val revision: Long,
+    ) : CoopMessage
+    data class CommandResult(
+        val commandId: Long,
+        val accepted: Boolean,
+        val tick: Long,
+        val revision: Long,
+        val reason: String,
+    ) : CoopMessage
+
+    data class Error(val code: String, val detail: String) : CoopMessage
+}
+
+/**
+ * Big-endian length-prefixed messages. Both the frame and every string are bounded
+ * before allocation, so malformed peers cannot request unbounded buffers.
+ */
+object CoopFrameCodec {
+    fun read(input: DataInputStream): CoopMessage? {
+        val firstLengthByte = input.read()
+        if (firstLengthByte < 0)
+            return null
+        val tail = ByteArray(3)
+        try {
+            input.readFully(tail)
+        } catch (_: EOFException) {
+            throw IOException("Truncated frame length")
+        }
+        val size = (firstLengthByte shl 24) or
+            ((tail[0].toInt() and 0xff) shl 16) or
+            ((tail[1].toInt() and 0xff) shl 8) or
+            (tail[2].toInt() and 0xff)
+        if (size !in 1..MAX_FRAME_BYTES)
+            throw IOException("Invalid frame length: $size")
+
+        val bytes = ByteArray(size)
+        input.readFully(bytes)
+        return decode(bytes)
+    }
+
+    fun write(output: DataOutputStream, message: CoopMessage) {
+        val bytes = encode(message)
+        if (bytes.size !in 1..MAX_FRAME_BYTES)
+            throw IOException("Encoded frame exceeds $MAX_FRAME_BYTES bytes")
+        output.writeInt(bytes.size)
+        output.write(bytes)
+        output.flush()
+    }
+
+    fun encode(message: CoopMessage): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { out ->
+            when (message) {
+                is CoopMessage.Hello -> {
+                    out.writeByte(1)
+                    out.writeInt(message.protocolVersion)
+                    out.writeString(message.buildVersion)
+                    out.writeString(message.gameplayFingerprint)
+                }
+                is CoopMessage.CreateLobby -> {
+                    out.writeByte(2)
+                    out.writeString(message.playerName)
+                }
+                is CoopMessage.JoinLobby -> {
+                    out.writeByte(3)
+                    out.writeString(message.inviteCode)
+                    out.writeString(message.playerName)
+                }
+                CoopMessage.StartLobby -> out.writeByte(4)
+                is CoopMessage.Reconnect -> {
+                    out.writeByte(5)
+                    out.writeString(message.gameId)
+                    out.writeInt(message.seatId)
+                    out.writeString(message.credential)
+                }
+                CoopMessage.RequestPause -> out.writeByte(6)
+                CoopMessage.ReleasePause -> out.writeByte(7)
+                is CoopMessage.PauseVote -> {
+                    out.writeByte(8)
+                    out.writeBoolean(message.release)
+                }
+                is CoopMessage.ReconnectVote -> {
+                    out.writeByte(10)
+                    out.writeBoolean(message.resume)
+                }
+                is CoopMessage.Command -> {
+                    out.writeByte(9)
+                    out.writeLong(message.commandId)
+                    out.writeLong(message.encounterId)
+                    out.writeLong(message.entityId)
+                    out.writeLong(message.expectedRevision)
+                    out.writeByte(message.kind.ordinal)
+                    out.writeLong(message.value)
+                }
+                is CoopMessage.HelloAccepted -> {
+                    out.writeByte(32)
+                    out.writeString(message.serverBuild)
+                    out.writeString(message.gameplayFingerprint)
+                }
+                is CoopMessage.LobbyCreated -> {
+                    out.writeByte(33)
+                    out.writeString(message.gameId)
+                    out.writeInt(message.seatId)
+                    out.writeString(message.inviteCode)
+                    out.writeString(message.reconnectCredential)
+                }
+                is CoopMessage.LobbyJoined -> {
+                    out.writeByte(34)
+                    out.writeString(message.gameId)
+                    out.writeInt(message.seatId)
+                    out.writeString(message.reconnectCredential)
+                }
+                is CoopMessage.LobbyState -> {
+                    require(message.seats.size <= MAX_SEATS)
+                    out.writeByte(35)
+                    out.writeString(message.gameId)
+                    out.writeBoolean(message.started)
+                    out.writeInt(message.ownerSeatId)
+                    out.writeLong(message.revision)
+                    out.writeByte(message.difficulty.ordinal)
+                    out.writeByte(message.seats.size)
+                    message.seats.forEach {
+                        out.writeInt(it.seatId)
+                        out.writeString(it.playerName)
+                        out.writeBoolean(it.connected)
+                        out.writeString(it.shipBlueprintId)
+                        out.writeBoolean(it.ready)
+                    }
+                }
+                is CoopMessage.GameStarted -> {
+                    out.writeByte(36)
+                    out.writeString(message.gameId)
+                }
+                is CoopMessage.BattleSnapshot -> {
+                    require(message.ships.size <= MAX_SNAPSHOT_SHIPS)
+                    out.writeByte(43)
+                    out.writeString(message.gameId)
+                    out.writeLong(message.encounterId)
+                    out.writeLong(message.tick)
+                    out.writeLong(message.revision)
+                    out.writeString(message.phase)
+                    out.writeByte(message.ships.size)
+                    message.ships.forEach { ship ->
+                        require(ship.rooms.size <= MAX_SNAPSHOT_ROOMS)
+                        require(ship.systems.size <= MAX_SNAPSHOT_SYSTEMS)
+                        require(ship.crew.size <= MAX_SNAPSHOT_CREW)
+                        out.writeLong(ship.id)
+                        out.writeString(ship.blueprintId)
+                        out.writeFloat(ship.hull)
+                        out.writeFloat(ship.maxHull)
+                        out.writeBoolean(ship.hostile)
+                        out.writeBoolean(ship.ally)
+                        out.writeInt(ship.ownerSeatId ?: 0)
+                        out.writeShort(ship.rooms.size)
+                        ship.rooms.forEach { room ->
+                            out.writeLong(room.id)
+                            out.writeInt(room.localRoomId)
+                            out.writeLong(room.systemId ?: 0L)
+                        }
+                        out.writeShort(ship.systems.size)
+                        ship.systems.forEach { system ->
+                            out.writeLong(system.id)
+                            out.writeString(system.name)
+                            out.writeInt(system.selectedPower)
+                            out.writeInt(system.maximumPower)
+                        }
+                        out.writeShort(ship.crew.size)
+                        ship.crew.forEach { crew ->
+                            out.writeLong(crew.id)
+                            out.writeLong(crew.ownerShipId ?: 0L)
+                            out.writeInt(crew.roomId)
+                            out.writeString(crew.name)
+                            out.writeString(crew.race)
+                            out.writeFloat(crew.health)
+                            out.writeBoolean(crew.dead)
+                        }
+                    }
+                }
+                is CoopMessage.SeatReserved -> {
+                    out.writeByte(37)
+                    out.writeInt(message.seatId)
+                    out.writeLong(message.reconnectDeadlineMillis)
+                }
+                is CoopMessage.SeatReclaimed -> {
+                    out.writeByte(38)
+                    out.writeInt(message.seatId)
+                    out.writeString(message.reconnectCredential)
+                }
+                is CoopMessage.PauseState -> {
+                    out.writeByte(39)
+                    out.writeBoolean(message.tacticalPaused)
+                    out.writeInt(message.ownerSeatId ?: 0)
+                    out.writeBoolean(message.reconnectHold)
+                    out.writeLong(message.revision)
+                }
+                is CoopMessage.ReconnectVoteState -> {
+                    require(message.eligibleSeatIds.size <= MAX_SEATS)
+                    out.writeByte(42)
+                    out.writeByte(message.eligibleSeatIds.size)
+                    message.eligibleSeatIds.forEach(out::writeInt)
+                    out.writeByte(message.resumeVotes)
+                    out.writeByte(message.endVotes)
+                    out.writeBoolean(message.resolved)
+                    out.writeBoolean(message.ended)
+                    out.writeLong(message.revision)
+                }
+                is CoopMessage.CommandResult -> {
+                    out.writeByte(40)
+                    out.writeLong(message.commandId)
+                    out.writeBoolean(message.accepted)
+                    out.writeLong(message.tick)
+                    out.writeLong(message.revision)
+                    out.writeString(message.reason)
+                }
+                is CoopMessage.Error -> {
+                    out.writeByte(41)
+                    out.writeString(message.code)
+                    out.writeString(message.detail)
+                }
+                is CoopMessage.SelectHull -> {
+                    out.writeByte(11)
+                    out.writeString(message.shipBlueprintId)
+                }
+                is CoopMessage.SetReady -> {
+                    out.writeByte(12)
+                    out.writeBoolean(message.ready)
+                }
+                is CoopMessage.SetDifficulty -> {
+                    out.writeByte(13)
+                    out.writeByte(message.difficulty.ordinal)
+                }
+                is CoopMessage.CampaignVote -> {
+                    out.writeByte(14)
+                    out.writeLong(message.ballotId)
+                    out.writeLong(message.expectedRevision)
+                    out.writeString(message.choiceId)
+                }
+                CoopMessage.RequestStoreInventory -> out.writeByte(15)
+                is CoopMessage.StorePurchase -> {
+                    out.writeByte(16)
+                    out.writeLong(message.actionId)
+                    out.writeLong(message.expectedRevision)
+                    out.writeByte(message.kind.ordinal)
+                    out.writeInt(message.slot)
+                    out.writeString(message.itemId)
+                    out.writeInt(message.units)
+                }
+                is CoopMessage.RestoreSeatClaim -> {
+                    out.writeByte(18)
+                    out.writeString(message.gameId)
+                    out.writeString(message.playerName)
+                }
+                is CoopMessage.FleetGift -> {
+                    require(message.blueprints.size <= MAX_GIFT_ITEMS)
+                    require(message.crewEntityIds.size <= MAX_GIFT_ITEMS)
+                    out.writeByte(17)
+                    out.writeLong(message.actionId)
+                    out.writeLong(message.expectedRevision)
+                    out.writeInt(message.recipientSeatId)
+                    out.writeInt(message.fuel)
+                    out.writeInt(message.missiles)
+                    out.writeInt(message.droneParts)
+                    out.writeInt(message.scrap)
+                    out.writeByte(message.blueprints.size)
+                    message.blueprints.forEach {
+                        out.writeInt(it.slot)
+                        out.writeString(it.blueprintId)
+                    }
+                    out.writeByte(message.crewEntityIds.size)
+                    message.crewEntityIds.forEach { out.writeLong(it) }
+                }
+                is CoopMessage.CampaignBallotState -> {
+                    require(message.eligibleSeatIds.size <= MAX_SEATS)
+                    require(message.choices.size <= MAX_CAMPAIGN_CHOICES)
+                    require(message.votes.size <= MAX_SEATS)
+                    out.writeByte(44)
+                    out.writeLong(message.ballotId)
+                    out.writeByte(message.kind.ordinal)
+                    out.writeLong(message.revision)
+                    out.writeByte(message.eligibleSeatIds.size)
+                    message.eligibleSeatIds.forEach(out::writeInt)
+                    out.writeByte(message.choices.size)
+                    message.choices.forEach { choice ->
+                        out.writeString(choice.choiceId)
+                        out.writeString(choice.contentId)
+                        out.writeInt(choice.x)
+                        out.writeInt(choice.y)
+                    }
+                    out.writeByte(message.votes.size)
+                    message.votes.toSortedMap().forEach { (seatId, choiceId) ->
+                        out.writeInt(seatId)
+                        out.writeString(choiceId)
+                    }
+                    out.writeString(message.resolvedChoiceId ?: "")
+                    out.writeLong(message.deadlineMillis)
+                }
+                is CoopMessage.CampaignEventState -> {
+                    val state = message.presentation
+                    require(state.choices.size <= MAX_EVENT_CHOICES)
+                    out.writeByte(46)
+                    out.writeBoolean(state.open)
+                    out.writeLong(state.revision)
+                    out.writeString(state.eventId)
+                    out.writeString(state.text)
+                    out.writeString(state.extraText)
+                    out.writeBoolean(state.rewards != null)
+                    state.rewards?.let { out.writeEventReward(it) }
+                    out.writeByte(state.choices.size)
+                    state.choices.forEach { choice ->
+                        out.writeString(choice.choiceId)
+                        out.writeString(choice.text)
+                        out.writeBoolean(choice.blue)
+                        out.writeBoolean(choice.enabled)
+                        out.writeEventReward(choice.rewards)
+                    }
+                }
+                is CoopMessage.StoreInventoryState -> {
+                    require(message.resources.size <= 4)
+                    require(message.offers.size <= StoreOfferKind.entries.size)
+                    out.writeByte(47)
+                    out.writeString(message.beaconId)
+                    out.writeLong(message.revision)
+                    out.writeByte(message.resources.size)
+                    message.resources.toSortedMap().forEach { (resource, count) ->
+                        out.writeString(resource)
+                        out.writeInt(count)
+                    }
+                    out.writeByte(message.offers.size)
+                    message.offers.toSortedMap(compareBy { it.ordinal }).forEach { (kind, slots) ->
+                        require(slots.size <= MAX_STORE_SLOTS)
+                        out.writeByte(kind.ordinal)
+                        out.writeByte(slots.size)
+                        slots.forEach { out.writeString(it) }
+                    }
+                    out.writeString(message.freeDroneId ?: "")
+                }
+                is CoopMessage.StoreTransactionResult -> {
+                    out.writeByte(48)
+                    out.writeLong(message.actionId)
+                    out.writeBoolean(message.accepted)
+                    out.writeString(message.reason)
+                    out.writeLong(message.revision)
+                    out.writeInt(message.totalCost)
+                }
+                is CoopMessage.CheckpointNotice -> {
+                    out.writeByte(50)
+                    out.writeLong(message.committedRevision)
+                    out.writeString(message.notice)
+                }
+                is CoopMessage.FleetResourcesState -> {
+                    require(message.seats.size <= MAX_SEATS)
+                    out.writeByte(49)
+                    out.writeLong(message.revision)
+                    out.writeByte(message.seats.size)
+                    message.seats.sortedBy { it.seatId }.forEach { seat ->
+                        out.writeInt(seat.seatId)
+                        out.writeInt(seat.fuel)
+                        out.writeInt(seat.missiles)
+                        out.writeInt(seat.droneParts)
+                        out.writeInt(seat.scrap)
+                    }
+                }
+                is CoopMessage.CampaignVoteResult -> {
+                    out.writeByte(45)
+                    out.writeLong(message.ballotId)
+                    out.writeBoolean(message.accepted)
+                    out.writeString(message.reason)
+                    out.writeLong(message.revision)
+                    out.writeString(message.resolvedChoiceId ?: "")
+                }
+            }
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun decode(bytes: ByteArray): CoopMessage {
+        val input = DataInputStream(ByteArrayInputStream(bytes))
+        val message = when (val type = input.readUnsignedByte()) {
+            1 -> CoopMessage.Hello(input.readInt(), input.readString(), input.readString())
+            2 -> CoopMessage.CreateLobby(input.readString())
+            3 -> CoopMessage.JoinLobby(input.readString(), input.readString())
+            11 -> CoopMessage.SelectHull(input.readString())
+            12 -> CoopMessage.SetReady(input.readBoolean())
+            13 -> CoopMessage.SetDifficulty(
+                CoopDifficulty.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown difficulty"),
+            )
+            14 -> CoopMessage.CampaignVote(input.readLong(), input.readLong(), input.readString())
+            15 -> CoopMessage.RequestStoreInventory
+            16 -> CoopMessage.StorePurchase(
+                input.readLong(),
+                input.readLong(),
+                StoreOfferKind.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown store offer kind"),
+                input.readInt(),
+                input.readString(),
+                input.readInt(),
+            )
+            17 -> {
+                val actionId = input.readLong()
+                val revision = input.readLong()
+                val recipient = input.readInt()
+                val fuel = input.readInt()
+                val missiles = input.readInt()
+                val droneParts = input.readInt()
+                val scrap = input.readInt()
+                val blueprintCount = input.readUnsignedByte()
+                if (blueprintCount > MAX_GIFT_ITEMS)
+                    throw IOException("Too many gifted blueprints")
+                val blueprints = List(blueprintCount) {
+                    GiftedBlueprint(input.readInt(), input.readString())
+                }
+                val crewCount = input.readUnsignedByte()
+                if (crewCount > MAX_GIFT_ITEMS)
+                    throw IOException("Too many gifted crew")
+                val crewIds = List(crewCount) { input.readLong() }
+                CoopMessage.FleetGift(
+                    actionId, revision, recipient, fuel, missiles, droneParts, scrap, blueprints, crewIds,
+                )
+            }
+            18 -> CoopMessage.RestoreSeatClaim(input.readString(), input.readString())
+            4 -> CoopMessage.StartLobby
+            5 -> CoopMessage.Reconnect(input.readString(), input.readInt(), input.readString())
+            6 -> CoopMessage.RequestPause
+            7 -> CoopMessage.ReleasePause
+            8 -> CoopMessage.PauseVote(input.readBoolean())
+            10 -> CoopMessage.ReconnectVote(input.readBoolean())
+            9 -> CoopMessage.Command(
+                input.readLong(), input.readLong(), input.readLong(), input.readLong(),
+                CoopCommandKind.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown command kind"),
+                input.readLong()
+            )
+            32 -> CoopMessage.HelloAccepted(input.readString(), input.readString())
+            33 -> CoopMessage.LobbyCreated(input.readString(), input.readInt(), input.readString(), input.readString())
+            34 -> CoopMessage.LobbyJoined(input.readString(), input.readInt(), input.readString())
+            35 -> {
+                val id = input.readString()
+                val started = input.readBoolean()
+                val owner = input.readInt()
+                val revision = input.readLong()
+                val difficulty = CoopDifficulty.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown difficulty")
+                val count = input.readUnsignedByte()
+                if (count > MAX_SEATS)
+                    throw IOException("Too many seats in lobby state")
+                CoopMessage.LobbyState(
+                    id,
+                    started,
+                    owner,
+                    revision,
+                    List(count) {
+                        LobbySeat(
+                            input.readInt(),
+                            input.readString(),
+                            input.readBoolean(),
+                            input.readString(),
+                            input.readBoolean(),
+                        )
+                    },
+                    difficulty,
+                )
+            }
+            36 -> CoopMessage.GameStarted(input.readString())
+            43 -> {
+                val gameId = input.readString()
+                val encounterId = input.readLong()
+                val tick = input.readLong()
+                val revision = input.readLong()
+                val phase = input.readString()
+                val shipCount = input.readUnsignedByte()
+                if (shipCount > MAX_SNAPSHOT_SHIPS)
+                    throw IOException("Too many ships in battle snapshot")
+                val ships = List(shipCount) {
+                    val id = input.readLong()
+                    val blueprintId = input.readString()
+                    val hull = input.readFloat()
+                    val maxHull = input.readFloat()
+                    val hostile = input.readBoolean()
+                    val ally = input.readBoolean()
+                    val ownerSeatId = input.readInt().takeIf { it != 0 }
+                    val roomCount = input.readUnsignedShort()
+                    if (roomCount > MAX_SNAPSHOT_ROOMS)
+                        throw IOException("Too many rooms in ship snapshot")
+                    val rooms = List(roomCount) {
+                        val roomId = input.readLong()
+                        val localRoomId = input.readInt()
+                        val systemId = input.readLong().takeIf { it != 0L }
+                        SnapshotRoom(roomId, localRoomId, systemId)
+                    }
+                    val systemCount = input.readUnsignedShort()
+                    if (systemCount > MAX_SNAPSHOT_SYSTEMS)
+                        throw IOException("Too many systems in ship snapshot")
+                    val systems = List(systemCount) {
+                        SnapshotSystem(input.readLong(), input.readString(), input.readInt(), input.readInt())
+                    }
+                    val crewCount = input.readUnsignedShort()
+                    if (crewCount > MAX_SNAPSHOT_CREW)
+                        throw IOException("Too much crew in ship snapshot")
+                    val crew = List(crewCount) {
+                        val crewId = input.readLong()
+                        val ownerShipId = input.readLong().takeIf { it != 0L }
+                        SnapshotCrew(
+                            crewId,
+                            ownerShipId,
+                            input.readInt(),
+                            input.readString(),
+                            input.readString(),
+                            input.readFloat(),
+                            input.readBoolean(),
+                        )
+                    }
+                    SnapshotShip(id, blueprintId, hull, maxHull, hostile, ally, rooms, systems, crew, ownerSeatId)
+                }
+                CoopMessage.BattleSnapshot(gameId, encounterId, tick, revision, phase, ships)
+            }
+            44 -> {
+                val ballotId = input.readLong()
+                val kind = CampaignBallotKind.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown campaign ballot kind")
+                val revision = input.readLong()
+                val eligibleCount = input.readUnsignedByte()
+                if (eligibleCount > MAX_SEATS)
+                    throw IOException("Too many eligible campaign voters")
+                val eligible = List(eligibleCount) { input.readInt() }
+                val choiceCount = input.readUnsignedByte()
+                if (choiceCount > MAX_CAMPAIGN_CHOICES)
+                    throw IOException("Too many campaign choices")
+                val choices = List(choiceCount) {
+                    CampaignChoice(input.readString(), input.readString(), input.readInt(), input.readInt())
+                }
+                val voteCount = input.readUnsignedByte()
+                if (voteCount > MAX_SEATS)
+                    throw IOException("Too many campaign votes")
+                val votes = linkedMapOf<Int, String>()
+                repeat(voteCount) {
+                    val seatId = input.readInt()
+                    if (seatId !in 1..MAX_SEATS || votes.put(seatId, input.readString()) != null)
+                        throw IOException("Invalid campaign voter")
+                }
+                val resolved = input.readString().ifEmpty { null }
+                CoopMessage.CampaignBallotState(
+                    ballotId,
+                    kind,
+                    revision,
+                    eligible,
+                    choices,
+                    votes,
+                    resolved,
+                    input.readLong(),
+                )
+            }
+            45 -> CoopMessage.CampaignVoteResult(
+                input.readLong(),
+                input.readBoolean(),
+                input.readString(),
+                input.readLong(),
+                input.readString().ifEmpty { null },
+            )
+            46 -> {
+                val open = input.readBoolean()
+                val revision = input.readLong()
+                val eventId = input.readString()
+                val text = input.readString()
+                val extraText = input.readString()
+                val rewards = if (input.readBoolean()) input.readEventReward() else null
+                val choiceCount = input.readUnsignedByte()
+                if (choiceCount > MAX_EVENT_CHOICES)
+                    throw IOException("Too many event choices")
+                val choices = List(choiceCount) {
+                    EventChoicePresentation(
+                        input.readString(),
+                        input.readString(),
+                        input.readBoolean(),
+                        input.readBoolean(),
+                        input.readEventReward(),
+                    )
+                }
+                CoopMessage.CampaignEventState(
+                    CampaignEventPresentation(open, revision, eventId, text, extraText, rewards, choices),
+                )
+            }
+            47 -> {
+                val beaconId = input.readString()
+                val revision = input.readLong()
+                val resourceCount = input.readUnsignedByte()
+                if (resourceCount > 4)
+                    throw IOException("Too many store resources")
+                val resources = linkedMapOf<String, Int>()
+                repeat(resourceCount) {
+                    val resource = input.readString()
+                    if (resources.put(resource, input.readInt()) != null)
+                        throw IOException("Duplicate store resource")
+                }
+                val offerCount = input.readUnsignedByte()
+                if (offerCount > StoreOfferKind.entries.size)
+                    throw IOException("Too many store offer groups")
+                val offers = linkedMapOf<StoreOfferKind, List<String>>()
+                repeat(offerCount) {
+                    val kind = StoreOfferKind.entries.getOrNull(input.readUnsignedByte())
+                        ?: throw IOException("Unknown store offer kind")
+                    val slotCount = input.readUnsignedByte()
+                    if (slotCount > MAX_STORE_SLOTS || offers.containsKey(kind))
+                        throw IOException("Invalid store offer slots")
+                    offers[kind] = List(slotCount) { input.readString() }
+                }
+                CoopMessage.StoreInventoryState(
+                    beaconId, revision, resources, offers, input.readString().ifEmpty { null },
+                )
+            }
+            48 -> CoopMessage.StoreTransactionResult(
+                input.readLong(),
+                input.readBoolean(),
+                input.readString(),
+                input.readLong(),
+                input.readInt(),
+            )
+            49 -> {
+                val revision = input.readLong()
+                val count = input.readUnsignedByte()
+                if (count > MAX_SEATS)
+                    throw IOException("Too many fleet resource records")
+                val seats = List(count) {
+                    val seatId = input.readInt()
+                    if (seatId !in 1..MAX_SEATS)
+                        throw IOException("Invalid resource seat")
+                    SeatResources(
+                        seatId,
+                        input.readInt(),
+                        input.readInt(),
+                        input.readInt(),
+                        input.readInt(),
+                    )
+                }
+                if (seats.map { it.seatId }.distinct().size != seats.size)
+                    throw IOException("Duplicate resource seat")
+                CoopMessage.FleetResourcesState(revision, seats)
+            }
+            50 -> CoopMessage.CheckpointNotice(input.readLong(), input.readString())
+            37 -> CoopMessage.SeatReserved(input.readInt(), input.readLong())
+            38 -> CoopMessage.SeatReclaimed(input.readInt(), input.readString())
+            39 -> {
+                val paused = input.readBoolean()
+                val owner = input.readInt()
+                CoopMessage.PauseState(paused, owner.takeIf { it != 0 }, input.readBoolean(), input.readLong())
+            }
+            42 -> {
+                val count = input.readUnsignedByte()
+                if (count > MAX_SEATS)
+                    throw IOException("Too many voters in reconnect vote")
+                val eligible = List(count) { input.readInt() }
+                CoopMessage.ReconnectVoteState(
+                    eligible,
+                    input.readUnsignedByte(),
+                    input.readUnsignedByte(),
+                    input.readBoolean(),
+                    input.readBoolean(),
+                    input.readLong(),
+                )
+            }
+            40 -> CoopMessage.CommandResult(
+                input.readLong(), input.readBoolean(), input.readLong(), input.readLong(), input.readString()
+            )
+            41 -> CoopMessage.Error(input.readString(), input.readString())
+            else -> throw IOException("Unknown message type: $type")
+        }
+        if (input.available() != 0)
+            throw IOException("Trailing bytes in message")
+        return message
+    }
+
+    private fun DataOutputStream.writeEventReward(reward: EventRewardSummary) {
+        require(
+            listOf(
+                reward.itemBlueprintIds.size,
+                reward.crew.size,
+                reward.lostCrewNames.size,
+                reward.intruders.size,
+                reward.damage.size,
+                reward.upgrades.size,
+            ).all { it <= MAX_EVENT_REWARDS },
+        )
+        writeInt(reward.fuel)
+        writeInt(reward.missiles)
+        writeInt(reward.droneParts)
+        writeInt(reward.scrap)
+        writeByte(reward.itemBlueprintIds.size)
+        reward.itemBlueprintIds.forEach { writeString(it) }
+        writeByte(reward.crew.size)
+        reward.crew.forEach {
+            writeString(it.raceBlueprintId)
+            writeString(it.name)
+        }
+        writeByte(reward.lostCrewNames.size)
+        reward.lostCrewNames.forEach { writeString(it) }
+        writeByte(reward.intruders.size)
+        reward.intruders.forEach {
+            writeString(it.raceBlueprintId)
+            writeString(it.name)
+        }
+        writeByte(reward.damage.size)
+        reward.damage.forEach {
+            writeInt(it.amount)
+            writeBoolean(it.system != null)
+            it.system?.let { system -> writeString(system) }
+            writeBoolean(it.fire)
+            writeBoolean(it.breach)
+        }
+        writeByte(reward.upgrades.size)
+        reward.upgrades.forEach {
+            writeString(it.system)
+            writeInt(it.amount)
+        }
+        writeInt(reward.pursuitChange)
+    }
+
+    private fun DataInputStream.readEventReward(): EventRewardSummary {
+        val fuel = readInt()
+        val missiles = readInt()
+        val droneParts = readInt()
+        val scrap = readInt()
+        val items = List(readEventRewardCount()) { readString() }
+        val crew = List(readEventRewardCount()) { EventCrewReward(readString(), readString()) }
+        val lostCrew = List(readEventRewardCount()) { readString() }
+        val intruders = List(readEventRewardCount()) { EventCrewReward(readString(), readString()) }
+        val damage = List(readEventRewardCount()) {
+            val amount = readInt()
+            val system = if (readBoolean()) readString() else null
+            EventDamageReward(amount, system, readBoolean(), readBoolean())
+        }
+        val upgrades = List(readEventRewardCount()) { EventSystemUpgradeReward(readString(), readInt()) }
+        return EventRewardSummary(fuel, missiles, droneParts, scrap, items, crew, lostCrew, intruders, damage, upgrades, readInt())
+    }
+
+    private fun DataInputStream.readEventRewardCount(): Int =
+        readUnsignedByte().also {
+            if (it > MAX_EVENT_REWARDS)
+                throw IOException("Too many event reward entries")
+        }
+
+    private fun DataOutputStream.writeString(value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_STRING_BYTES)
+            throw IOException("String exceeds $MAX_STRING_BYTES bytes")
+        writeShort(bytes.size)
+        write(bytes)
+    }
+
+    private fun DataInputStream.readString(): String {
+        val size = readUnsignedShort()
+        if (size > MAX_STRING_BYTES)
+            throw IOException("String exceeds $MAX_STRING_BYTES bytes")
+        val bytes = ByteArray(size)
+        readFully(bytes)
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (exception: java.nio.charset.CharacterCodingException) {
+            throw IOException("Invalid UTF-8 in message string", exception)
+        }
+    }
+}

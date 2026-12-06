@@ -1,0 +1,189 @@
+package xyz.znix.xftl.coop.protocol
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Test
+import xyz.znix.xftl.coop.server.BoundedOutboundQueue
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+
+class CoopFrameCodecTest {
+    @Test
+    fun roundTripsProtocolMessagesOverLengthFraming() {
+        val messages = listOf(
+            CoopMessage.Hello(COOP_PROTOCOL_VERSION, "build", "fingerprint"),
+            CoopMessage.CreateLobby("captain"),
+            CoopMessage.JoinLobby("invite", "guest"),
+            CoopMessage.SelectHull("PLAYER_SHIP_HARD"),
+            CoopMessage.SetReady(true),
+            CoopMessage.SetDifficulty(CoopDifficulty.HARD),
+            CoopMessage.CampaignVote(12, 3, "beacon:1:0:4"),
+            CoopMessage.RequestStoreInventory,
+            CoopMessage.StorePurchase(4, 8, StoreOfferKind.WEAPON, 2, "LASER_BURST_1"),
+            CoopMessage.FleetGift(
+                5,
+                9,
+                2,
+                1,
+                2,
+                0,
+                10,
+                listOf(GiftedBlueprint(3, "LASER_BURST_1")),
+                listOf(27),
+            ),
+            CoopMessage.StartLobby,
+            CoopMessage.Reconnect("game", 2, "credential"),
+            CoopMessage.RestoreSeatClaim("game", "guest"),
+            CoopMessage.RequestPause,
+            CoopMessage.ReleasePause,
+            CoopMessage.PauseVote(true),
+            CoopMessage.ReconnectVote(false),
+            CoopMessage.Command(9, 4, 22, 7, CoopCommandKind.MOVE_CREW, -3),
+            CoopMessage.HelloAccepted("server", "fingerprint"),
+            CoopMessage.LobbyCreated("game", 1, "invite", "credential"),
+            CoopMessage.LobbyJoined("game", 2, "credential"),
+            CoopMessage.LobbyState(
+                "game",
+                true,
+                1,
+                12,
+                listOf(
+                    LobbySeat(1, "captain", true, "PLAYER_SHIP_HARD"),
+                    LobbySeat(3, "guest", false, "PLAYER_SHIP_STEALTH", ready = true),
+                ),
+                CoopDifficulty.HARD,
+            ),
+            CoopMessage.GameStarted("game"),
+            CoopMessage.BattleSnapshot(
+                "game",
+                4,
+                60,
+                9,
+                "BATTLE",
+                listOf(
+                    SnapshotShip(
+                        1,
+                        "PLAYER_SHIP_HARD",
+                        25f,
+                        30f,
+                        false,
+                        true,
+                        listOf(SnapshotRoom(2, 0, 3)),
+                        listOf(SnapshotSystem(3, "weapons", 2, 4)),
+                        listOf(SnapshotCrew(4, 1, 0, "Crew", "human", 100f, false)),
+                        ownerSeatId = 1,
+                    ),
+                ),
+            ),
+            CoopMessage.CampaignBallotState(
+                12,
+                CampaignBallotKind.NAVIGATION,
+                3,
+                listOf(1, 2),
+                listOf(
+                    CampaignChoice("beacon:1:0:4", "DISTRESS_FUEL", 80, 120),
+                    CampaignChoice("sector:7:0", "FINAL", 7, 0),
+                ),
+                mapOf(1 to "beacon:1:0:4"),
+                null,
+                5000,
+            ),
+            CoopMessage.CampaignVoteResult(12, true, "VOTE_RECORDED", 4, null),
+            CoopMessage.CampaignEventState(
+                CampaignEventPresentation(
+                    true,
+                    7,
+                    "DISTRESS_FUEL",
+                    "A stranded ship requests fuel.",
+                    "",
+                    EventRewardSummary(
+                        2,
+                        0,
+                        0,
+                        5,
+                        listOf("WEAPON_LASER_1"),
+                        listOf(EventCrewReward("human", "Ada")),
+                        emptyList(),
+                        emptyList(),
+                        listOf(EventDamageReward(-1, null, false, false)),
+                        listOf(EventSystemUpgradeReward("engines", 1)),
+                        -1,
+                    ),
+                    listOf(
+                        EventChoicePresentation(
+                            "choice-1",
+                            "Give fuel",
+                            true,
+                            true,
+                            EventRewardSummary(0, 0, 0, -5, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 0),
+                        ),
+                    ),
+                ),
+            ),
+            CoopMessage.StoreInventoryState(
+                "1:0:2",
+                9,
+                mapOf("FUEL" to 12, "MISSILES" to 8),
+                mapOf(StoreOfferKind.WEAPON to listOf("LASER_BURST_1", "", "ION_1")),
+                "DRONE_DEFENSE_1",
+            ),
+            CoopMessage.StoreTransactionResult(4, true, "PURCHASED", 9, 50),
+            CoopMessage.FleetResourcesState(
+                9,
+                listOf(SeatResources(1, 12, 8, 4, 67), SeatResources(2, 6, 2, 0, 12)),
+            ),
+            CoopMessage.SeatReserved(2, 1234),
+            CoopMessage.SeatReclaimed(2, "new-credential"),
+            CoopMessage.CheckpointNotice(17, "Restored committed checkpoint; later progress may be rolled back."),
+            CoopMessage.PauseState(true, 1, false, 5),
+            CoopMessage.ReconnectVoteState(listOf(1, 3), 1, 0, false, false, 5),
+            CoopMessage.CommandResult(9, true, 8, 11, "accepted"),
+            CoopMessage.Error("BAD_REQUEST", "nope"),
+        )
+
+        for (message in messages) {
+            val bytes = ByteArrayOutputStream()
+            CoopFrameCodec.write(DataOutputStream(bytes), message)
+            assertEquals(message, CoopFrameCodec.read(DataInputStream(ByteArrayInputStream(bytes.toByteArray()))))
+        }
+    }
+
+    @Test
+    fun rejectsOversizedAndTruncatedFrames() {
+        assertReadFails(byteArrayOf(0, 1, 0, 1))
+        assertReadFails(byteArrayOf(0, 0))
+        assertReadFails(byteArrayOf(0, 0, 0, 1))
+        assertReadFails(byteArrayOf(0, 0, 0, 1, 99))
+        assertReadFails(byteArrayOf(0, 0, 0, 6, 41, 0, 1, 0xff.toByte(), 0, 0))
+        assertNull(CoopFrameCodec.read(DataInputStream(ByteArrayInputStream(byteArrayOf()))))
+    }
+
+    @Test
+    fun rejectsStringsLargerThanProtocolLimit() {
+        try {
+            CoopFrameCodec.encode(CoopMessage.Error("x", "a".repeat(4097)))
+            fail("Expected an oversized string to be rejected")
+        } catch (_: IOException) {
+        }
+    }
+
+    @Test
+    fun outboundQueueRemainsBoundedWhenAReceiverStopsReading() {
+        val queue = BoundedOutboundQueue(1)
+        assertEquals(true, queue.offer(CoopMessage.Error("ONE", "queued")))
+        assertEquals(false, queue.offer(CoopMessage.Error("TWO", "must be rejected")))
+        assertEquals(1, queue.size)
+    }
+
+    private fun assertReadFails(bytes: ByteArray) {
+        try {
+            CoopFrameCodec.read(DataInputStream(ByteArrayInputStream(bytes)))
+            fail("Expected malformed frame to be rejected")
+        } catch (_: IOException) {
+        }
+    }
+}

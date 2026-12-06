@@ -72,8 +72,9 @@ class StoreData {
     fun generateRandomContents(
         game: InGameState, rand: Random,
         profile: StoreProfile = StoreProfile.CIVILIAN, progress: Float = 0f,
-        sector: SectorType? = null
+        sector: SectorType? = null, fleetSize: Int = 1,
     ) {
+        require(fleetSize in 1..3)
         // See the original XFTL's doc/stores for generation details.
         // Stores are bigger than in vanilla, so they have more resources too
         // (and the more dangerous sectors' have less). Later on, the double
@@ -82,14 +83,14 @@ class StoreData {
         // takes more fuel a jump, finds as many jumps' worth of fuel.
         val scale = ITEMS_PER_SECTION / VANILLA_ITEMS_PER_SECTION * profile.resources
         fun resource(range: IntRange, factor: Float = 1f) = (range.random(rand) * scale * factor).roundToInt()
-        availableResources[Resource.FUEL] = resource(3..7, game.player.type.shipSize.toFloat())
-        availableResources[Resource.MISSILES] = resource(2..6, 1 + progress)
-        availableResources[Resource.DRONES] = resource(2..4)
+        availableResources[Resource.FUEL] = resource(3..7, game.player.type.shipSize.toFloat()) * fleetSize
+        availableResources[Resource.MISSILES] = resource(2..6, 1 + progress) * fleetSize
+        availableResources[Resource.DRONES] = resource(2..4) * fleetSize
 
         // Generate the section types: the systems one (if there is one)
         // counts towards the store's sections
         val numSections = profile.sections.random(rand)
-        itemsPerSection = profile.itemsPerSection.random(rand)
+        itemsPerSection = profile.itemsPerSection.random(rand) * fleetSize
 
         val ship = game.player
         val numSystems = ship.systems.size

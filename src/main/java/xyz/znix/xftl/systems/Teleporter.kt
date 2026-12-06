@@ -63,6 +63,33 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             }
         }
 
+    fun sendCoopGuest(crew: LivingCrew, target: Ship): Boolean {
+        val teleporterRoom = room ?: return false
+        if (isPowerLocked || powerSelected == 0 || onCooldown)
+            return false
+        if (target === ship || target.sys !== ship.sys || !ship.sys.isShipPresent(target))
+            return false
+        if (target !== ship.sys.player && !ship.sys.isAlly(target))
+            return false
+        if (crew.ownerShip !== ship || crew.room !== teleporterRoom ||
+            crew.mode != AbstractCrew.SlotType.CREW || crew.isTeleporting ||
+            crew.health <= 0f || !teleporterRoom.isCrewAssigned(crew)
+        )
+            return false
+
+        val destination = try {
+            target.findSpaceForCrew(null, crew.mode).room
+        } catch (_: IllegalStateException) {
+            return false
+        }
+        crew.teleportAnimatedTo(destination)
+        ship.crewAI.onCrewTeleportedOut()
+        teleportSound.play()
+        ionTimer += cooldownTime(powerSelected).f
+        onCooldown = true
+        return true
+    }
+
     private var commandedTeleport: TeleportAction? = null
 
     /**

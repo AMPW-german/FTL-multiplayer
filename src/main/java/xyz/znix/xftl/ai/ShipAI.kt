@@ -21,6 +21,35 @@ import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.random.Random
 
+internal class RandomizedTargetCycle<T : Any>(private val random: Random) {
+    private var currentTarget: T? = null
+    private var timeToRetarget = 0f
+
+    fun update(dt: Float, candidates: List<T>): T? {
+        if (candidates.isEmpty()) {
+            currentTarget = null
+            timeToRetarget = 0f
+            return null
+        }
+
+        timeToRetarget -= dt
+        if (currentTarget == null || currentTarget !in candidates || timeToRetarget <= 0f) {
+            val alternatives = candidates.filterNot { it == currentTarget }
+            currentTarget = (alternatives.ifEmpty { candidates }).random(random)
+            timeToRetarget = MIN_RETARGET_SECONDS +
+                    random.nextFloat() * (MAX_RETARGET_SECONDS - MIN_RETARGET_SECONDS)
+        }
+        return currentTarget
+    }
+
+    internal fun timeToRetargetSeconds(): Float = timeToRetarget
+
+    companion object {
+        const val MIN_RETARGET_SECONDS = 5f
+        const val MAX_RETARGET_SECONDS = 20f
+    }
+}
+
 /**
  * The overall enemy ship AI.
  *
@@ -31,6 +60,7 @@ import kotlin.random.Random
  */
 class ShipAI(val ship: Ship, private val playerShip: Ship) {
     private val fireAtChargeLevel = HashMap<AbstractWeaponInstance, Int>()
+    private val coopTargetCycle = RandomizedTargetCycle<Ship>(Random.Default)
 
     /**
      * The ship it's fighting, which its weapons, drones, hacking and mind
@@ -48,6 +78,12 @@ class ShipAI(val ship: Ship, private val playerShip: Ship) {
         val game = ship.sys
         if (game.isAlly(ship)) {
             target = game.getEnemyOf(ship) ?: return false
+            return true
+        }
+        val coopShips = game.getHeadlessCoopPlayerShips()
+        if (coopShips.size > 1) {
+            val candidates = coopShips.filter { !it.isDead && game.isEnemyOf(ship, it) }
+            target = coopTargetCycle.update(dt, candidates) ?: return false
             return true
         }
         // An enemy ship sticks with its choice a while, so its volleys
