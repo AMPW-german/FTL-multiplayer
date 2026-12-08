@@ -30,6 +30,8 @@ import xyz.znix.xftl.savegame.SaveUtil
 import xyz.znix.xftl.sector.Beacon
 import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.sector.GameMap
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
 import xyz.znix.xftl.systems.*
@@ -116,6 +118,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private var crewSelectionAdditive = false
 
     private val buttons = ArrayList<Button>()
+    private var coopJumpMapOpener: (() -> Unit)? = null
 
     /**
      * The currently shown window. When a window is shown, the main UI is darkened, buttons are locked
@@ -194,6 +197,14 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private var lastHealth: Int = -1
 
     val isWindowOpen: Boolean get() = currentWindow != null || pauseWindow != null
+
+    /** Read-only selection access for the server-authoritative co-op command adapter. */
+    val coopSelectedCrew: List<AbstractCrew> get() = selectedCrew.toList()
+
+    /** The weapon slot currently awaiting a room click, for co-op command translation. */
+    val coopTargetingWeapon: Int? get() = targetingSelectedWeapon
+
+    var coopCrewStationHandler: ((Boolean) -> Unit)? = null
 
     private val lastResources = ResourceSet()
     private val resourceDeltaAnimations = ArrayList<ResourceDeltaText>()
@@ -295,7 +306,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         var nextPos = ConstPoint(531, 29)
 
         val jump = Buttons.JumpButton(nextPos, ship, game) {
-            openJumpMap()
+            coopJumpMapOpener?.invoke() ?: openJumpMap()
         }
         nextPos += ConstPoint(101, 0)
 
@@ -325,6 +336,14 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         buttons += ship
         buttons += settings
     }
+
+    fun setCoopJumpMapOpener(opener: (() -> Unit)?) {
+        coopJumpMapOpener = opener
+        updateButtons()
+    }
+
+    fun clickJumpButton(button: Int, x: Int, y: Int): Boolean =
+        buttons.firstOrNull { it is Buttons.JumpButton }?.mouseDown(button, x, y) ?: false
 
     fun mouseClick(button: Int, x: Int, y: Int, playerShipPosition: IPoint) =
         mouseClick(button, x, y, playerShipPosition, shiftPressed = false)
@@ -2960,8 +2979,39 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         showJumpMap()
     }
 
+    fun openCoopJumpMap(
+        map: CampaignMapSnapshot,
+        ballot: CoopMessage.CampaignBallotState?,
+        onVote: ((String) -> Unit)?,
+    ) {
+        val openMap = currentWindow as? JumpWindow
+        if (openMap?.isCoopNavigationMap == true) {
+            openMap.updateCoopNavigationMap(map, ballot, onVote)
+            return
+        }
+        currentWindow = JumpWindow(game, ::openSectorMap, {
+            currentWindow = null
+            updateButtons()
+        }, map, ballot, onVote)
+    }
+
+    fun updateCoopJumpMap(
+        map: CampaignMapSnapshot,
+        ballot: CoopMessage.CampaignBallotState?,
+        onVote: ((String) -> Unit)?,
+    ) {
+        (currentWindow as? JumpWindow)
+            ?.takeIf { it.isCoopNavigationMap }
+            ?.updateCoopNavigationMap(map, ballot, onVote)
+    }
+
+    fun closeCoopJumpMap() {
+        if ((currentWindow as? JumpWindow)?.isCoopNavigationMap == true)
+            currentWindow = null
+    }
+
     private fun showJumpMap() {
-        currentWindow = JumpWindow(game, ::openSectorMap) {
+        currentWindow = JumpWindow(game, ::openSectorMap, jump = {
             if (it != null) {
                 // Reset stuff after jumping
                 storeAlreadyOpened = false
@@ -2969,7 +3019,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
             currentWindow = null
             updateButtons() // A store may now be available
-        }
+        })
     }
 
     fun openSectorMap() {
@@ -3229,7 +3279,11 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun saveCrewPositions() {
-        ship.saveCrewPositions()
+        val handler = coopCrewStationHandler
+        if (handler == null)
+            ship.saveCrewPositions()
+        else
+            handler(true)
 
         // Show the popup text
         saveCrewPosMessageTimer = 1f
@@ -3237,7 +3291,11 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun loadCrewPositions() {
-        ship.loadCrewPositions()
+        val handler = coopCrewStationHandler
+        if (handler == null)
+            ship.loadCrewPositions()
+        else
+            handler(false)
 
         // Show the popup text
         saveCrewPosMessageTimer = 1f

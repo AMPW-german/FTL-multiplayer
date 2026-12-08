@@ -73,6 +73,13 @@ abstract class AbstractWeaponInstance(val type: AbstractWeaponBlueprint, val shi
     val maxTotalCharges get() = type.chargeLevels ?: 1
     val maxExtraCharges get() = maxTotalCharges - 1
 
+    /** Install server-authoritative power/charge state in a co-op projection ship. */
+    fun setCoopProjectionState(powered: Boolean, chargeProgress: Float) {
+        isPowered = powered
+        timeCharged = (chargeTime * chargeProgress.coerceIn(0f, 1f)).coerceAtMost(chargeTime)
+        slide = if (powered) 1f else 0f
+    }
+
     val animation = type.getLauncher(ship.sys)
 
     // The weapon this one's disguised as, and the beacon it was picked for

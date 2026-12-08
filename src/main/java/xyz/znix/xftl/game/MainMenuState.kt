@@ -4,6 +4,8 @@ import xyz.znix.xftl.Constants
 import xyz.znix.xftl.LazyShipBlueprint
 import xyz.znix.xftl.Ship
 import xyz.znix.xftl.XftlDebug
+import xyz.znix.xftl.coop.client.CoopFeatureFlags
+import xyz.znix.xftl.coop.client.CoopSetupState
 import xyz.znix.xftl.crew.AbstractCrew
 import xyz.znix.xftl.drones.AbstractIndoorsDrone
 import xyz.znix.xftl.crew.CrewBlueprint
@@ -70,6 +72,9 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
         items = listOf(
             Item("mainmenu_continue", hasSave, this::continueClicked),
             Item("mainmenu_newgame", true) { newGameClicked(hasSave) },
+            Item("xftl_mainmenu_multiplayer", CoopFeatureFlags.multiplayerEnabled) {
+                main.setCurrentState(CoopSetupState(main, scene))
+            },
             Item("mainmenu_options", true) { showOptions() },
             Item("xftl_mainmenu_statistics", true) { showStatistics() },
             Item("xftl_mainmenu_achievements", true) { showAchievements() },

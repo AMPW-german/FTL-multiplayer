@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 
 plugins {
     // Apply the java plugin to add support for Java
@@ -168,4 +169,123 @@ tasks.register<JavaExec>("runCoopServer") {
         ?.split(Regex("\\s+"))
         ?.filter(String::isNotBlank)
         ?: emptyList()
+}
+
+tasks.register("runMultiplayerDev") {
+    group = "application"
+    description = "Compiles the game, then runs a local co-op server and named game instances."
+    dependsOn(classes)
+    dependsOn(":slipstream:jar")
+
+    doLast {
+        val javaExecutableName = if (System.getProperty("os.name").startsWith("Windows")) "java.exe" else "java"
+        val javaExecutable = file("${System.getProperty("java.home")}/bin/$javaExecutableName").absolutePath
+        val classpath = sourceSets.main.get().runtimeClasspath.asPath
+        val workingDirectory = layout.projectDirectory.asFile
+        val devDirectory = layout.buildDirectory.dir("multiplayer-dev").get().asFile
+        val instanceCount = providers.gradleProperty("multiplayerInstances").orNull?.let { value ->
+            value.toIntOrNull()?.takeIf { it > 0 } ?: error("-PmultiplayerInstances must be a positive integer")
+        } ?: 2
+        val processes = mutableListOf<Pair<String, Process>>()
+
+        fun launch(
+            label: String,
+            mainClass: String,
+            arguments: List<String>,
+            environment: Map<String, String> = emptyMap(),
+            jvmArguments: List<String> = emptyList(),
+        ) {
+            val command = listOf(javaExecutable) + jvmArguments + listOf("-cp", classpath, mainClass) + arguments
+            val builder = ProcessBuilder(command)
+            builder.directory(workingDirectory)
+            builder.redirectErrorStream(true)
+            builder.environment().putAll(environment)
+            val process = builder.start()
+            processes.add(label to process)
+            Thread {
+                try {
+                    process.inputStream.bufferedReader().forEachLine { println("[$label] $it") }
+                } catch (_: Exception) {
+                }
+            }.apply {
+                isDaemon = true
+                name = "runMultiplayerDev-$label-output"
+                start()
+            }
+            println("[runMultiplayerDev] Started $label (pid ${process.pid()})")
+        }
+
+        fun stopChildren() {
+            processes.forEach { (_, process) ->
+                if (process.isAlive) process.destroy()
+            }
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            for ((_, process) in processes) {
+                while (process.isAlive) {
+                    val remaining = deadline - System.nanoTime()
+                    if (remaining <= 0) break
+                    try {
+                        process.waitFor(remaining, TimeUnit.NANOSECONDS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        break
+                    }
+                }
+            }
+            processes.forEach { (_, process) ->
+                if (process.isAlive) process.destroyForcibly()
+            }
+        }
+
+        val shutdownHook = Thread { stopChildren() }
+        Runtime.getRuntime().addShutdownHook(shutdownHook)
+        try {
+            launch(
+                "coop-server",
+                "xyz.znix.xftl.coop.server.CoopServerMainKt",
+                listOf(
+                    "--bind", "127.0.0.1",
+                    "--port", "3035",
+                    "--build", project.property("xftlVersion").toString(),
+                    "--ftl-dat", workingDirectory.resolve("ftl.dat").absolutePath,
+                    "--checkpoint-dir", devDirectory.resolve("coop-checkpoints").absolutePath,
+                ),
+            )
+
+            val clientJvmArgs = application.applicationDefaultJvmArgs.toList()
+            repeat(instanceCount) { index ->
+                val playerNumber = index + 1
+                launch(
+                    "player-$playerNumber",
+                    application.mainClass.get(),
+                    emptyList(),
+                    mapOf(
+                        "ALSOFT_LOGLEVEL" to "0",
+                        "XFTL_SAVE_PATH" to devDirectory.resolve("player-$playerNumber").absolutePath,
+                        "XFTL_COOP_PLAYER_NAME" to "Player $playerNumber",
+                    ),
+                    clientJvmArgs,
+                )
+            }
+
+            println("[runMultiplayerDev] Server and $instanceCount game instance(s) are running; stop this task to close them.")
+            while (true) {
+                val exited = processes.firstOrNull { (_, process) -> !process.isAlive }
+                if (exited != null) {
+                    println("[runMultiplayerDev] ${exited.first} exited with status ${exited.second.exitValue()}; stopping the rest.")
+                    break
+                }
+                Thread.sleep(250)
+            }
+        } catch (ex: InterruptedException) {
+            println("[runMultiplayerDev] Interrupted; stopping child processes.")
+            throw ex
+        } finally {
+            stopChildren()
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook)
+            } catch (_: IllegalStateException) {
+            }
+        }
+    }
 }

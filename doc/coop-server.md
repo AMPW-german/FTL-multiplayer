@@ -21,7 +21,7 @@ checkpoint from being restored on the next server start.
 
 The optional `--edition` is `standard` or `ae` (default `ae`). A legacy
 `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 7 and the same build and gameplay fingerprint.
+Clients must use protocol version 14 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 64 KiB.
 

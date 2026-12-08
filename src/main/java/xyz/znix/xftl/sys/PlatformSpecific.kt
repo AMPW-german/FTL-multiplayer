@@ -162,7 +162,9 @@ private class WindowsPlatform : PlatformSpecific {
             // be mildly inconvenient to do so.
         }
 
-        saveGamePath = userSavedGames.resolve(if (isPackagedGame()) PACKAGED_NAME else "Project Wormhole")
+        saveGamePath = configuredSaveGamePath(
+            userSavedGames.resolve(if (isPackagedGame()) PACKAGED_NAME else "Project Wormhole")
+        )
 
         // Set up the stuff we need for instance scanning
         EnumWindows = user32.getFunctionAddress("EnumWindows")
@@ -420,14 +422,16 @@ private class MacPlatform : PlatformSpecific {
     // The packaged game uses the usual place, since an app run from the
     // Finder is run in /. Otherwise, it's in the directory the game is run
     // from.
-    override val saveGamePath: Path = when (isPackagedGame()) {
-        true -> Path.of(System.getProperty("user.home")).resolve("Library/Application Support/$PACKAGED_NAME")
-        false -> Path.of("cache")
-    }
+    override val saveGamePath: Path = configuredSaveGamePath(
+        when (isPackagedGame()) {
+            true -> Path.of(System.getProperty("user.home")).resolve("Library/Application Support/$PACKAGED_NAME")
+            false -> Path.of("cache")
+        }
+    )
 
     init {
         // Where older versions kept the saves
-        if (!isPackagedGame())
+        if (!isPackagedGame() && saveGamePathOverride() == null)
             moveOldSavesFromRepo()
     }
 
@@ -452,7 +456,9 @@ private class LinuxPlatform : PlatformSpecific {
         val dataHome = System.getenv("XDG_DATA_HOME")?.let { Path.of(it) }
             ?: Path.of(System.getProperty("user.home")).resolve(".local/share")
 
-        saveGamePath = dataHome.resolve(if (isPackagedGame()) PACKAGED_NAME else "ProjectWormhole")
+        saveGamePath = configuredSaveGamePath(
+            dataHome.resolve(if (isPackagedGame()) PACKAGED_NAME else "ProjectWormhole")
+        )
     }
 
     override fun findRunningInstanceDat(): Path? {
@@ -527,6 +533,13 @@ private fun moveOldSaves(oldDir: Path, newDir: Path) {
  * The name the packaged game's saves directory has.
  */
 private const val PACKAGED_NAME = "Chonkestrel"
+
+private fun saveGamePathOverride(): String? = System.getenv("XFTL_SAVE_PATH")?.takeIf { it.isNotBlank() }
+
+private fun configuredSaveGamePath(defaultPath: Path): Path {
+    val configured = saveGamePathOverride() ?: return defaultPath
+    return Path.of(configured)
+}
 
 private fun isPackagedGame(): Boolean = System.getProperty("xftl.packaged").toBoolean()
 

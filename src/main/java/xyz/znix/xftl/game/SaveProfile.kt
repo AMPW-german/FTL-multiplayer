@@ -98,6 +98,56 @@ class SaveProfile private constructor() {
             dirty = true
         }
 
+    /** The captain name used when creating or joining a co-op lobby. */
+    var coopPlayerName: String = ""
+        set(value) {
+            field = value
+            dirty = true
+        }
+
+    /** The last co-op server address entered by the player. */
+    var coopServerAddress: String = "127.0.0.1"
+        set(value) {
+            field = value
+            dirty = true
+        }
+
+    var coopServerPort: Int = 3035
+        set(value) {
+            field = value
+            dirty = true
+        }
+
+    /** Client-local allied hull panel placement and facing. */
+    var coopFleetPlacement: String = "RIGHT"
+        set(value) {
+            field = value
+            dirty = true
+        }
+
+    var coopFleetFacing: String = "RIGHT"
+        set(value) {
+            field = value
+            dirty = true
+        }
+
+    /** The minimum reconnect identity, separate from the single-player save. */
+    var coopReconnectGameId: String? = null
+        set(value) {
+            field = value
+            dirty = true
+        }
+    var coopReconnectSeatId: Int = 0
+        set(value) {
+            field = value
+            dirty = true
+        }
+    var coopReconnectCredential: String? = null
+        set(value) {
+            field = value
+            dirty = true
+        }
+
     /**
      * Set to true if this profile needs saving.
      */
@@ -293,6 +343,18 @@ class SaveProfile private constructor() {
             elem.setAttribute("code", code)
         }
 
+        val coop = Element("coop")
+        root.addContent(coop)
+        coop.setAttribute("playerName", coopPlayerName)
+        coop.setAttribute("serverAddress", coopServerAddress)
+        coop.setAttribute("serverPort", coopServerPort.toString())
+        coop.setAttribute("fleetPlacement", coopFleetPlacement)
+        coop.setAttribute("fleetFacing", coopFleetFacing)
+        coopReconnectGameId?.let { coop.setAttribute("reconnectGameId", it) }
+        if (coopReconnectSeatId != 0)
+            coop.setAttribute("reconnectSeatId", coopReconnectSeatId.toString())
+        coopReconnectCredential?.let { coop.setAttribute("reconnectCredential", it) }
+
         if (topGames.isNotEmpty()) {
             val games = Element("topGames")
             root.addContent(games)
@@ -368,6 +430,18 @@ class SaveProfile private constructor() {
         mapShowFleetForecast = map?.getAttributeValue("showFleetForecast")?.toBoolean() ?: false
 
         language = root.getChild("language")?.getAttributeValue("code")
+
+        // (an older profile has none)
+        root.getChild("coop")?.let { coop ->
+            coopPlayerName = coop.getAttributeValue("playerName") ?: ""
+            coopServerAddress = coop.getAttributeValue("serverAddress") ?: "127.0.0.1"
+            coopServerPort = coop.getAttributeValue("serverPort")?.toIntOrNull() ?: 3035
+            coopFleetPlacement = coop.getAttributeValue("fleetPlacement") ?: "RIGHT"
+            coopFleetFacing = coop.getAttributeValue("fleetFacing") ?: "RIGHT"
+            coopReconnectGameId = coop.getAttributeValue("reconnectGameId")
+            coopReconnectSeatId = coop.getAttributeValue("reconnectSeatId")?.toIntOrNull() ?: 0
+            coopReconnectCredential = coop.getAttributeValue("reconnectCredential")
+        }
 
         topGames = root.getChild("topGames")?.getChildren("game")?.mapNotNull { GameRecord.loadFromXML(it) }
             ?.sortedByDescending { it.score }?.take(GameRecord.TOP_GAMES) ?: emptyList()

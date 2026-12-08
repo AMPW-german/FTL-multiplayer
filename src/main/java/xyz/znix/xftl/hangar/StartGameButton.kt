@@ -5,10 +5,13 @@ import xyz.znix.xftl.SILFontLoader
 import xyz.znix.xftl.f
 import xyz.znix.xftl.game.Buttons
 import xyz.znix.xftl.game.Difficulty
+import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.Input
 
 class StartGameButton(val state: SelectShipState) {
+    var textOverride: String? = null
+    var startEnabled: Boolean = true
     private val startFont = SILFontLoader(state.fontHL2).apply { scale = 4f }
     private val difficultyFont = SILFontLoader(state.fontHL2).apply { scale = 2f }
 
@@ -19,7 +22,7 @@ class StartGameButton(val state: SelectShipState) {
     fun draw(g: Graphics) {
         val image = state.getImg("img/customizeUI/box_start.png")
 
-        val startText = state.translator["start_button"]
+        val startText = textOverride ?: state.translator["start_button"]
         val startTextWidth = startFont.getWidth(startText)
 
         // The difficulty's picked in the main menu's new game window, before
@@ -108,7 +111,7 @@ class StartGameButton(val state: SelectShipState) {
     private fun drawStartButton(g: Graphics, x: Int, y: Int, width: Int, text: String) {
         val height = 48
 
-        hoveringStart = state.mousePos.x in x until x + width && state.mousePos.y in y until y + height
+        hoveringStart = startEnabled && state.mousePos.x in x until x + width && state.mousePos.y in y until y + height
 
         g.colour = when {
             hoveringStart -> Constants.UI_BUTTON_HOVER
@@ -116,7 +119,8 @@ class StartGameButton(val state: SelectShipState) {
         }
 
         Buttons.drawRounded(g, x, y, width, height, 6)
-        startFont.drawStringCentred(x.f, y + 36f, width.f, text, Constants.JUMP_DISABLED_TEXT)
+        startFont.drawStringCentred(x.f, y + 36f, width.f, text,
+            if (startEnabled) Constants.JUMP_DISABLED_TEXT else Colour.gray)
     }
 
     fun mouseClicked(button: Int) {
@@ -125,7 +129,7 @@ class StartGameButton(val state: SelectShipState) {
 
         hovered?.let { selected = it }
 
-        if (hoveringStart) {
+        if (hoveringStart && startEnabled) {
             state.startGame(selected)
         }
     }

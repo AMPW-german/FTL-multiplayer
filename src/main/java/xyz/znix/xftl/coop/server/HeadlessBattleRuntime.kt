@@ -4,6 +4,9 @@ import xyz.znix.xftl.Ship
 import xyz.znix.xftl.crew.AbstractCrew
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.coop.protocol.CampaignChoice
+import xyz.znix.xftl.coop.protocol.CampaignBeaconState
+import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
+import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.SeatResources
@@ -13,18 +16,23 @@ import xyz.znix.xftl.game.HeadlessEventSnapshot
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.StoreData
+import xyz.znix.xftl.layout.Door
 import xyz.znix.xftl.layout.Room
 import xyz.znix.xftl.math.RoomPoint
 import xyz.znix.xftl.sector.Beacon
 import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.sector.GameMap
+import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.systems.MainSystem
+import xyz.znix.xftl.systems.Shields
+import xyz.znix.xftl.systems.SelectedTarget
 import xyz.znix.xftl.systems.Teleporter
 import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import java.util.IdentityHashMap
+import kotlin.math.sign
 
 enum class SimulationHold {
     TACTICAL,
@@ -41,6 +49,11 @@ data class BattleCrewSnapshot(
     val race: String,
     val health: Float,
     val isDead: Boolean,
+    val pixelX: Float,
+    val pixelY: Float,
+    val targetRoomId: Int?,
+    val targetX: Int,
+    val targetY: Int,
 )
 
 data class BattleShipSnapshot(
@@ -51,18 +64,44 @@ data class BattleShipSnapshot(
     val hostile: Boolean,
     val ally: Boolean,
     val rooms: List<BattleRoomSnapshot>,
+    val doors: List<BattleDoorSnapshot>,
     val systems: List<BattleSystemSnapshot>,
     val crew: List<BattleCrewSnapshot>,
+    val reactorPower: Int,
+    val weapons: List<BattleWeaponSnapshot>,
     val ownerSeatId: Int?,
+    val ftlChargeProgress: Float = 0f,
+    val ftlReady: Boolean = false,
+    val canChargeFtl: Boolean = false,
 )
 
-data class BattleRoomSnapshot(val id: Long, val localRoomId: Int, val systemId: Long?)
+data class BattleRoomSnapshot(val id: Long, val localRoomId: Int, val systemId: Long?, val oxygen: Float)
+
+data class BattleDoorSnapshot(
+    val id: Long,
+    val x: Int,
+    val y: Int,
+    val vertical: Boolean,
+    val leftLocalRoomId: Int?,
+    val rightLocalRoomId: Int?,
+    val open: Boolean,
+)
 
 data class BattleSystemSnapshot(
     val id: Long,
     val name: String,
     val selectedPower: Int,
     val maximumPower: Int,
+    val activeShieldLayers: Int?,
+    val shieldRechargeTimer: Float?,
+)
+
+data class BattleWeaponSnapshot(
+    val slot: Int,
+    val powered: Boolean,
+    val chargeProgress: Float,
+    val targetRoomId: Long?,
+    val autofire: Boolean,
 )
 
 data class BattleSnapshot(
@@ -70,6 +109,7 @@ data class BattleSnapshot(
     val tick: Long,
     val phase: String,
     val ships: List<BattleShipSnapshot>,
+    val campaignMap: CampaignMapSnapshot,
 )
 
 class HeadlessBattleRuntime(
@@ -81,6 +121,7 @@ class HeadlessBattleRuntime(
     private val stepSeconds = 1.0 / TICKS_PER_SECOND
     private val entityIds = IdentityHashMap<Any, Long>()
     private val roomsById = HashMap<Long, Room>()
+    private val doorsById = HashMap<Long, Door>()
     private val crewsById = HashMap<Long, LivingCrew>()
     private val systemsById = HashMap<Long, MainSystem>()
     private val holds = mutableSetOf<SimulationHold>()
@@ -120,9 +161,13 @@ class HeadlessBattleRuntime(
         seatShips.remove(seatId)
 
         val removedRooms = departingShip.rooms
+        val removedDoors = departingShip.doors
         val removedSystems = departingShip.systems
         removedRooms.forEach { room ->
             entityIds.remove(room)?.let(roomsById::remove)
+        }
+        removedDoors.forEach { door ->
+            entityIds.remove(door)?.let(doorsById::remove)
         }
         removedSystems.forEach { system ->
             entityIds.remove(system)?.let(systemsById::remove)
@@ -429,7 +474,64 @@ class HeadlessBattleRuntime(
             active -> "BATTLE"
             else -> "CAMPAIGN"
         }
-        return BattleSnapshot(encounterId, tick, phase, ships)
+        return BattleSnapshot(encounterId, tick, phase, ships, campaignMapSnapshot())
+    }
+
+    private fun campaignMapSnapshot(): CampaignMapSnapshot {
+        val current = game.currentBeacon
+        val sector = current.sector
+        val currentIndex = sector.beacons.indexOf(current)
+        val choicesByBeacon = if (current.isExit) emptyMap() else current.neighbours.mapNotNull { beacon ->
+            val index = sector.beacons.indexOf(beacon)
+            if (index < 0 || !game.canJumpTo(beacon))
+                return@mapNotNull null
+            val choiceId = "beacon:${sector.info.columnNumber}:${sector.info.columnIndex}:$index"
+            index to choiceId
+        }.toMap()
+        val hasFleet = !sector.isLastStand && sector.hasFleet
+        val nextAdvance = sector.getFleetAdvanceFor(current, game.player.type.shipSize, sector.isFleetExtraStep(game.difficulty))
+        val nextFleetZoneX = if (hasFleet) {
+            sector.dangerZoneCentre.x + Sector.DANGER_ZONE_RADIUS + nextAdvance
+        } else null
+        val futureFleetCenters = ArrayList<Int>()
+        if (hasFleet) {
+            var centreX = sector.dangerZoneCentre.x + nextAdvance
+            var modifier = sector.fleetAdvanceModifier
+            var fleetJumps = sector.fleetJumps
+            var remaining = 59
+            while (remaining-- > 0) {
+                val step = sector.getFleetAdvance(false, game.player.type.shipSize, modifier)
+                val every = game.difficulty.fleetExtraStepEvery
+                centreX += if (every > 0 && (fleetJumps + 1) % every == 0) step * 2 else step
+                fleetJumps++
+                modifier -= modifier.sign
+                futureFleetCenters += centreX
+                val centre = xyz.znix.xftl.math.Point(centreX, sector.dangerZoneCentre.y)
+                if (sector.beacons.all { it.pos.distToSq(centre) < Sector.DANGER_ZONE_RADIUS_SQUARED })
+                    break
+            }
+        }
+        return CampaignMapSnapshot(
+            sector.sectorNumber,
+            sector.type.name,
+            currentIndex,
+            sector.beacons.mapIndexed { index, beacon ->
+                CampaignMapBeacon(
+                    index,
+                    beacon.pos.x,
+                    beacon.pos.y,
+                    CampaignBeaconState.valueOf(beacon.state.name),
+                    beacon.isExit,
+                    beacon.neighbours.mapNotNull { neighbour ->
+                        sector.beacons.indexOf(neighbour).takeIf { it >= 0 }
+                    },
+                    choicesByBeacon[index],
+                )
+            },
+            nextFleetZoneX,
+            sector.dangerZoneCentre.y,
+            futureFleetCenters,
+        )
     }
 
     fun handleCommand(seatId: Int, command: CoopMessage.Command): CoopMessage.CommandResult {
@@ -443,7 +545,13 @@ class HeadlessBattleRuntime(
             CoopCommandKind.SET_SYSTEM_POWER -> setSystemPower(player, command)
             CoopCommandKind.CANCEL_ORDER -> cancelOrder(player, command)
             CoopCommandKind.TELEPORT_GUEST -> teleportGuest(player, command)
+            CoopCommandKind.SET_WEAPON_POWER -> setWeaponPower(player, command)
+            CoopCommandKind.UPGRADE_SYSTEM -> upgradeSystem(player, command)
+            CoopCommandKind.UPGRADE_REACTOR -> upgradeReactor(player, command)
             CoopCommandKind.RECALL_GUEST -> recallGuest(player, command)
+            CoopCommandKind.SET_DOOR_OPEN -> setDoorOpen(player, command)
+            CoopCommandKind.SAVE_CREW_POSITIONS -> updateCrewPositions(player, command, true)
+            CoopCommandKind.RETURN_CREW_POSITIONS -> updateCrewPositions(player, command, false)
         }
         if (!accepted)
             return rejected(command, "INVALID_OR_UNSUPPORTED_ORDER")
@@ -465,7 +573,20 @@ class HeadlessBattleRuntime(
                     entityId(system).also { systemsById[it] = system }
                 }
                 roomsById[entityId(room)] = room
-                BattleRoomSnapshot(entityId(room), room.id, systemId)
+                BattleRoomSnapshot(entityId(room), room.id, systemId, room.oxygen)
+            },
+            ship.doors.map { door ->
+                val id = entityId(door)
+                doorsById[id] = door
+                BattleDoorSnapshot(
+                    id,
+                    door.position.x,
+                    door.position.y,
+                    door.isVertical,
+                    door.left?.id,
+                    door.right?.id,
+                    door.isSetOpen,
+                )
             },
             ship.systems.filterIsInstance<MainSystem>().map { system ->
                 val id = entityId(system)
@@ -474,7 +595,9 @@ class HeadlessBattleRuntime(
                     id,
                     system.codename,
                     system.powerSelected,
-                    system.blueprint.maxPower,
+                    system.energyLevels,
+                    (system as? Shields)?.activeShields,
+                    (system as? Shields)?.rechargeTimer,
                 )
             },
             ship.crew.filterIsInstance<LivingCrew>().map { crew ->
@@ -488,9 +611,32 @@ class HeadlessBattleRuntime(
                     crew.codename,
                     crew.health,
                     crew.health <= 0f,
+                    crew.shipPixelX,
+                    crew.shipPixelY,
+                    crew.pathingTarget?.room?.id,
+                    crew.pathingTarget?.x ?: 0,
+                    crew.pathingTarget?.y ?: 0,
+                )
+            },
+            ship.purchasedReactorPower,
+            ship.hardpoints.mapIndexedNotNull { slot, hardpoint ->
+                val weapon = hardpoint.weapon ?: return@mapIndexedNotNull null
+                val target = ship.weaponsFor(weapon)?.selectedTargets?.getTarget(slot)
+                val targetRoom = (target as? SelectedTarget.RoomAim)?.room
+                BattleWeaponSnapshot(
+                    slot,
+                    weapon.isPowered,
+                    weapon.chargeProgress.coerceIn(0f, 1f),
+                    targetRoom?.let { room ->
+                        entityId(room).also { roomsById[it] = room }
+                    },
+                    target?.autofire == true,
                 )
             },
             ownerSeatId,
+            ship.ftlChargeProgress,
+            ship.isFtlReady,
+            ship.canChargeFTL && SimulationHold.EVENT !in holds,
         )
 
     private fun targetEnemy(ship: Ship, command: CoopMessage.Command): Boolean {
@@ -504,6 +650,40 @@ class HeadlessBattleRuntime(
         val system = ship.weaponsFor(weapon) ?: return false
         system.selectedTargets.targetRoom(weaponIndex, room)
         return true
+    }
+
+    private fun upgradeSystem(ship: Ship, command: CoopMessage.Command): Boolean {
+        val system = systemsById[command.entityId] ?: return false
+        if (system !in ship.systems || system.energyLevels >= system.blueprint.maxPower ||
+            command.value != (system.energyLevels + 1).toLong()
+        )
+            return false
+        val cost = system.blueprint.upgradeCost.getOrNull(system.energyLevels - 1) ?: return false
+        if (ship.scrap < cost)
+            return false
+        ship.scrap -= cost
+        system.energyLevels++
+        return true
+    }
+
+    private fun upgradeReactor(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (command.value != 1L || ship.purchasedReactorPower >= ship.maxReactorPower)
+            return false
+        val cost = if (ship.purchasedReactorPower < 5) 30 else (ship.purchasedReactorPower / 5) * 5 + 15
+        if (ship.scrap < cost)
+            return false
+        ship.scrap -= cost
+        ship.purchasedReactorPower++
+        return true
+    }
+
+    private fun setWeaponPower(ship: Ship, command: CoopMessage.Command): Boolean {
+        val weaponIndex = command.entityId.toIntOrNull() ?: return false
+        if (command.value !in 0L..1L)
+            return false
+        val weapon = ship.hardpoints.getOrNull(weaponIndex)?.weapon ?: return false
+        val system = ship.weaponsFor(weapon) ?: return false
+        return system.setWeaponPower(weapon, command.value == 1L)
     }
 
     private fun setAutofire(ship: Ship, command: CoopMessage.Command): Boolean {
@@ -520,6 +700,16 @@ class HeadlessBattleRuntime(
         val crew = crewsById[command.entityId] ?: return false
         val destination = roomsById[command.value] ?: return false
         return crew.ownerShip === ship && destination.ship === ship && crew.setTargetRoom(destination)
+    }
+
+    private fun updateCrewPositions(ship: Ship, command: CoopMessage.Command, save: Boolean): Boolean {
+        if (command.entityId != 0L || command.value != 0L)
+            return false
+        if (save)
+            ship.saveCrewPositions()
+        else
+            ship.loadCrewPositions()
+        return true
     }
 
     private fun teleportGuest(ship: Ship, command: CoopMessage.Command): Boolean {
@@ -546,6 +736,16 @@ class HeadlessBattleRuntime(
             return false
         }
         crew.teleportInstantlyTo(destination, updateVisuals = false)
+        return true
+    }
+
+    private fun setDoorOpen(ship: Ship, command: CoopMessage.Command): Boolean {
+        val door = doorsById[command.entityId] ?: return false
+        if (door.ship !== ship || command.value !in 0L..1L)
+            return false
+        if (!door.isControllable)
+            return false
+        door.open = command.value == 1L
         return true
     }
 

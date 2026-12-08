@@ -37,6 +37,8 @@ import xyz.znix.xftl.sector.Choice
 import xyz.znix.xftl.sector.EventText
 import xyz.znix.xftl.sector.IEvent
 import xyz.znix.xftl.sector.GameMap
+import xyz.znix.xftl.systems.MainSystem
+import xyz.znix.xftl.systems.Shields
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -157,6 +159,12 @@ class HeadlessGameContentTest {
             assertEquals("BATTLE", initial.phase)
             assertEquals(4, initial.ships.size)
             assertEquals(4, initial.ships.map { it.id }.toSet().size)
+            state.player.rooms.first().oxygen = 0.37f
+            assertEquals(
+                0.37f,
+                runtime.snapshot(1).ships.first().rooms.first { it.localRoomId == state.player.rooms.first().id }.oxygen,
+                0.001f,
+            )
 
             val player = initial.ships.first()
             val enemy = initial.ships[1]
@@ -164,6 +172,19 @@ class HeadlessGameContentTest {
                 it.weapon is IRoomTargetingWeapon
             }
             assertTrue(weaponIndex >= 0)
+            val weapon = state.player.hardpoints[weaponIndex].weapon!!
+            val weaponPowerOff = runtime.handleCommand(
+                1,
+                CoopMessage.Command(7, 1, weaponIndex.toLong(), 0, CoopCommandKind.SET_WEAPON_POWER, 0),
+            )
+            assertTrue(weaponPowerOff.accepted)
+            assertFalse(weapon.isPowered)
+            val weaponPowerOn = runtime.handleCommand(
+                1,
+                CoopMessage.Command(8, 1, weaponIndex.toLong(), 0, CoopCommandKind.SET_WEAPON_POWER, 1),
+            )
+            assertTrue(weaponPowerOn.accepted)
+            assertTrue(weapon.isPowered)
             val legalTarget = runtime.handleCommand(
                 1,
                 CoopMessage.Command(
@@ -178,15 +199,79 @@ class HeadlessGameContentTest {
                 ),
             )
             assertEquals("INVALID_OR_UNSUPPORTED_ORDER", friendlyTarget.reason)
+            assertTrue(player.weapons.isNotEmpty())
+            assertTrue(player.reactorPower > 0)
 
-            val playerCrew = player.crew.first()
+            state.player.scrap = 500
+            val upgradeIndex = state.player.systems.filterIsInstance<MainSystem>()
+                .indexOfFirst { it.energyLevels < it.blueprint.maxPower }
+            assertTrue(upgradeIndex >= 0)
+            val upgradeable = state.player.systems.filterIsInstance<MainSystem>()[upgradeIndex]
+            val upgradeEntity = player.systems[upgradeIndex].id
+            val targetLevel = upgradeable.energyLevels + 1
+            val systemUpgrade = runtime.handleCommand(
+                1,
+                CoopMessage.Command(
+                    5, 1, upgradeEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, targetLevel.toLong()
+                ),
+            )
+            assertTrue(systemUpgrade.accepted)
+            assertEquals(targetLevel, upgradeable.energyLevels)
+            val reactorBefore = state.player.purchasedReactorPower
+            val reactorUpgrade = runtime.handleCommand(
+                1,
+                CoopMessage.Command(6, 1, 0, 1, CoopCommandKind.UPGRADE_REACTOR, 1),
+            )
+            assertTrue(reactorUpgrade.accepted)
+            assertEquals(reactorBefore + 1, state.player.purchasedReactorPower)
+
+            val doorIndex = state.player.doors.indexOfFirst { it.isControllable }
+            assertTrue(doorIndex >= 0)
+            val door = state.player.doors[doorIndex]
+            val doorEntity = player.doors[doorIndex].id
+            val targetDoorOpen = !door.isSetOpen
+            val doorCommand = runtime.handleCommand(
+                1,
+                CoopMessage.Command(
+                    9, 1, doorEntity, 1, CoopCommandKind.SET_DOOR_OPEN,
+                    if (targetDoorOpen) 1L else 0L,
+                ),
+            )
+            assertTrue(doorCommand.accepted)
+            assertEquals(targetDoorOpen, door.isSetOpen)
+            assertEquals(targetDoorOpen, runtime.snapshot(1).ships.first().doors[doorIndex].open)
+            enemy.doors.firstOrNull()?.let { enemyDoor ->
+                val unauthorizedDoor = runtime.handleCommand(
+                    1,
+                    CoopMessage.Command(
+                        10, 1, enemyDoor.id, 1, CoopCommandKind.SET_DOOR_OPEN,
+                        if (enemyDoor.open) 0L else 1L,
+                    ),
+                )
+                assertFalse(unauthorizedDoor.accepted)
+            }
+
+            val playerCrewList = state.player.crew.filterIsInstance<LivingCrew>()
+            val stationCrew = playerCrewList.first { it.ownerShip === state.player }
+            val saveStations = runtime.handleCommand(
+                1,
+                CoopMessage.Command(11, 1, 0, 1, CoopCommandKind.SAVE_CREW_POSITIONS, 0),
+            )
+            assertTrue(saveStations.accepted)
+            val savedPosition = stationCrew.savedPosition
+            assertNotNull(savedPosition)
+
+            val playerCrew = player.crew[playerCrewList.indexOf(stationCrew)]
+            val moveRoom = player.rooms.first { it.localRoomId != playerCrew.roomId }
             val move = runtime.handleCommand(
                 1,
                 CoopMessage.Command(
-                    3, 1, playerCrew.id, 1, CoopCommandKind.MOVE_CREW, player.rooms.first().id
+                    3, 1, playerCrew.id, 1, CoopCommandKind.MOVE_CREW, moveRoom.id
                 ),
             )
             assertTrue(move.accepted)
+            val movingCrew = runtime.snapshot(1).ships.first().crew.first { it.id == playerCrew.id }
+            assertEquals(moveRoom.localRoomId, movingCrew.targetRoomId)
             enemy.crew.firstOrNull()?.let { enemyCrew ->
                 val unauthorizedMove = runtime.handleCommand(
                     1,
@@ -196,17 +281,25 @@ class HeadlessGameContentTest {
                 )
                 assertFalse(unauthorizedMove.accepted)
             }
+            assertEquals(1, runtime.advance(1.0 / 60.0))
+            val tickAfterMove = runtime.tick
+            val returnStations = runtime.handleCommand(
+                1,
+                CoopMessage.Command(12, 1, 0, 2, CoopCommandKind.RETURN_CREW_POSITIONS, 0),
+            )
+            assertTrue(returnStations.accepted)
+            assertEquals(savedPosition, stationCrew.pathingTarget?.shipPoint)
 
             assertEquals(4, runtime.advance(1.0))
-            assertEquals(4, runtime.tick)
+            assertEquals(tickAfterMove + 4, runtime.tick)
             runtime.setHold(SimulationHold.EVENT, true)
             runtime.setHold(SimulationHold.TACTICAL, true)
             runtime.setHold(SimulationHold.EVENT, false)
             assertEquals(0, runtime.advance(1.0))
-            assertEquals(4, runtime.tick)
+            assertEquals(tickAfterMove + 4, runtime.tick)
             runtime.setHold(SimulationHold.TACTICAL, false)
             assertEquals(1, runtime.advance(1.0 / 60.0))
-            assertEquals(5, runtime.tick)
+            assertEquals(tickAfterMove + 5, runtime.tick)
         }
     }
 
@@ -224,6 +317,23 @@ class HeadlessGameContentTest {
             assertEquals(2, snapshot.ships.size)
             assertEquals(setOf(1, 2), snapshot.ships.mapNotNull { it.ownerSeatId }.toSet())
             assertTrue(snapshot.phase == "EVENT" || snapshot.phase == "CAMPAIGN")
+
+            val guest = runtime.shipForSeat(2)!!
+            val primaryPower = runtime.game.player.systems.filterIsInstance<MainSystem>()
+                .associate { it.codename to it.powerSelected }
+            val guestPower = guest.systems.filterIsInstance<MainSystem>()
+                .associate { it.codename to it.powerSelected }
+            assertEquals(primaryPower, guestPower)
+
+            val guestShields = guest.systems.filterIsInstance<Shields>().single()
+            assertTrue(guestShields.selectedShieldBars > 0)
+            guestShields.activeShields = 0
+            runtime.setHold(SimulationHold.EVENT, false)
+            repeat(130) {
+                runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)
+            }
+            assertTrue(runtime.tick > 0)
+            assertTrue(guestShields.activeShields > 0)
         }
     }
 
@@ -341,7 +451,29 @@ class HeadlessGameContentTest {
                                 guestSystem.selectedPower.toLong(),
                             ),
                         )
-                        assertTrue(guest.receive<CoopMessage.CommandResult>().accepted)
+                        val guestPowerResult = guest.receive<CoopMessage.CommandResult>()
+                        assertTrue(guestPowerResult.accepted)
+
+                        val hostShip = snapshot.ships.first { it.ownerSeatId == 1 }
+                        val door = hostShip.doors.first()
+                        host.send(
+                            CoopMessage.Command(
+                                3,
+                                snapshot.encounterId,
+                                door.id,
+                                guestPowerResult.revision,
+                                CoopCommandKind.SET_DOOR_OPEN,
+                                if (door.open) 0L else 1L,
+                            ),
+                        )
+                        val doorResult = host.receive<CoopMessage.CommandResult>()
+                        assertTrue(doorResult.accepted)
+                        var updatedSnapshot = host.receiveBattleSnapshot()
+                        while (updatedSnapshot.revision < doorResult.revision)
+                            updatedSnapshot = host.receiveBattleSnapshot()
+                        val updatedDoor = updatedSnapshot.ships.first { it.ownerSeatId == 1 }
+                            .doors.first { it.id == door.id }
+                        assertEquals(!door.open, updatedDoor.open)
                     }
                 }
             }
@@ -1194,6 +1326,34 @@ class HeadlessGameContentTest {
             fuelBefore.forEach { (ship, fuel) ->
                 assertEquals(fuel - fuelCosts.getValue(ship), ship.fuelCount)
             }
+            val postJumpShips = runtime.snapshot(1).ships.associateBy { it.ownerSeatId }
+            assertEquals(0f, postJumpShips.getValue(1).ftlChargeProgress)
+            assertEquals(0f, postJumpShips.getValue(2).ftlChargeProgress)
+        }
+    }
+
+    @Test
+    fun eventPauseFreezesFtlChargeForEveryPlayerShip() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val runtime = loaded.createFleetRuntime(
+                "event-ftl-hold",
+                listOf(
+                    CoopSeatLoadout(1, loaded.defaultPlayerShipBlueprintId),
+                    CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId),
+                ),
+            )
+            assertNotNull(runtime.headlessEventState())
+            assertTrue(runtime.snapshot(1).ships.none { it.canChargeFtl })
+            val ships = runtime.survivingSeatIds().map { runtime.shipForSeat(it)!! }
+            ships.forEach { it.ftlChargeProgress = 0.5f }
+
+            val tickBefore = runtime.tick
+            assertEquals(0, runtime.advance(1.0))
+            assertEquals(tickBefore, runtime.tick)
+            ships.forEach { assertEquals(0.5f, it.ftlChargeProgress) }
         }
     }
 
@@ -1435,6 +1595,38 @@ class HeadlessGameContentTest {
                         assertEquals(validChoice.choiceId, resolved.resolvedChoiceId)
                         val nextEvent = guest.receiveCampaignEvent()
                         assertTrue(nextEvent.presentation.revision > hostEvent.presentation.revision)
+                        assertFalse(nextEvent.presentation.open)
+                        assertEquals(resolved, host.receiveCampaignBallot())
+                        var navigationBallot = host.receiveCampaignBallot()
+                        while (navigationBallot.ballotId == resolved.ballotId)
+                            navigationBallot = host.receiveCampaignBallot()
+                        assertEquals(CampaignBallotKind.NAVIGATION, navigationBallot.kind)
+                        var guestNavigationBallot = guest.receiveCampaignBallot()
+                        while (guestNavigationBallot.ballotId == resolved.ballotId)
+                            guestNavigationBallot = guest.receiveCampaignBallot()
+                        assertEquals(navigationBallot, guestNavigationBallot)
+                        val battle = host.receiveBattleSnapshot()
+                        val hostShip = battle.ships.first { it.ownerSeatId == 1 }
+                        val poweredSystem = hostShip.systems.first { it.selectedPower > 0 }
+                        fun sendPowerOrder(commandId: Long, revision: Long) {
+                            host.send(
+                                CoopMessage.Command(
+                                    commandId,
+                                    battle.encounterId,
+                                    poweredSystem.id,
+                                    revision,
+                                    CoopCommandKind.SET_SYSTEM_POWER,
+                                    (poweredSystem.selectedPower - 1).toLong(),
+                                )
+                            )
+                        }
+                        sendPowerOrder(1, battle.revision)
+                        var powerResult = host.receiveIgnoringSnapshots<CoopMessage.CommandResult>()
+                        if (powerResult.reason == "STALE_REVISION") {
+                            sendPowerOrder(2, powerResult.revision)
+                            powerResult = host.receiveIgnoringSnapshots()
+                        }
+                        assertTrue("Power order rejected: ${powerResult.reason}", powerResult.accepted)
                         host.send(CoopMessage.CampaignVote(hostBallot.ballotId, hostBallot.revision, validChoice.choiceId))
                         val duplicate = host.receiveCampaignVoteResult()
                         assertFalse(duplicate.accepted)

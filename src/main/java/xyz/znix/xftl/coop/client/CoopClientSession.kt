@@ -1,0 +1,90 @@
+package xyz.znix.xftl.coop.client
+
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.game.SaveProfile
+
+internal fun isNewerBattleSnapshot(
+    current: CoopMessage.BattleSnapshot?,
+    incoming: CoopMessage.BattleSnapshot,
+): Boolean =
+    current == null ||
+        incoming.encounterId > current.encounterId ||
+        incoming.encounterId == current.encounterId && (
+            incoming.tick > current.tick ||
+                incoming.tick == current.tick && incoming.revision > current.revision
+            )
+
+/** The authoritative co-op state most recently received by the client. */
+class CoopClientSession(val client: CoopClient) {
+    var gameId: String? = null
+    var seatId: Int = 0
+    var inviteCode: String? = null
+    var reconnectCredential: String? = null
+    var lobby: CoopMessage.LobbyState? = null
+    var gameStarted = false
+    var snapshot: CoopMessage.BattleSnapshot? = null
+    var ballot: CoopMessage.CampaignBallotState? = null
+    var event: CoopMessage.CampaignEventState? = null
+    var store: CoopMessage.StoreInventoryState? = null
+    var resources: CoopMessage.FleetResourcesState? = null
+    var pause: CoopMessage.PauseState? = null
+    var reconnectVote: CoopMessage.ReconnectVoteState? = null
+    var checkpointNotice: CoopMessage.CheckpointNotice? = null
+    var lastError: CoopMessage.Error? = null
+    val commandResults = ArrayDeque<CoopMessage.CommandResult>()
+    val storeResults = ArrayDeque<CoopMessage.StoreTransactionResult>()
+    val voteResults = ArrayDeque<CoopMessage.CampaignVoteResult>()
+    var seatReserved: CoopMessage.SeatReserved? = null
+
+    fun update() {
+        client.drainMessages { message ->
+            when (message) {
+                is CoopMessage.LobbyCreated -> {
+                    gameId = message.gameId
+                    seatId = message.seatId
+                    inviteCode = message.inviteCode
+                    reconnectCredential = message.reconnectCredential
+                }
+                is CoopMessage.LobbyJoined -> {
+                    gameId = message.gameId
+                    seatId = message.seatId
+                    reconnectCredential = message.reconnectCredential
+                }
+                is CoopMessage.LobbyState -> {
+                    if ((lobby?.revision ?: -1) < message.revision) lobby = message
+                    inviteCode?.let { }
+                }
+                is CoopMessage.GameStarted -> gameStarted = true
+                is CoopMessage.BattleSnapshot -> if (isNewerBattleSnapshot(snapshot, message)) snapshot = message
+                is CoopMessage.CampaignBallotState -> ballot = message
+                is CoopMessage.CampaignEventState -> event = message
+                is CoopMessage.StoreInventoryState -> store = message
+                is CoopMessage.FleetResourcesState -> resources = message
+                is CoopMessage.PauseState -> pause = message
+                is CoopMessage.ReconnectVoteState -> reconnectVote = message
+                is CoopMessage.CheckpointNotice -> checkpointNotice = message
+                is CoopMessage.SeatReserved -> seatReserved = message
+                is CoopMessage.SeatReclaimed -> reconnectCredential = message.reconnectCredential
+                is CoopMessage.CommandResult -> commandResults.addLast(message)
+                is CoopMessage.StoreTransactionResult -> storeResults.addLast(message)
+                is CoopMessage.CampaignVoteResult -> voteResults.addLast(message)
+                is CoopMessage.Error -> lastError = message
+                else -> Unit
+            }
+        }
+    }
+
+    fun send(message: CoopMessage) = client.send(message)
+
+    fun rememberReconnect(profile: SaveProfile) {
+        profile.coopReconnectGameId = gameId
+        profile.coopReconnectSeatId = seatId
+        profile.coopReconnectCredential = reconnectCredential
+    }
+
+    fun clearReconnect(profile: SaveProfile) {
+        profile.coopReconnectGameId = null
+        profile.coopReconnectSeatId = 0
+        profile.coopReconnectCredential = null
+    }
+}

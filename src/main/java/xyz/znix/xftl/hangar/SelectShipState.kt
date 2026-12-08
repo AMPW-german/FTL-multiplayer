@@ -25,7 +25,7 @@ import java.io.IOException
  * (picked here to start with) and the crew names [namePreset] the game uses;
  * escape goes back to the menu.
  */
-class SelectShipState @JvmOverloads constructor(
+open class SelectShipState @JvmOverloads constructor(
     private val datafile: Datafile,
     private val main: MainGame,
     val difficulty: Difficulty = Difficulty.NORMAL,
@@ -63,7 +63,7 @@ class SelectShipState @JvmOverloads constructor(
     private val bigOf: Map<String, String>
 
     private val current: EditableShip get() = editor.ship
-    private val currentBlueprint: ShipBlueprint get() = blueprints.getShip(current.baseBlueprint)
+    protected val currentBlueprint: ShipBlueprint get() = blueprints.getShip(current.baseBlueprint)
 
     var isShipEdited = false
         private set
@@ -91,7 +91,7 @@ class SelectShipState @JvmOverloads constructor(
 
     private lateinit var editor: ShipEditor
 
-    private val startGameButton: StartGameButton
+    protected val startGameButton: StartGameButton
 
     private val uiProvider: UIProvider = ShipSelectUIProvider()
     private val shipSelector: WidgetContainer
@@ -381,7 +381,7 @@ class SelectShipState @JvmOverloads constructor(
         return SILFontLoader(font)
     }
 
-    fun startGame(selected: Difficulty) {
+    open fun startGame(selected: Difficulty) {
         val editedShip = if (isShipEdited) editor.ship else null
         main.startNewGame(currentBlueprint.name, selected, editedShip, namePreset)
     }
@@ -456,7 +456,7 @@ class SelectShipState @JvmOverloads constructor(
     /** Show the ship [name] (for the screenshots, see MainMenuState.showHangar). */
     fun showShip(name: String) = selectShip(ships.first { it.name == name }.real)
 
-    private fun selectShip(blueprint: ShipBlueprint) {
+    protected fun selectShip(blueprint: ShipBlueprint) {
         editor = ShipEditor(this, EditableShip.fromBlueprint(blueprint))
 
         // Update the A/B/C variant buttons

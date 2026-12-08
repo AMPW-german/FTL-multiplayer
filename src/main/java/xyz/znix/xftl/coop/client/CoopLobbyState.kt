@@ -1,0 +1,194 @@
+package xyz.znix.xftl.coop.client
+
+import xyz.znix.xftl.Constants
+import xyz.znix.xftl.Datafile
+import xyz.znix.xftl.SILFontLoader
+import xyz.znix.xftl.coop.protocol.CoopDifficulty
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.game.Difficulty
+import xyz.znix.xftl.game.MainGame
+import xyz.znix.xftl.hangar.SelectShipState
+import xyz.znix.xftl.rendering.Colour
+import xyz.znix.xftl.rendering.Graphics
+import xyz.znix.xftl.sys.GameContainer
+import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.game.Buttons
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+
+/** The fleet lobby, built directly on the hangar's stock ship selector. */
+class CoopLobbyState(
+    datafile: Datafile,
+    private val main: MainGame,
+    val session: CoopClientSession,
+) : SelectShipState(datafile, main, Difficulty.NORMAL, null) {
+    private var lastHullSent = currentBlueprint.name
+    private var transfer = false
+    private var notice = ""
+    private var copyNoticeSeconds = 0f
+    private val inviteFont = SILFontLoader(fontHL2).apply { scale = 2f }
+
+    init {
+        session.lobby?.seats?.firstOrNull { it.seatId == session.seatId }?.let { seat ->
+            ships.firstOrNull { it.name == seat.shipBlueprintId }?.let { selectShip(it.real) }
+            lastHullSent = seat.shipBlueprintId
+        }
+    }
+
+    override fun shutdown() {
+        if (!transfer)
+            session.client.close()
+        super.shutdown()
+    }
+
+    override fun update(container: GameContainer, delta: Float) {
+        super.update(container, delta)
+        copyNoticeSeconds = (copyNoticeSeconds - delta).coerceAtLeast(0f)
+        session.update()
+        session.rememberReconnect(main.profile)
+        if (currentBlueprint.name != lastHullSent) {
+            lastHullSent = currentBlueprint.name
+            session.send(CoopMessage.SelectHull(lastHullSent))
+        }
+        session.lastError?.let { notice = "${it.code}: ${it.detail}" }
+        if (session.gameStarted) {
+            transfer = true
+            session.gameStarted = false
+            main.setCurrentState(CoopBattleState(main, main.gameContent, session))
+        }
+    }
+
+    override fun render(container: GameContainer, g: Graphics) {
+        val lobby = session.lobby
+        val local = lobby?.seats?.firstOrNull { it.seatId == session.seatId }
+        startGameButton.textOverride = when {
+            lobby == null -> "WAITING"
+            lobby.ownerSeatId == session.seatId -> "START FLEET"
+            local?.ready == true -> "UNREADY"
+            else -> "READY"
+        }
+        val connectedGuests = lobby?.seats?.filter { it.connected && it.seatId != lobby.ownerSeatId } ?: emptyList()
+        startGameButton.startEnabled = when {
+            lobby == null -> false
+            lobby.ownerSeatId != session.seatId -> true
+            else -> connectedGuests.isNotEmpty() && connectedGuests.all { it.ready }
+        }
+        super.render(container, g)
+        drawLobby(container, g)
+    }
+
+    private fun drawLobby(container: GameContainer, g: Graphics) {
+        val lobby = session.lobby
+        val panelWidth = 260
+        val panelHeight = 92
+        val x = 20
+        val firstY = 150
+        for (seatIndex in 0 until 3) {
+            val y = firstY + seatIndex * (panelHeight + 10)
+            windowRenderer.render(x, y, panelWidth, panelHeight)
+            val seat = lobby?.seats?.firstOrNull { it.seatId == seatIndex + 1 }
+            if (seat == null) {
+                font.drawStringCentred(x.toFloat(), y + 34f, panelWidth.toFloat(), "EMPTY SEAT", Colour.gray)
+                fontHL2.drawStringCentred(x.toFloat(), y + 62f, panelWidth.toFloat(), "Waiting for captain", Colour.lightGray)
+                continue
+            }
+            val title = buildString {
+                append(seat.playerName)
+                if (seat.seatId == session.seatId) append(" (YOU)")
+                if (lobby?.ownerSeatId == seat.seatId) append(" [OWNER]")
+            }
+            fontHL2.drawStringCentred(x.toFloat(), y + 24f, panelWidth.toFloat(), title,
+                if (seat.connected) Colour.white else Colour.gray)
+            font.drawStringCentred(x.toFloat(), y + 50f, panelWidth.toFloat(), seat.shipBlueprintId, Colour.lightGray)
+            font.drawStringCentred(x.toFloat(), y + 74f, panelWidth.toFloat(),
+                if (seat.ready) "READY" else if (seat.connected) "NOT READY" else "DISCONNECTED",
+                if (seat.ready) Colour.green else Colour.lightGray)
+        }
+        drawInvite(container, g)
+        if (notice.isNotBlank())
+            font.drawStringCentred(0f, container.height - 4f, container.width.toFloat(), notice, Colour.red)
+        lobby?.let {
+            val connectedGuests = it.seats.filter { seat -> seat.connected && seat.seatId != it.ownerSeatId }
+            font.drawString((container.width - 360).toFloat(), container.height - 16f,
+                "Difficulty: ${it.difficulty} (owner: F1)  revision ${it.revision}", Colour.lightGray)
+            if (it.ownerSeatId == session.seatId && !startGameButton.startEnabled) {
+                val reason = when {
+                    connectedGuests.isEmpty() -> "Waiting for another captain"
+                    else -> "Guests must ready up"
+                }
+                font.drawString((container.width - 360).toFloat(), container.height - 38f, reason, Colour.lightGray)
+            }
+        }
+    }
+
+    private fun invitePanel(container: GameContainer): IntArray {
+        val panelWidth = 310
+        return intArrayOf(container.width - panelWidth - 14, 104, panelWidth, 62)
+    }
+
+    private fun drawInvite(container: GameContainer, g: Graphics) {
+        val invite = session.inviteCode ?: return
+        val (x, y, panelWidth, panelHeight) = invitePanel(container)
+        windowRenderer.render(x, y, panelWidth, panelHeight)
+        inviteFont.drawString(x + 16f, y + 40f, "ROOM ID: $invite", Colour.white)
+        val buttonWidth = 64
+        val buttonX = x + panelWidth - buttonWidth - 12
+        val buttonY = y + 15
+        val hovering = mousePos.x in buttonX until buttonX + buttonWidth && mousePos.y in buttonY until buttonY + 32
+        g.colour = if (hovering) Constants.UI_BUTTON_HOVER else Constants.SECTOR_CUTOUT_TEXT
+        Buttons.drawRounded(g, buttonX, buttonY, buttonWidth, 32, 4)
+        font.drawStringCentred(buttonX.toFloat(), buttonY + 22f, buttonWidth.toFloat(),
+            if (copyNoticeSeconds > 0f) "COPIED" else "COPY", Constants.JUMP_DISABLED_TEXT)
+    }
+
+    private fun copyInvite() {
+        val invite = session.inviteCode ?: return
+        try {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(invite), null)
+            copyNoticeSeconds = 2f
+        } catch (_: Exception) {
+            notice = "Clipboard is unavailable"
+        }
+    }
+
+    override fun mouseClicked(button: Int, x: Int, y: Int, clickCount: Int) {
+        val invite = session.inviteCode
+        val (panelX, panelY, panelWidth) = invitePanel(main.gameContainer)
+        val buttonWidth = 64
+        val buttonX = panelX + panelWidth - buttonWidth - 12
+        if (invite != null && button == Input.MOUSE_LEFT_BUTTON &&
+            x in buttonX until buttonX + buttonWidth && y in panelY + 15 until panelY + 47
+        ) {
+            copyInvite()
+            return
+        }
+        super.mouseClicked(button, x, y, clickCount)
+    }
+
+    override fun startGame(selected: Difficulty) {
+        val lobby = session.lobby ?: return
+        if (lobby.ownerSeatId == session.seatId) {
+            session.send(CoopMessage.StartLobby)
+        } else {
+            val ready = lobby.seats.firstOrNull { it.seatId == session.seatId }?.ready == true
+            session.send(CoopMessage.SetReady(!ready))
+        }
+    }
+
+    override fun keyReleased(key: Int, c: Char) {
+        if (key == Input.KEY_ESCAPE) {
+            session.client.close()
+            main.switchToMainMenu()
+            return
+        }
+        if (key == Input.KEY_F1) {
+            val lobby = session.lobby ?: return
+            if (lobby.ownerSeatId == session.seatId) {
+                val next = CoopDifficulty.entries[(lobby.difficulty.ordinal + 1) % CoopDifficulty.entries.size]
+                session.send(CoopMessage.SetDifficulty(next))
+            }
+            return
+        }
+        super.keyReleased(key, c)
+    }
+}

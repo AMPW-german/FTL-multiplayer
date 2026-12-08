@@ -235,4 +235,5 @@
     <text name="xftl_map_boss_loc">The sector's boss holds the exit: you can't leave the sector until it's beaten.</text>
     <text name="xftl_zoltan_shield_boarded">Your boarders have taken two ships with Zoltan shields. Your engineers strip the better of the two shield generators, and wire it into your own ship.</text>
     <text name="xftl_exit_hold_broken">With the command ship gone, the blockade falls apart, and the Rebel fleet behind you surges forward to close the gap. Its ships are already at the line's other exits. There's only one way left: onwards, out of the sector.</text>
+    <text name="xftl_mainmenu_multiplayer">Multiplayer</text>
 </FTL>

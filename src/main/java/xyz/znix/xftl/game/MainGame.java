@@ -535,6 +535,14 @@ public class MainGame implements Game {
         return profile;
     }
 
+    public Datafile getDatafile() {
+        return datafile;
+    }
+
+    public InGameState.GameContent getGameContent() {
+        return content;
+    }
+
     /**
      * Save the current game to XML, and re-load it.
      * <p>

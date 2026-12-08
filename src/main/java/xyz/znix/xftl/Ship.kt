@@ -277,12 +277,15 @@ class Ship(
     // How far through charging the FTL drive, 1=fully charged.
     // These only apply to the player, enemies use a fixed timer.
     var ftlChargeProgress: Float = 0f
+    var coopFtlReadyOverride: Boolean? = null
+    var coopCanChargeFtlOverride: Boolean? = null
     val isFtlCharged get() = ftlChargeProgress >= 1f
-    val isFtlReady get() = isFtlCharged && engineSystems.any { it.powerSelected > 0 }
+    val isFtlReady get() = coopFtlReadyOverride ?: (isFtlCharged && engineSystems.any { it.powerSelected > 0 })
 
     // This is for both the player and enemies
     val canChargeFTL: Boolean
         get() {
+            coopCanChargeFtlOverride?.let { return it }
             // For the FTL to charge, the engines and piloting must
             // be working, and a pilot must be present.
             val hasPilot = isAutoScout || friendlyCrew.any { it.room == piloting!!.room }
@@ -1626,6 +1629,22 @@ class Ship(
         for (crew in crew.toTypedArray())
             crew.update(dt)
 
+        updateCrewSideLists()
+    }
+
+    fun updateCoopProjectionCrewSides() = updateCrewSideLists()
+
+    fun updateCoopProjectionCrewSlots() {
+        val conflicts = ArrayList<AbstractCrew>()
+        for (room in rooms)
+            room.updateCrewReservedSlots(conflicts)
+    }
+
+    fun updateCoopProjectionOxygen() {
+        averageOxygen = rooms.map { it.oxygen }.average().toFloat()
+    }
+
+    private fun updateCrewSideLists() {
         // Update the list of intruders and friendly (non-intruder) crewmembers
         require(intruders is ArrayList)
         require(friendlyCrew is ArrayList)

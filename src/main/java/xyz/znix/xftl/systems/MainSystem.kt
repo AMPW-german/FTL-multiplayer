@@ -68,6 +68,12 @@ abstract class MainSystem(blueprint: SystemBlueprint) : AbstractSystem(blueprint
 
     open val isPowerLocked: Boolean get() = isIonised || isHackActive
 
+    /** Install a server-authoritative power level in a co-op projection ship. */
+    fun setCoopProjectionPower(level: Int) {
+        powerSelected = level.coerceIn(0, energyLevels)
+        targetPower = powerSelected
+    }
+
     abstract val sortingType: SortingType
 
     /**

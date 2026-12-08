@@ -12,6 +12,7 @@ import xyz.znix.xftl.coop.protocol.MAX_FRAME_BYTES
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopFrameCodec
 import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.client.CoopClient
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.InetAddress
@@ -21,6 +22,42 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 class CoopServerTest {
+    @Test
+    fun lobbyInviteCodesAreEightUppercaseHexDigits() {
+        withServer { server ->
+            val first = create(connect(server))
+            val second = create(connect(server))
+            assertTrue(first.inviteCode.matches(Regex("[0-9A-F]{8}")))
+            assertTrue(second.inviteCode.matches(Regex("[0-9A-F]{8}")))
+            assertNotEquals(first.inviteCode, second.inviteCode)
+        }
+    }
+
+    @Test
+    fun clientTransportCanQueueLobbyCreationBeforeHandshakeCompletes() {
+        withServer { server ->
+            CoopClient("127.0.0.1", server.localPort, "build", "fingerprint").use { client ->
+                client.start()
+                client.send(CoopMessage.CreateLobby("captain"))
+                val deadline = System.currentTimeMillis() + 3000
+                var created: CoopMessage.LobbyCreated? = null
+                var lobbyState: CoopMessage.LobbyState? = null
+                while (System.currentTimeMillis() < deadline && (created == null || lobbyState == null)) {
+                    client.drainMessages { message ->
+                        when (message) {
+                            is CoopMessage.LobbyCreated -> created = message
+                            is CoopMessage.LobbyState -> lobbyState = message
+                            else -> Unit
+                        }
+                    }
+                    Thread.sleep(10)
+                }
+                assertTrue("client transport failed: ${client.failure}", created != null)
+                assertTrue("lobby state missing", lobbyState != null)
+            }
+        }
+    }
+
     @Test
     fun threeSeatsStartPauseVoteAndReconnectWithoutDuplicatingASeat() {
         withServer { server ->
@@ -264,6 +301,37 @@ class CoopServerTest {
         }
     }
 
+
+    @Test
+    fun abandonedStartedSessionIsRemovedAfterAllReconnectDeadlinesExpire() {
+        withServer(maxConnections = 8, maxSessions = 1, reconnectGraceMillis = 100) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+            host.close()
+            guest.close()
+
+            val deadline = System.currentTimeMillis() + 3000
+            var replacement: CoopMessage.LobbyCreated? = null
+            while (System.currentTimeMillis() < deadline && replacement == null) {
+                val probe = connect(server)
+                probe.send(CoopMessage.CreateLobby("replacement"))
+                when (val response = probe.receive<CoopMessage>()) {
+                    is CoopMessage.LobbyCreated -> replacement = response
+                    is CoopMessage.Error -> assertEquals("SERVER_FULL", response.code)
+                    else -> error("Unexpected response: $response")
+                }
+                probe.close()
+                if (replacement == null)
+                    Thread.sleep(50)
+            }
+            assertTrue("the abandoned session was not removed", replacement != null)
+        }
+    }
+
     @Test
     fun duplicateCommandsReturnOneAuthoritativeResultAndOldIdsAreRejected() {
         val handled = AtomicInteger()
@@ -373,18 +441,20 @@ class CoopServerTest {
             val move = CoopMessage.Command(4, 1, 9, paused.revision, CoopCommandKind.MOVE_CREW, 3)
             host.send(move)
             assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+            host.send(CoopMessage.Command(5, 1, 7, paused.revision, CoopCommandKind.SET_SYSTEM_POWER, 2))
+            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+            host.send(CoopMessage.Command(6, 1, 0, paused.revision, CoopCommandKind.SET_WEAPON_POWER, 1))
+            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
             host.send(CoopMessage.ReleasePause)
             val resumed = host.receive<CoopMessage.PauseState>()
             assertEquals(revision + 2, resumed.revision)
-            val applied = host.receive<CoopMessage.CommandResult>()
-            assertEquals(4, applied.commandId)
-            assertTrue(applied.accepted)
-            assertEquals("applied", applied.reason)
-            assertEquals(1, handled.get())
-
-            host.send(move)
-            assertEquals(applied, host.receive<CoopMessage.CommandResult>())
-            assertEquals(1, handled.get())
+            repeat(3) { index ->
+                val applied = host.receive<CoopMessage.CommandResult>()
+                assertEquals(index + 4L, applied.commandId)
+                assertTrue(applied.accepted)
+                assertEquals("applied", applied.reason)
+            }
+            assertEquals(3, handled.get())
         }
     }
 

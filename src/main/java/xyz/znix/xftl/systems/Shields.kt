@@ -37,6 +37,11 @@ class Shields(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
     val rechargeDelay: Float get() = 2f
 
+    fun setCoopProjectionState(activeLayers: Int, rechargeTime: Float) {
+        activeShields = activeLayers
+        rechargeTimer = rechargeTime.coerceIn(0f, rechargeDelay)
+    }
+
     val hackDrainTime: Float get() = 2f
 
     private val shieldsUpSound by onInit { it.sounds.getSample("shieldsUp") }

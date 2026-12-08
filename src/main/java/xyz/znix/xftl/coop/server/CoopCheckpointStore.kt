@@ -33,13 +33,10 @@ data class RestoredCheckpoint(
             ?: throw CheckpointCompatibilityException("Checkpoint has no primary seat")
         val seatShips = linkedMapOf(primarySeat.seatId to game.player)
         for (seat in seats.filter { it.seatId != primarySeat.seatId }) {
-            val index = seat.opponentIndex
-                ?: throw CheckpointCompatibilityException("Checkpoint has no hull mapping for seat ${seat.seatId}")
-            val opponent = game.opponents.getOrNull(index)
-                ?: throw CheckpointCompatibilityException("Checkpoint hull mapping is out of range")
+            val opponent = game.opponents.singleOrNull { it.coopSeatId == seat.seatId }
+                ?: throw CheckpointCompatibilityException("Checkpoint has no co-op hull for seat ${seat.seatId}")
             opponent.hostile = false
             opponent.ally = true
-            opponent.coopSeatId = seat.seatId
             seatShips[seat.seatId] = opponent.ship
         }
         return HeadlessBattleRuntime(game, seatShips = seatShips).also {

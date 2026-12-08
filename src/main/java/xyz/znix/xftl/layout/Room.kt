@@ -84,6 +84,11 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
     var playerHasVision: Boolean = false
         private set
 
+    /** Co-op projections are authoritative presentations, so allied hulls are always inspectable. */
+    fun setCoopProjectionVision(visible: Boolean) {
+        playerHasVision = visible
+    }
+
     /**
      * How much longer this room's locked down for, by a Crystal crew member
      * or a Lockdown Bomb (see [lockDown]), or 0: crystal seals its doors,

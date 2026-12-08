@@ -46,4 +46,21 @@ class CampaignBallotTest {
         assertEquals("retreat", updated.resolvedChoiceId)
         assertEquals(setOf(1), updated.eligibleSeatIds)
     }
+
+    @Test
+    fun navigationWaitsForEveryVoteAndKeepsTiesOpenForVoteChanges() {
+        val ballot = CampaignBallot(
+            4, setOf(1, 2), listOf("beacon-a", "beacon-b"), 0, 100,
+            allVotesRequired = true,
+        )
+        val firstVote = ballot.vote(1, "beacon-a", 0)
+        assertNull(firstVote.snapshot.resolvedChoiceId)
+
+        val tie = ballot.vote(2, "beacon-b", firstVote.snapshot.revision)
+        assertNull(tie.snapshot.resolvedChoiceId)
+        assertEquals(2, tie.snapshot.votes.size)
+
+        val resolved = ballot.vote(2, "beacon-a", tie.snapshot.revision)
+        assertEquals("beacon-a", resolved.snapshot.resolvedChoiceId)
+    }
 }

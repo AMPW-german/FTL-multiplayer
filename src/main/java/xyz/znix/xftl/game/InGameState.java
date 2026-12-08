@@ -562,16 +562,15 @@ public class InGameState extends MainGame.GameState {
         // load them again without first having to save them.
         player.saveCrewPositions();
 
-        // Set the default power levels. Don't turn on weapons or drones, both
-        // to avoid running out of power for other stuff, and to avoid wasting
-        // drone parts. In debug mode the reactor's big enough to run
-        // nearly everything, and there's plenty of drone parts, so turn it
-        // all on, except that the oxygen and medbay only get one power each,
-        // leaving more for the rest.
-        // (Each increasePower call turns on one weapon or drone.)
-        player.updateAvailablePower();
+        initialiseDefaultPlayerShipPower(player);
+    }
+
+    private void initialiseDefaultPlayerShipPower(Ship ship) {
+        // Don't turn on weapons or drones, both to save power for other
+        // systems and to avoid wasting drone parts.
+        ship.updateAvailablePower();
         boolean powerEverything = XftlDebug.INSTANCE.getEnabled();
-        for (MainSystem system : player.getMainSystems()) {
+        for (MainSystem system : ship.getMainSystems()) {
             if (!powerEverything && (system instanceof Weapons || system instanceof Drones))
                 continue;
 
@@ -590,13 +589,9 @@ public class InGameState extends MainGame.GameState {
             }
         }
 
-        // Properly calculate the evasion chance, so it shows properly while
-        // paused in the start-of-game event, and to charge up the shield in
-        // that same time.
-        // Call it repeatedly to charge up the level-2 starting shields
-        // on Mantis B. This is a bit hacky, but it's fine for now.
+        // Match the stock initial shield/FTL charge for every player hull.
         for (int i = 0; i < 5; i++) {
-            player.update(10f);
+            ship.update(10f);
         }
     }
 
@@ -1372,6 +1367,37 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * Install the focused projection hull as the ship represented by the desktop UI.
+     * Co-op clients remain server-authoritative; this only selects which hull the
+     * stock player UI presents.
+     */
+    public void installCoopProjectionPlayer(Ship projection) {
+        player = projection;
+        startingShipBlueprint = projection.getType();
+        shipUI = new PlayerShipUI(player, this);
+        updatePlayerCrew();
+    }
+
+    /** Remove all projection opponent windows before rebuilding the fleet composition. */
+    public void clearCoopProjectionOpponents() {
+        opponents.clear();
+    }
+
+    /** Add one server-projected opponent or ally window to the desktop battle scene. */
+    public void addCoopProjectionOpponent(Ship ship, boolean hostile, boolean ally, @Nullable Integer coopSeatId) {
+        Opponent opponent = new Opponent(ship, Objects.requireNonNull(player), opponents.size(), this);
+        opponent.setHostile(hostile);
+        opponent.setAlly(ally);
+        opponent.setCoopSeatId(coopSeatId);
+        opponents.add(opponent);
+    }
+
+    /** Finish rebuilding projection opponents. */
+    public void finishCoopProjectionOpponents() {
+        opponentsChanged();
+    }
+
+    /**
      * Add a separately-owned player hull to a headless co-op battle.
      */
     public Ship addHeadlessCoopAlly(int seatId, String shipBlueprintId) {
@@ -1394,6 +1420,7 @@ public class InGameState extends MainGame.GameState {
             }
         }
         ship.saveCrewPositions();
+        initialiseDefaultPlayerShipPower(ship);
         Opponent ally = new Opponent(ship, player, opponents.size(), this);
         ally.setHostile(false);
         ally.setAlly(true);
@@ -2722,12 +2749,17 @@ public class InGameState extends MainGame.GameState {
         // screen (it might still have the player's crew aboard, and the
         // wingmen's windows stay where they are)
         boolean saveDefeatedEnemy = getEnemy() != null && !isEnemyHostile() && getEnemy().getBoss() == null
-                && currentBeacon.getShip() != getEnemy();
+                && currentBeacon.getShip() != getEnemy() && getMainOpponent() != null
+                && getMainOpponent().getCoopSeatId() == null;
         if (saveDefeatedEnemy) {
             refs.register(getEnemy(), "defeatedEnemy");
         }
         for (Opponent wingman : getWingmen()) {
             refs.register(wingman.getShip(), "wingman");
+        }
+        for (Opponent opponent : opponents) {
+            if (opponent.getCoopSeatId() != null)
+                refs.register(opponent.getShip(), "coopAlly");
         }
 
         // Add the ID for the boss managers. We have to do this now, so the IDs
@@ -2773,6 +2805,22 @@ public class InGameState extends MainGame.GameState {
                 SaveUtil.INSTANCE.addAttrBool(wingmanElem, "ally", true);
             wingman.getShip().saveToXML(wingmanElem, refs);
             root.addContent(wingmanElem);
+        }
+
+        // Co-op ally ships are opponents too, but getWingmen excludes them so
+        // the single-player wingman logic doesn't treat player-controlled
+        // hulls as enemy escorts. Serialise them separately for checkpoints.
+        for (Opponent opponent : opponents) {
+            Integer coopSeatId = opponent.getCoopSeatId();
+            if (coopSeatId == null)
+                continue;
+            Element allyElem = new Element("coopAlly");
+            SaveUtil.INSTANCE.addAttrInt(allyElem, "seat", coopSeatId);
+            SaveUtil.INSTANCE.addAttrBool(allyElem, "hostile", opponent.getHostile());
+            if (opponent.getAlly())
+                SaveUtil.INSTANCE.addAttrBool(allyElem, "ally", true);
+            opponent.getShip().saveToXML(allyElem, refs);
+            root.addContent(allyElem);
         }
 
         // The rewards waiting for the rest of a fight to be over
@@ -2875,6 +2923,17 @@ public class InGameState extends MainGame.GameState {
             loadedWingmenHostile.add(SaveUtil.INSTANCE.getAttrBool(wingmanElem, "hostile"));
             loadedWingmenAlly.add(Boolean.parseBoolean(wingmanElem.getAttributeValue("ally")));
         }
+
+        List<Ship> loadedCoopAllies = new ArrayList<>();
+        List<Boolean> loadedCoopAlliesHostile = new ArrayList<>();
+        List<Boolean> loadedCoopAlliesAlly = new ArrayList<>();
+        List<Integer> loadedCoopAllySeats = new ArrayList<>();
+        for (Element allyElem : root.getChildren("coopAlly")) {
+            loadedCoopAllies.add(deserialiseSingleShip(allyElem, refs, null));
+            loadedCoopAlliesHostile.add(SaveUtil.INSTANCE.getAttrBool(allyElem, "hostile"));
+            loadedCoopAlliesAlly.add(Boolean.parseBoolean(allyElem.getAttributeValue("ally")));
+            loadedCoopAllySeats.add(SaveUtil.INSTANCE.getAttrInt(allyElem, "seat"));
+        }
         fleetRewards.loadFromXML(root, refs);
         boolean wingmenSpawned = root.getAttributeValue("wingmenSpawned") != null
                 && SaveUtil.INSTANCE.getAttrBool(root, "wingmenSpawned");
@@ -2945,6 +3004,19 @@ public class InGameState extends MainGame.GameState {
             if (loadedWingmenAlly.get(i))
                 opponents.get(opponents.size() - 1).setAlly(true);
         }
+
+        // Co-op allies are outside the enemy/wingmen hierarchy, but remain
+        // opponents so their ships and cross-ship crew references are kept.
+        for (int i = 0; i < loadedCoopAllies.size(); i++) {
+            addCoopProjectionOpponent(
+                    loadedCoopAllies.get(i),
+                    loadedCoopAlliesHostile.get(i),
+                    loadedCoopAlliesAlly.get(i),
+                    loadedCoopAllySeats.get(i)
+            );
+        }
+        if (!loadedCoopAllies.isEmpty())
+            finishCoopProjectionOpponents();
         if (getEnemy() != null && (wingmenSpawned || !getWingmen().isEmpty())) {
             wingmenSpawnedFor = getEnemy();
         }
@@ -3489,6 +3561,10 @@ public class InGameState extends MainGame.GameState {
         player.update(delta);
         updatePlayerCrew();
         shipUI.updateAlways(delta);
+    }
+
+    public void updateCoopPresentationClock(float delta) {
+        renderingDeltaTime = delta;
     }
 
     /**

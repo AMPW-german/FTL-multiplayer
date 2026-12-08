@@ -15,6 +15,10 @@ import xyz.znix.xftl.sector.Beacon
 import xyz.znix.xftl.sector.GameMap
 import xyz.znix.xftl.sector.Mirage
 import xyz.znix.xftl.sector.Sector
+import xyz.znix.xftl.coop.protocol.CampaignBallotKind
+import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
+import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
 import xyz.znix.xftl.sys.Input
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -29,7 +33,10 @@ import kotlin.math.sin
 class JumpWindow(
     val game: InGameState,
     showSectorMap: () -> Unit,
-    val jump: (Beacon?) -> Unit
+    val jump: (Beacon?) -> Unit,
+    private var coopMap: CampaignMapSnapshot? = null,
+    private var coopBallot: CoopMessage.CampaignBallotState? = null,
+    private var onCoopVote: ((String) -> Unit)? = null,
 ) : Window() {
     // Sectors are bigger than in vanilla, so the window is too
     override val size = ConstPoint(752, 534) + Sector.EXTRA_MAP_SIZE
@@ -113,6 +120,18 @@ class JumpWindow(
     private val fuelDistressFlashOn: Boolean get() = fuelDistressOn && fuelDistressFlashTimer < 0.5f
 
     var hovered: Beacon? = null
+    private var hoveredCoopBeacon: CampaignMapBeacon? = null
+    val isCoopNavigationMap: Boolean get() = coopMap != null
+
+    fun updateCoopNavigationMap(
+        map: CampaignMapSnapshot,
+        ballot: CoopMessage.CampaignBallotState?,
+        onVote: ((String) -> Unit)?,
+    ) {
+        coopMap = map
+        coopBallot = ballot
+        onCoopVote = onVote
+    }
 
     private var playerRotation: Float = (0f..10f).random(VisualRandom)
 
@@ -126,7 +145,8 @@ class JumpWindow(
     // A boss holding the exit keeps the player in the sector until it's
     // beaten (see ColossalBoss)
     private val showNextSectorButton: Boolean
-        get() = (game.currentBeacon.isExit && !game.isHeldByBoss(game.currentBeacon) || XftlDebug.enabled) && !outOfFuel
+        get() = coopMap == null &&
+            (game.currentBeacon.isExit && !game.isHeldByBoss(game.currentBeacon) || XftlDebug.enabled) && !outOfFuel
 
     init {
         // The buttons are fiddly to set up, as they move depending on
@@ -187,6 +207,10 @@ class JumpWindow(
      * Draw the insides of the window. This must be done with a stencil.
      */
     private fun drawMapContent(g: Graphics) {
+        coopMap?.let {
+            drawCoopMapContent(g, it)
+            return
+        }
         // Draw the background image, offset 4px to account for the line wall of the window.
         // It's the size of a vanilla window, so scale it up evenly to cover
         // our bigger window (and the stencil cuts off the excess).
@@ -449,6 +473,90 @@ class JumpWindow(
         }
     }
 
+    private fun drawCoopMapContent(g: Graphics, map: CampaignMapSnapshot) {
+        val backgroundScale = maxOf(size.x.f / background.width, size.y.f / background.height)
+        background.draw(
+            position.x + 4f, position.y + 4f,
+            background.width * backgroundScale, background.height * backgroundScale
+        )
+        mapBase.x = position.x + Sector.OFFSET.x
+        mapBase.y = position.y + Sector.OFFSET.y
+
+        val byIndex = map.beacons.associateBy { it.index }
+        map.beacons.forEach { from ->
+            from.neighbours.filter { it > from.index }.mapNotNull(byIndex::get).forEach { to ->
+                drawBeaconLine(g, Point(from.x, from.y), Point(to.x, to.y), Constants.BEACON_LINE_PLAYER)
+            }
+        }
+        drawCoopFleetForecast(g, map)
+
+        val ballot = coopBallot?.takeIf { it.resolvedChoiceId == null }
+        map.beacons.forEach { beacon ->
+            val centre = mapBase + Point(beacon.x, beacon.y)
+            val pos = centre + beaconOffset
+            beaconShadow.draw(pos)
+            when (beacon.state.name) {
+                "VISITED_CLEAR" -> beaconBlue.draw(pos)
+                "VISITED_DANGER" -> beaconDanger.draw(pos)
+                "OVERTAKEN" -> beaconOvertaken.draw(pos)
+                else -> beaconYellow.draw(pos)
+            }
+            if (beacon.index == map.currentBeaconIndex) {
+                playerShip.draw(centre.x - 8, centre.y - 32)
+            }
+            if (beacon.isExit)
+                drawBeaconLabel(labelGreen, Constants.SECTOR_CUTOUT_TEXT_GREEN, pos, game.translator["map_icon_exit"])
+
+            val choiceId = beacon.choiceId ?: return@forEach
+            val choice = ballot?.choices?.firstOrNull { it.choiceId == choiceId }
+            if (choice != null) {
+                val voters = ballot.votes.filterValues { it == choiceId }.keys
+                    .mapNotNull { seat -> ballot.eligibleSeatIds.firstOrNull { it == seat }?.let { "P$it" } }
+                val voteText = "${voters.size}/${ballot.eligibleSeatIds.size}" +
+                    if (voters.isEmpty()) "" else " ${voters.joinToString(",")}"
+                beaconLabelFont.drawString(pos.x + 27f, pos.y + 10f, voteText, Colour.white)
+                if (beacon == hoveredCoopBeacon)
+                    drawTargetBox(g, pos)
+            }
+        }
+        val tied = ballot != null && ballot.votes.keys.containsAll(ballot.eligibleSeatIds) &&
+            ballot.resolvedChoiceId == null
+        val hint = when {
+            ballot == null -> "SELECT A BEACON TO CAST YOUR VOTE"
+            tied -> "TIED VOTE - CHANGE YOUR BEACON"
+            else -> "ALL CAPTAINS MUST VOTE"
+        }
+        sectorInfoFont.drawStringCentred(position.x.f, position.y + size.y - 20f, size.x.f, hint, Colour.white)
+    }
+
+    private fun drawCoopFleetForecast(g: Graphics, map: CampaignMapSnapshot) {
+        val frontX = map.nextFleetZoneX ?: return
+        val frontScreenX = mapBase.x + frontX - 181f
+        val frontScreenY = mapBase.y + map.fleetCenterY - 498f
+        fleetAdvanceImg.draw(frontScreenX, frontScreenY)
+        g.colour = fleetAdvanceColour
+        g.fillRect(position.x.f, position.y.f, frontScreenX - position.x, size.y.f)
+        fleetControlImg.draw(frontScreenX, frontScreenY)
+
+        val radius = Sector.DANGER_ZONE_RADIUS.f
+        g.colour = FLEET_FORECAST_COLOUR
+        for (centreX in map.futureFleetCentersX) {
+            val cx = mapBase.x + centreX
+            val cy = mapBase.y + map.fleetCenterY
+            var lastX = cx.f
+            var lastY = cy.f - radius
+            for (segment in 1..FLEET_FORECAST_SEGMENTS) {
+                val angle = PIf * segment / FLEET_FORECAST_SEGMENTS
+                val x = cx + radius * sin(angle)
+                val y = cy - radius * cos(angle)
+                g.drawLine(lastX, lastY, x, y)
+                lastX = x
+                lastY = y
+            }
+        }
+        g.colour = Colour.white
+    }
+
     // How far the fleet advances on the next jump (with its extra step, on insane)
     private fun nextFleetAdvance(): Int = sector.getFleetAdvanceFor(
         game.currentBeacon, game.player.type.shipSize, sector.isFleetExtraStep(game.difficulty)
@@ -574,7 +682,8 @@ class JumpWindow(
 
         // Draw the bottom line connecting
         // Note these have to be drawn before the cancel button - see below
-        val sectorName = game.translator["sectorname_" + sector.type.name]
+        val map = coopMap
+        val sectorName = game.translator["sectorname_" + (map?.sectorType ?: sector.type.name)]
         val nameWidth = sectorNameWidth(sectorName)
         val tabExtra = nameWidth - VANILLA_SECTOR_NAME_WIDTH
         drawSide(Direction.DOWN, sectorInfoTab.width + tabExtra)
@@ -638,7 +747,7 @@ class JumpWindow(
         val sectorTextY = position.y + size.y + 22f
         font.drawString(position.x + 6f, sectorTextY, sectorText, Constants.JUMP_DISABLED_TEXT)
 
-        drawCutout(position.x + 134, position.y + size.y - 1, 38, (sector.sectorNumber + 1).toString())
+        drawCutout(position.x + 134, position.y + size.y - 1, 38, ((map?.sectorNumber ?: sector.sectorNumber) + 1).toString())
         drawCutout(position.x + 183, position.y + size.y - 1, nameWidth, sectorName)
 
         // The top and bottom tabs are slightly different sizes, this compensates for them
@@ -758,6 +867,21 @@ class JumpWindow(
         super.updateUI(x, y)
 
         hovered = null
+        hoveredCoopBeacon = null
+
+        coopMap?.let { map ->
+            hoveredCoopBeacon = map.beacons
+                .filter { it.choiceId != null }
+                .minByOrNull { beacon ->
+                    val pos = mapBase + Point(beacon.x, beacon.y)
+                    pos.distToSq(ConstPoint(x, y))
+                }
+                ?.takeIf { beacon ->
+                    val pos = mapBase + Point(beacon.x, beacon.y)
+                    pos.distToSq(ConstPoint(x, y)) <= 12 * 12
+                }
+            return
+        }
 
         // Can't hover over beacons while out of fuel
         if (outOfFuel) {
@@ -786,6 +910,15 @@ class JumpWindow(
         // Don't jump to a beacon behind a button that was just clicked
         if (buttons.any { it.hovered })
             return
+
+        if (coopMap != null) {
+            val ballot = coopBallot?.takeIf {
+                it.kind == CampaignBallotKind.NAVIGATION && it.resolvedChoiceId == null
+            } ?: return
+            if (ballot.eligibleSeatIds.isNotEmpty() && hoveredCoopBeacon?.choiceId in ballot.choices.map { it.choiceId })
+                hoveredCoopBeacon?.choiceId?.let { onCoopVote?.invoke(it) }
+            return
+        }
 
         val hovered = hovered ?: return
 
@@ -943,10 +1076,14 @@ class JumpWindow(
     }
 
     private fun drawBeaconLine(g: Graphics, from: Beacon, to: Beacon, colour: Colour) {
+        drawBeaconLine(g, from.pos, to.pos, colour)
+    }
+
+    private fun drawBeaconLine(g: Graphics, from: IPoint, to: IPoint, colour: Colour) {
         g.pushTransform()
 
-        val fromPos = from.pos + mapBase + beaconOffset
-        val toPos = to.pos + mapBase + beaconOffset
+        val fromPos = from + mapBase + beaconOffset
+        val toPos = to + mapBase + beaconOffset
 
         // Find the delta vector between the two points we're drawing between, and the length of said vector
         val delta = toPos - fromPos

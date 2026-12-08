@@ -66,6 +66,9 @@ abstract class AbstractCrew(
         }
     private val pixelPosition = Point(0, 0)
 
+    val shipPixelX get() = pixelSpaceX
+    val shipPixelY get() = pixelSpaceY
+
     // The fire extinguisher's spray: how long they've been at it, and the
     // centre of the fire's cell (see drawExtinguisher)
     private var extinguishTime = 0f
@@ -187,6 +190,8 @@ abstract class AbstractCrew(
     // Set while there's no way to the pathing target (see updateMovement)
     private var waitingForPath: Boolean = false
 
+    var isCoopProjection = false
+
     var pathingTarget: RoomPoint? = null
         private set(value) {
             field = value
@@ -203,7 +208,8 @@ abstract class AbstractCrew(
             // This is done by recalculating all the reserved slots on the ship. Previously
             // we kept a manually-updated list, but when we were adding and removing
             // crew it was very easy for it to fall out-of-sync with reality.
-            room.ship.updateCrewReservedSlots()
+            if (!isCoopProjection)
+                room.ship.updateCrewReservedSlots()
         }
 
     var nextTargetPos: IPoint? = null
@@ -491,98 +497,8 @@ abstract class AbstractCrew(
             }
         }
 
-        val nextTargetPos = this.nextTargetPos // Avoid mutability errors
-        if (nextTargetPos != null) {
-            currentAction = Action.MOVING
-
-            val deltaX = nextTargetPos.x - pixelSpaceX
-            val deltaY = nextTargetPos.y - pixelSpaceY
-
-            val distance = sqrt(deltaX * deltaX + deltaY * deltaY)
-            if (distance > 0.001f) {
-                val directionX = deltaX / distance
-                val directionY = deltaY / distance
-
-                // Move closer towards our position
-                val movement = min(distance, dt * movementSpeed * speedMultiplier)
-                pixelSpaceX += directionX * movement
-                pixelSpaceY += directionY * movement
-            }
-
-            // Check if we've switched room. Use our centre position, so
-            // we switch room when we appear half-way across.
-            // We must do this before updating our movement - if we're running
-            // with a very high delta-time (for example, if we were stopped in
-            // a debugger) then we'd be marked as being in the wrong room when
-            // updateMovement was called.
-            @Suppress("FoldInitializerAndIfToElvis")
-            if (!room.containsShipSpace(pixelPositionCentre)) {
-                val newRoom = room.ship.rooms.firstOrNull { it.containsShipSpace(pixelPositionCentre) }
-
-                if (newRoom == null) {
-                    // This shouldn't happen (it has, once, with a Rockman
-                    // boarder on the Chonkestrel), but if it
-                    // does, put them back in the room they were walking out
-                    // of and let them find their way again, rather than
-                    // throwing every update, which stops the game. Logged
-                    // with what's needed to look into it.
-                    println(
-                        "Warning: crewmember '$this' (${mode.name.lowercase()}) on ship '${room.ship.name}' " +
-                                "walked out of room ${room.id} into roomless position $pixelPosition, " +
-                                "heading for $nextTargetPos, to $pathingTarget; putting them back"
-                    )
-                    this.nextTargetPos = null
-                    jumpTo(room.ship.findSpaceForCrew(room, mode))
-                    return
-                }
-
-                room = newRoom
-
-                // We should never be aligned to the grid while walking through
-                // a door so we shouldn't have a roomPosition set, but check for
-                // that just in case - if so, we need to update the room.
-                positionChanged()
-            }
-
-            // Check if we've now reached our destination. If we're
-            // very close, snap to the exact position.
-            val newDistance = sqrt((nextTargetPos.x - pixelSpaceX).pow(2) + (nextTargetPos.y - pixelSpaceY).pow(2))
-            if (newDistance < 0.01f) {
-                pixelSpaceX = nextTargetPos.x.f
-                pixelSpaceY = nextTargetPos.y.f
-
-                this.nextTargetPos = null
-
-                if (doorAttackPos == pixelPosition && doorToAttack!!.isLockedFor(this)) {
-                    // Switch to attacking the door
-                    currentAction = Action.ATTACKING_DOOR
-                } else {
-                    // Calculate the next movement
-                    updateMovement()
-                }
-            }
-
-            // Check if a door needs to be held open for us.
-            for (door in room.doors) {
-                var centreX = door.offsetX
-                var centreY = door.offsetY
-
-                if (door.isVertical) {
-                    centreY += ROOM_SIZE / 2
-                } else {
-                    centreX += ROOM_SIZE / 2
-                }
-
-                val distSq = pixelPositionCentre.distToSq(centreX, centreY)
-
-                if (distSq < DOOR_OPEN_DISTANCE.pow(2)) {
-                    door.crewRequestOpen(this)
-                    break
-                }
-            }
-
+        if (updateMovementStep(dt))
             return
-        }
 
         // If we're not centred but not moving, start walking to align ourselves to a cell.
         // This probably shouldn't happen, but check just in case.
@@ -1069,6 +985,99 @@ abstract class AbstractCrew(
         }
     }
 
+    private fun updateMovementStep(dt: Float): Boolean {
+        val nextTargetPos = this.nextTargetPos ?: return false // Avoid mutability errors
+        currentAction = Action.MOVING
+
+        val deltaX = nextTargetPos.x - pixelSpaceX
+        val deltaY = nextTargetPos.y - pixelSpaceY
+
+        val distance = sqrt(deltaX * deltaX + deltaY * deltaY)
+        if (distance > 0.001f) {
+            val directionX = deltaX / distance
+            val directionY = deltaY / distance
+
+            // Move closer towards our position
+            val movement = min(distance, dt * movementSpeed * speedMultiplier)
+            pixelSpaceX += directionX * movement
+            pixelSpaceY += directionY * movement
+        }
+
+        // Check if we've switched room. Use our centre position, so
+        // we switch room when we appear half-way across.
+        // We must do this before updating our movement - if we're running
+        // with a very high delta-time (for example, if we were stopped in
+        // a debugger) then we'd be marked as being in the wrong room when
+        // updateMovement was called.
+        @Suppress("FoldInitializerAndIfToElvis")
+        if (!room.containsShipSpace(pixelPositionCentre)) {
+            val newRoom = room.ship.rooms.firstOrNull { it.containsShipSpace(pixelPositionCentre) }
+
+            if (newRoom == null) {
+                // This shouldn't happen (it has, once, with a Rockman
+                // boarder on the Chonkestrel), but if it
+                // does, put them back in the room they were walking out
+                // of and let them find their way again, rather than
+                // throwing every update, which stops the game. Logged
+                // with what's needed to look into it.
+                println(
+                    "Warning: crewmember '$this' (${mode.name.lowercase()}) on ship '${room.ship.name}' " +
+                            "walked out of room ${room.id} into roomless position $pixelPosition, " +
+                            "heading for $nextTargetPos, to $pathingTarget; putting them back"
+                )
+                this.nextTargetPos = null
+                jumpTo(room.ship.findSpaceForCrew(room, mode))
+                return true
+            }
+
+            room = newRoom
+
+            // We should never be aligned to the grid while walking through
+            // a door so we shouldn't have a roomPosition set, but check for
+            // that just in case - if so, we need to update the room.
+            positionChanged()
+        }
+
+        // Check if we've now reached our destination. If we're
+        // very close, snap to the exact position.
+        val newDistance = sqrt((nextTargetPos.x - pixelSpaceX).pow(2) + (nextTargetPos.y - pixelSpaceY).pow(2))
+        if (newDistance < 0.01f) {
+            pixelSpaceX = nextTargetPos.x.f
+            pixelSpaceY = nextTargetPos.y.f
+
+            this.nextTargetPos = null
+
+            if (doorAttackPos == pixelPosition && doorToAttack!!.isLockedFor(this)) {
+                // Switch to attacking the door
+                currentAction = Action.ATTACKING_DOOR
+            } else {
+                // Calculate the next movement
+                updateMovement()
+            }
+        }
+
+        // Check if a door needs to be held open for us.
+        for (door in room.doors) {
+            var centreX = door.offsetX
+            var centreY = door.offsetY
+
+            if (door.isVertical) {
+                centreY += ROOM_SIZE / 2
+            } else {
+                centreX += ROOM_SIZE / 2
+            }
+
+            val distSq = pixelPositionCentre.distToSq(centreX, centreY)
+
+            if (distSq < DOOR_OPEN_DISTANCE.pow(2)) {
+                door.crewRequestOpen(this)
+                break
+            }
+        }
+
+        return true
+    }
+
     /**
      * Recalculate (via pathfinding) the player's current [nextTargetPos] to get to
      * their desired target.
@@ -1455,6 +1464,60 @@ abstract class AbstractCrew(
         // Unless we're moving (but even then do it just to be safe),
         // we're now occupying a different slot. Thus update them all.
         room.ship.updateCrewReservedSlots()
+    }
+
+    fun setCoopProjectionState(
+        authoritativeRoom: Room,
+        x: Float,
+        y: Float,
+        target: RoomPoint?,
+        forcePosition: Boolean = false,
+    ) {
+        if (target == null) {
+            if (pathingTarget != null)
+                pathingTarget = null
+            nextTargetPos = null
+            waitingForPath = false
+            room = authoritativeRoom
+            pixelSpaceX = x
+            pixelSpaceY = y
+            return
+        }
+
+        room = authoritativeRoom
+        if (forcePosition) {
+            pixelSpaceX = x
+            pixelSpaceY = y
+        }
+
+        if (pathingTarget != target)
+            pathingTarget = target
+
+        val distance = kotlin.math.hypot(x - pixelSpaceX, y - pixelSpaceY)
+        if (forcePosition || distance > ROOM_SIZE * 0.75f) {
+            room = authoritativeRoom
+            pixelSpaceX = x
+            pixelSpaceY = y
+            nextTargetPos = null
+            waitingForPath = false
+            updateMovement()
+        }
+    }
+
+    fun updateCoopProjection(dt: Float) {
+        if (waitingForPath && nextTargetPos == null) {
+            waitingForPath = false
+            updateMovement()
+        }
+
+        if (!updateMovementStep(dt)) {
+            val computer = room.system?.configuration?.computerPoint
+            currentAction = if (canManSystem && computer != null && standingPosition?.posEq(computer) == true)
+                Action.MANNING
+            else
+                Action.IDLE
+        }
+        icon.update(dt)
     }
 
     /**

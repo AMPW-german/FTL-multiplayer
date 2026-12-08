@@ -22,6 +22,7 @@ class CampaignBallot(
     choiceIds: List<String>,
     nowMillis: Long,
     private val timeoutMillis: Long,
+    private val allVotesRequired: Boolean = false,
 ) {
     private val eligible = eligibleSeatIds.toMutableSet()
     private val choices = choiceIds.toList()
@@ -81,20 +82,27 @@ class CampaignBallot(
         return snapshot()
     }
 
-    /**
-     * A timeout never turns silence into consent. It clears the tied ballot
-     * and opens a new revision with the same eligible seats and choices.
-     */
+    /** A timeout advances the ballot revision without treating silence as consent. */
     fun reopenAfterTimeout(nowMillis: Long): Boolean {
         if (resolvedChoiceId != null || nowMillis < deadline)
             return false
-        votes.clear()
+        if (!allVotesRequired)
+            votes.clear()
         revision++
         deadline = nowMillis + timeoutMillis
         return true
     }
 
     private fun resolveMajority() {
+        if (allVotesRequired) {
+            if (!votes.keys.containsAll(eligible))
+                return
+            val totals = votes.values.groupingBy { it }.eachCount()
+            val highest = totals.values.maxOrNull() ?: return
+            val leaders = totals.filterValues { it == highest }.keys
+            resolvedChoiceId = leaders.singleOrNull()
+            return
+        }
         val majority = eligible.size / 2
         resolvedChoiceId = votes.values.groupingBy { it }.eachCount()
             .entries.firstOrNull { it.value > majority }?.key

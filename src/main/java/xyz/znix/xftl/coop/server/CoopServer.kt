@@ -15,9 +15,11 @@ import xyz.znix.xftl.coop.protocol.CoopFrameCodec
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.LobbySeat
 import xyz.znix.xftl.coop.protocol.SnapshotCrew
+import xyz.znix.xftl.coop.protocol.SnapshotDoor
 import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotShip
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
+import xyz.znix.xftl.coop.protocol.SnapshotWeapon
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -186,12 +188,22 @@ class CoopServer(
         }
         val factory = runtimeFactory ?: error("Checkpoint restore requires a headless runtime factory")
         files.forEach { file ->
-            val restored = factory.restoreCheckpoint(file, gameplayFingerprint)
-            val restoredRuntime = restored.createRuntime()
+            val restored = try {
+                factory.restoreCheckpoint(file, gameplayFingerprint)
+            } catch (exception: CheckpointCompatibilityException) {
+                System.err.println("[WARN] Skipping incompatible co-op checkpoint ${file.fileName}: ${exception.message}")
+                return@forEach
+            }
+            val restoredRuntime = try {
+                restored.createRuntime()
+            } catch (exception: CheckpointCompatibilityException) {
+                System.err.println("[WARN] Skipping incompatible co-op checkpoint ${file.fileName}: ${exception.message}")
+                return@forEach
+            }
             val now = System.currentTimeMillis()
             val game = Lobby(
                 id = restored.gameId,
-                inviteCode = randomToken(),
+                inviteCode = randomInviteCode(),
                 inviteDeadline = now,
                 ownerSeatId = restored.ownerSeatId,
             )
@@ -334,7 +346,7 @@ class CoopServer(
         val now = System.currentTimeMillis()
         val game = Lobby(
             id = UUID.randomUUID().toString(),
-            inviteCode = randomToken(),
+            inviteCode = randomInviteCode(),
             inviteDeadline = now + inviteLifetimeMillis,
             ownerSeatId = 1,
         )
@@ -798,9 +810,11 @@ class CoopServer(
             choices.map { it.choiceId },
             now,
             campaignBallotTimeoutMillis,
+            allVotesRequired = kind == CampaignBallotKind.NAVIGATION,
         )
         game.campaignBallotKind = kind
-        activeRuntime.setHold(if (kind == CampaignBallotKind.EVENT) SimulationHold.EVENT else SimulationHold.CAMPAIGN, true)
+        if (kind == CampaignBallotKind.EVENT)
+            activeRuntime.setHold(SimulationHold.EVENT, true)
         game.revision++
         broadcastCampaignEvent(game, activeRuntime)
         broadcastCampaignBallot(game)
@@ -965,8 +979,12 @@ class CoopServer(
             peer.send(CoopMessage.Error("RECONNECT_HOLD", "A disconnected seat is holding the session"))
             return
         }
-        if (game.campaignBallot != null || game.runtime?.headlessEventState() != null) {
-            peer.send(CoopMessage.Error("CAMPAIGN_BALLOT_OPEN", "Tactical pause is unavailable during a route ballot"))
+        if (game.runtime?.game?.isFinished == true) {
+            peer.send(CoopMessage.Error("GAME_FINISHED", "Tactical pause is unavailable after the campaign ends"))
+            return
+        }
+        if (game.runtime?.headlessEventState() != null) {
+            peer.send(CoopMessage.Error("EVENT_HOLD", "Tactical pause is unavailable during an event"))
             return
         }
         if (game.pauseOwner == null) {
@@ -1138,7 +1156,9 @@ class CoopServer(
             peer.send(result)
             return
         }
-        if (game.campaignBallot != null || game.runtime?.headlessEventState() != null) {
+        if ((game.campaignBallot != null && game.campaignBallotKind == CampaignBallotKind.EVENT) ||
+            game.runtime?.headlessEventState() != null
+        ) {
             val result = CoopMessage.CommandResult(message.commandId, false, 0, game.revision, "CAMPAIGN_BALLOT_OPEN")
             rememberResult(seat, result)
             peer.send(result)
@@ -1293,9 +1313,17 @@ class CoopServer(
         val now = System.currentTimeMillis()
         lobbies.values.forEach { game ->
             game.submit {
-                if (!game.started || !game.reconnectHold || game.reconnectVoteOpen)
+                if (!game.started || !game.reconnectHold)
                     return@submit
-                if (game.seats.values.none { it.connection == null && it.reconnectDeadline in 1..now })
+                val disconnected = game.seats.values.filter { it.connection == null }
+                if (disconnected.none { it.reconnectDeadline in 1..now })
+                    return@submit
+                if (game.seats.values.none { it.connection != null }) {
+                    if (disconnected.all { it.reconnectDeadline in 1..now })
+                        endAbandonedSession(game)
+                    return@submit
+                }
+                if (game.reconnectVoteOpen)
                     return@submit
                 game.reconnectVoteOpen = true
                 game.resumeVotes.clear()
@@ -1303,6 +1331,18 @@ class CoopServer(
                 broadcastReconnectVote(game)
             }
         }
+    }
+
+    private fun endAbandonedSession(game: Lobby) {
+        game.ended = true
+        game.reconnectHold = false
+        game.reconnectVoteOpen = false
+        markCheckpointEnded(game)
+        game.seats.clear()
+        game.runtime = null
+        game.storeTransactions = null
+        lobbies.remove(game.id)
+        game.closeWriter()
     }
 
     private fun disconnect(peer: Peer) {
@@ -1400,8 +1440,6 @@ class CoopServer(
             }
             return
         }
-        if (game.campaignBallotKind == CampaignBallotKind.EVENT)
-            return
         val ballot = game.campaignBallot
         if (ballot == null) {
             openCampaignBallot(game, activeRuntime)
@@ -1438,14 +1476,36 @@ class CoopServer(
                     ship.maxHull,
                     ship.hostile,
                     ship.ally,
-                    ship.rooms.map { SnapshotRoom(it.id, it.localRoomId, it.systemId) },
-                    ship.systems.map { SnapshotSystem(it.id, it.name, it.selectedPower, it.maximumPower) },
+                    ship.rooms.map { SnapshotRoom(it.id, it.localRoomId, it.systemId, it.oxygen) },
+                    ship.doors.map {
+                        SnapshotDoor(
+                            it.id, it.x, it.y, it.vertical,
+                            it.leftLocalRoomId, it.rightLocalRoomId, it.open,
+                        )
+                    },
+                    ship.systems.map {
+                        SnapshotSystem(
+                            it.id, it.name, it.selectedPower, it.maximumPower,
+                            it.activeShieldLayers, it.shieldRechargeTimer,
+                        )
+                    },
                     ship.crew.map {
-                        SnapshotCrew(it.id, it.ownerShipId, it.roomId, it.name, it.race, it.health, it.isDead)
+                        SnapshotCrew(
+                            it.id, it.ownerShipId, it.roomId, it.name, it.race, it.health, it.isDead,
+                            it.pixelX, it.pixelY, it.targetRoomId, it.targetX, it.targetY,
+                        )
+                    },
+                    ship.reactorPower,
+                    ship.weapons.map {
+                        SnapshotWeapon(it.slot, it.powered, it.chargeProgress, it.targetRoomId, it.autofire)
                     },
                     ship.ownerSeatId,
+                    ship.ftlChargeProgress,
+                    ship.ftlReady,
+                    ship.canChargeFtl,
                 )
             },
+            state.campaignMap,
         )
         game.seats.values.mapNotNull { it.connection }.forEach { it.sendSnapshot(message) }
     }
@@ -1455,6 +1515,15 @@ class CoopServer(
 
     private fun randomToken(): String = ByteArray(24).also(random::nextBytes)
         .joinToString("") { "%02x".format(it) }
+
+    /** Lobby invites are short enough to read aloud and type: eight uppercase hex digits. */
+    private fun randomInviteCode(): String {
+        while (true) {
+            val code = "%08X".format(random.nextInt())
+            if (lobbies.values.none { constantTimeEquals(it.inviteCode, code) })
+                return code
+        }
+    }
 
     private fun constantTimeEquals(left: String, right: String): Boolean =
         MessageDigest.isEqual(left.toByteArray(Charsets.UTF_8), right.toByteArray(Charsets.UTF_8))

@@ -214,6 +214,10 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         crewOpenDemand = true
     }
 
+    fun clearCoopProjectionOpenDemand() {
+        crewOpenDemand = false
+    }
+
     fun update(dt: Float) {
         // If a crewmember is walking through this door, they'll
         // set crewOpenDemand every update.
