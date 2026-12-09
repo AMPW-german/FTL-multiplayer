@@ -75,19 +75,72 @@ class CoopFrameCodecTest {
                         30f,
                         false,
                         true,
-                        listOf(SnapshotRoom(2, 0, 3, 0.42f)),
+                        listOf(
+                            SnapshotRoom(
+                                2, 0, 3, 0.42f,
+                                listOf(SnapshotCellEffect(3, 0.75f)),
+                                listOf(SnapshotCellEffect(4, 0.5f)),
+                            ),
+                        ),
                         listOf(SnapshotDoor(6, 3, 2, true, 0, null, true)),
                         listOf(
                             SnapshotSystem(3, "weapons", 2, 4),
                             SnapshotSystem(5, "shields", 2, 4, 1, 1.25f),
                         ),
-                        listOf(SnapshotCrew(4, 1, 0, "Crew", "human", 100f, false, 31.5f, 42.25f, 0, 1, 0)),
+                        listOf(
+                            SnapshotCrew(
+                                4, 1, 0, "Crew", "human", 100f, false, 31.5f, 42.25f, 0, 1, 0,
+                                listOf(0f, 0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 0.99f, 1f),
+                            ),
+                        ),
                         reactorPower = 8,
-                        weapons = listOf(SnapshotWeapon(0, true, 0.5f, 2, true)),
+                        weapons = listOf(SnapshotWeapon(0, true, 0.5f, 2, true, true, 0.25f)),
                         ownerSeatId = 1,
                         ftlChargeProgress = 0.45f,
                         ftlReady = false,
                         canChargeFtl = true,
+                        projectiles = listOf(
+                            SnapshotProjectile(
+                                21,
+                                SnapshotProjectileVisual.MISSILE,
+                                "missile_1",
+                                "img/asteroids/asteroid1.png",
+                                10f,
+                                20f,
+                                30f,
+                                40f,
+                                50f,
+                                60f,
+                                0.7f,
+                                2f,
+                                true,
+                                0.35f,
+                                4,
+                            ),
+                        ),
+                        drones = listOf(
+                            SnapshotDrone(
+                                22, 1, "DRONE_COMBAT_1", 11f, 12f, 13f, 14f, 0.8f,
+                                true, true, false, true, 0.4f, 0.6f, 0.2f, 1,
+                                SnapshotDronePathKind.COMBAT, 40f, 41f, 42f, 0.1f, 43f, 44f, 0.5f,
+                            ),
+                        ),
+                        interiorDrones = listOf(
+                            SnapshotInteriorDrone(
+                                23, 1, "DRONE_BATTLE_1", "battle", 0, 125f, false,
+                                24f, 25f, 0, 1, 1, true, true, 2, 0, 90f,
+                            ),
+                        ),
+                        floatingAnimations = listOf(SnapshotFloatingAnimation(24, "explosion1", 30, 31, 0.2f, 1.5f)),
+                        damageTexts = listOf(SnapshotDamageText(25, "2", 32f, 33f, 0.4f, 255, 20, 10)),
+                        beams = listOf(
+                            SnapshotBeam(
+                                26, "BEAM_1", 0, 22, 34, 35, 36, 37,
+                                0.9f, 38, 0.5f, 0.6f, 0.7f, 0.8f, true,
+                            ),
+                        ),
+                        superShield = 3,
+                        maxSuperShield = 5,
                     ),
                 ),
                 campaignMap = CampaignMapSnapshot(

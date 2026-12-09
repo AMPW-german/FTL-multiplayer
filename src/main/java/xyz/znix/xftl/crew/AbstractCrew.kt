@@ -22,7 +22,8 @@ import kotlin.random.Random
 abstract class AbstractCrew(
     val blueprint: CrewBlueprint,
     private val anims: Animations,
-    initialRoom: Room
+    initialRoom: Room,
+    private val codenameOverride: String? = null,
 ) : ISerialReferencable {
 
     protected val game: InGameState get() = room.ship.sys
@@ -32,7 +33,7 @@ abstract class AbstractCrew(
      * images (such as `human_walk_down`): their blueprint's, unless they look
      * like something else (see AbstractIndoorsDrone.pawnLook).
      */
-    open val codename: String get() = blueprint.name
+    open val codename: String get() = codenameOverride ?: blueprint.name
 
     /**
      * Who this is, in the log: their name and race, or just the race.
@@ -1504,7 +1505,7 @@ abstract class AbstractCrew(
         }
     }
 
-    fun updateCoopProjection(dt: Float) {
+    open fun updateCoopProjection(dt: Float) {
         if (waitingForPath && nextTargetPos == null) {
             waitingForPath = false
             updateMovement()

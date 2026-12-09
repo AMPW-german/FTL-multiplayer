@@ -204,6 +204,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     /** The weapon slot currently awaiting a room click, for co-op command translation. */
     val coopTargetingWeapon: Int? get() = targetingSelectedWeapon
 
+    /** Whether a weapon aimed now will use autofire, for co-op command translation. */
+    val coopAimingWithAutofire: Boolean get() = aimingWithAutofire
+
     var coopCrewStationHandler: ((Boolean) -> Unit)? = null
 
     private val lastResources = ResourceSet()

@@ -3,13 +3,24 @@ package xyz.znix.xftl.coop.server
 import xyz.znix.xftl.Ship
 import xyz.znix.xftl.crew.AbstractCrew
 import xyz.znix.xftl.crew.LivingCrew
+import xyz.znix.xftl.crew.Skill
 import xyz.znix.xftl.coop.protocol.CampaignChoice
 import xyz.znix.xftl.coop.protocol.CampaignBeaconState
 import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
 import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
+import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.SeatResources
+import xyz.znix.xftl.coop.protocol.SnapshotBeam
+import xyz.znix.xftl.coop.protocol.SnapshotCellEffect
+import xyz.znix.xftl.coop.protocol.SnapshotDamageText
+import xyz.znix.xftl.coop.protocol.SnapshotDrone
+import xyz.znix.xftl.coop.protocol.SnapshotDronePathKind
+import xyz.znix.xftl.coop.protocol.SnapshotFloatingAnimation
+import xyz.znix.xftl.coop.protocol.SnapshotInteriorDrone
+import xyz.znix.xftl.coop.protocol.SnapshotProjectile
+import xyz.znix.xftl.coop.protocol.SnapshotProjectileVisual
 import xyz.znix.xftl.coop.protocol.StoreOfferKind
 import xyz.znix.xftl.game.DialogueWindow
 import xyz.znix.xftl.game.HeadlessEventSnapshot
@@ -28,7 +39,13 @@ import xyz.znix.xftl.systems.Shields
 import xyz.znix.xftl.systems.SelectedTarget
 import xyz.znix.xftl.systems.Teleporter
 import xyz.znix.xftl.augments.AugmentBlueprint
+import xyz.znix.xftl.crew.AbstractCrew.SlotType
+import xyz.znix.xftl.drones.AbstractIndoorsDrone
+import xyz.znix.xftl.drones.AntiPersonnelDrone
+import xyz.znix.xftl.drones.CombatDrone
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
+import xyz.znix.xftl.weapons.AbstractProjectile
+import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import java.util.IdentityHashMap
@@ -54,6 +71,7 @@ data class BattleCrewSnapshot(
     val targetRoomId: Int?,
     val targetX: Int,
     val targetY: Int,
+    val skillProgress: List<Float>,
 )
 
 data class BattleShipSnapshot(
@@ -73,9 +91,25 @@ data class BattleShipSnapshot(
     val ftlChargeProgress: Float = 0f,
     val ftlReady: Boolean = false,
     val canChargeFtl: Boolean = false,
+    val projectiles: List<SnapshotProjectile> = emptyList(),
+    val drones: List<SnapshotDrone> = emptyList(),
+    val interiorDrones: List<SnapshotInteriorDrone> = emptyList(),
+    val floatingAnimations: List<SnapshotFloatingAnimation> = emptyList(),
+    val damageTexts: List<SnapshotDamageText> = emptyList(),
+    val beams: List<SnapshotBeam> = emptyList(),
+    val superShield: Int = 0,
+    val maxSuperShield: Int = 0,
+    val shieldFlash: Float = 0f,
 )
 
-data class BattleRoomSnapshot(val id: Long, val localRoomId: Int, val systemId: Long?, val oxygen: Float)
+data class BattleRoomSnapshot(
+    val id: Long,
+    val localRoomId: Int,
+    val systemId: Long?,
+    val oxygen: Float,
+    val fires: List<SnapshotCellEffect> = emptyList(),
+    val breaches: List<SnapshotCellEffect> = emptyList(),
+)
 
 data class BattleDoorSnapshot(
     val id: Long,
@@ -102,6 +136,8 @@ data class BattleWeaponSnapshot(
     val chargeProgress: Float,
     val targetRoomId: Long?,
     val autofire: Boolean,
+    val firing: Boolean = false,
+    val firingProgress: Float = 0f,
 )
 
 data class BattleSnapshot(
@@ -120,6 +156,8 @@ class HeadlessBattleRuntime(
     private val seatShips = seatShips.toMutableMap()
     private val stepSeconds = 1.0 / TICKS_PER_SECOND
     private val entityIds = IdentityHashMap<Any, Long>()
+    private val transientEntityIds = IdentityHashMap<Any, Long>()
+    private val transientEntitiesThisSnapshot = java.util.Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
     private val roomsById = HashMap<Long, Room>()
     private val doorsById = HashMap<Long, Door>()
     private val crewsById = HashMap<Long, LivingCrew>()
@@ -452,7 +490,15 @@ class HeadlessBattleRuntime(
         accumulator = (accumulator + elapsedSeconds).coerceAtMost(maxCatchUpTicks * stepSeconds)
         var steps = 0
         while (accumulator >= stepSeconds && steps < maxCatchUpTicks) {
+            fireSeatWeapons()
             game.updateGameState(stepSeconds.toFloat())
+            // Ships normally prune these while rendering, which a headless server never does.
+            (listOf(game.player) + game.opponents.map { it.ship }).forEach { ship ->
+                ship.animations.removeIf { it.isFinished }
+            }
+            if (!game.isInDanger && seatShips.values.none { it.intruders.isNotEmpty() }) {
+                seatShips.values.forEach { it.ftlChargeProgress = 1f }
+            }
             accumulator -= stepSeconds
             tick++
             steps++
@@ -460,7 +506,16 @@ class HeadlessBattleRuntime(
         return steps
     }
 
+    private fun fireSeatWeapons() {
+        for (ship in seatShips.values) {
+            for (system in ship.weaponSystems) {
+                system.selectedTargets.fireChargedWeapons()
+            }
+        }
+    }
+
     fun snapshot(encounterId: Long): BattleSnapshot {
+        transientEntitiesThisSnapshot.clear()
         val ships = buildList {
             add(shipSnapshot(game.player, hostile = false, ally = true, ownerSeatId = seatFor(game.player)))
             game.opponents.forEach { opponent ->
@@ -474,6 +529,7 @@ class HeadlessBattleRuntime(
             active -> "BATTLE"
             else -> "CAMPAIGN"
         }
+        transientEntityIds.entries.removeIf { it.key !in transientEntitiesThisSnapshot }
         return BattleSnapshot(encounterId, tick, phase, ships, campaignMapSnapshot())
     }
 
@@ -573,7 +629,18 @@ class HeadlessBattleRuntime(
                     entityId(system).also { systemsById[it] = system }
                 }
                 roomsById[entityId(room)] = room
-                BattleRoomSnapshot(entityId(room), room.id, systemId, room.oxygen)
+                BattleRoomSnapshot(
+                    entityId(room),
+                    room.id,
+                    systemId,
+                    room.oxygen,
+                    room.fires.mapIndexedNotNull { slot, fire ->
+                        fire?.let { SnapshotCellEffect(slot, it.health) }
+                    },
+                    room.breaches.mapIndexedNotNull { slot, breach ->
+                        breach?.let { SnapshotCellEffect(slot, it.health) }
+                    },
+                )
             },
             ship.doors.map { door ->
                 val id = entityId(door)
@@ -616,6 +683,7 @@ class HeadlessBattleRuntime(
                     crew.pathingTarget?.room?.id,
                     crew.pathingTarget?.x ?: 0,
                     crew.pathingTarget?.y ?: 0,
+                    Skill.entries.map { crew.info.skills.getValue(it) },
                 )
             },
             ship.purchasedReactorPower,
@@ -631,24 +699,171 @@ class HeadlessBattleRuntime(
                         entityId(room).also { roomsById[it] = room }
                     },
                     target?.autofire == true,
+                    weapon.isFiring,
+                    weapon.coopFiringProgress,
                 )
             },
             ownerSeatId,
             ship.ftlChargeProgress,
             ship.isFtlReady,
             ship.canChargeFTL && SimulationHold.EVENT !in holds,
+            ship.projectiles.mapNotNull(::projectileSnapshot),
+            ship.externalDrones.map(::externalDroneSnapshot),
+            interiorDroneSnapshots(ship),
+            ship.animations.map { animation ->
+                SnapshotFloatingAnimation(
+                    transientEntityId(animation),
+                    animation.spec.name,
+                    animation.pos.x,
+                    animation.pos.y,
+                    animation.coopTimer,
+                    animation.scaling,
+                )
+            },
+            ship.coopDamageNumbers().map { number ->
+                SnapshotDamageText(
+                    transientEntityId(number),
+                    number.imageName,
+                    number.x,
+                    number.y,
+                    number.timer,
+                    (number.colour.r * 255).toInt(),
+                    (number.colour.g * 255).toInt(),
+                    (number.colour.b * 255).toInt(),
+                )
+            },
+            beamSnapshots(ship),
+            ship.superShield,
+            ship.maxSuperShield,
+            ship.coopShieldFlash,
         )
+
+    private fun projectileSnapshot(projectile: xyz.znix.xftl.weapons.IProjectile): SnapshotProjectile? {
+        val visual = projectile.coopVisual ?: return null
+        val abstract = projectile as? AbstractProjectile
+        return SnapshotProjectile(
+            transientEntityId(projectile),
+            SnapshotProjectileVisual.valueOf(visual.kind.name),
+            visual.animationId,
+            visual.imagePath,
+            projectile.position.xf,
+            projectile.position.yf,
+            projectile.velocity.xf,
+            projectile.velocity.yf,
+            abstract?.targetPos?.x?.toFloat() ?: projectile.position.xf,
+            abstract?.targetPos?.y?.toFloat() ?: projectile.position.yf,
+            abstract?.rotation ?: 0f,
+            abstract?.drawScale ?: 1f,
+            projectile.drawUnderShip,
+            visual.animationTime,
+            visual.state,
+        )
+    }
+
+    private fun externalDroneSnapshot(drone: xyz.znix.xftl.drones.AbstractExternalDrone): SnapshotDrone {
+        val controller = drone.flightController
+        val path = controller.coopPath
+        return SnapshotDrone(
+            transientEntityId(drone),
+            entityId(drone.ownerShip),
+            drone.type.name,
+            controller.position.xf,
+            controller.position.yf,
+            controller.velocity.xf,
+            controller.velocity.yf,
+            controller.rotation,
+            drone.isPowered,
+            drone.isRunning,
+            drone.isStunned,
+            drone.coopPaused,
+            drone.coopChargeProgress,
+            drone.coopAnimationProgress,
+            drone.coopAimAngle,
+            drone.copyIndex,
+            path?.kind?.let { SnapshotDronePathKind.valueOf(it.name) } ?: SnapshotDronePathKind.NONE,
+            path?.targetX ?: 0f,
+            path?.targetY ?: 0f,
+            path?.speed ?: 0f,
+            path?.state ?: 0f,
+            path?.stopX ?: 0f,
+            path?.stopY ?: 0f,
+            path?.pauseTime ?: 0f,
+        )
+    }
+
+    private fun interiorDroneSnapshots(ship: Ship): List<SnapshotInteriorDrone> {
+        return ship.crew.mapNotNull { crew ->
+            val pawn = crew as? AbstractIndoorsDrone.Pawn ?: return@mapNotNull null
+            val drone = pawn.drone
+            SnapshotInteriorDrone(
+                transientEntityId(pawn),
+                drone.ownerShip.let(::entityId),
+                drone.type.name,
+                pawn.codename,
+                pawn.room.id,
+                pawn.health,
+                pawn.health <= 0f,
+                pawn.shipPixelX,
+                pawn.shipPixelY,
+                pawn.pathingTarget?.room?.id,
+                pawn.pathingTarget?.x ?: 0,
+                pawn.pathingTarget?.y ?: 0,
+                drone.isRunning,
+                drone.occupancySlotType == SlotType.INTRUDER,
+                (drone as? AntiPersonnelDrone)?.scale ?: 1,
+                drone.copyIndex,
+                pawn.movementSpeed,
+            )
+        }
+    }
+
+    private fun beamSnapshots(ship: Ship): List<SnapshotBeam> {
+        val beams = ArrayList<SnapshotBeam>()
+        for (beam in ship.inboundBeams) {
+            if (!beam.isOnDrone)
+                beamSnapshot(beam, 0L)?.let(beams::add)
+        }
+        for (drone in ship.externalDrones.filterIsInstance<CombatDrone>()) {
+            val beam = drone.coopBeam ?: continue
+            beamSnapshot(beam, transientEntityId(drone))?.let(beams::add)
+        }
+        return beams
+    }
+
+    private fun beamSnapshot(beam: BeamBlueprint.BeamInstance, droneId: Long): SnapshotBeam? {
+        val aim = beam.coopTargetAim ?: return null
+        val slot = beam.ship.hardpoints.indexOfFirst { it.weapon == beam }
+        return SnapshotBeam(
+            transientEntityId(beam),
+            beam.type.name,
+            slot,
+            droneId,
+            aim.startShipPoint.x,
+            aim.startShipPoint.y,
+            beam.coopOriginPos.x,
+            beam.coopOriginPos.y,
+            aim.angle,
+            aim.length,
+            beam.coopAttackTimer,
+            beam.coopPreFireDuration,
+            beam.coopFireDuration,
+            beam.coopContactTimer,
+            beam.isBeamOn,
+        )
+    }
 
     private fun targetEnemy(ship: Ship, command: CoopMessage.Command): Boolean {
         val weaponIndex = command.entityId.toIntOrNull() ?: return false
         val weapon = ship.hardpoints.getOrNull(weaponIndex)?.weapon ?: return false
         if (weapon !is IRoomTargetingWeapon)
             return false
-        val room = roomsById[command.value] ?: return false
+        val autofire = (command.value and COOP_TARGET_AUTOFIRE_FLAG) != 0L
+        val roomId = command.value and COOP_TARGET_AUTOFIRE_FLAG.inv()
+        val room = roomsById[roomId] ?: return false
         if (!game.isEnemyOf(ship, room.ship))
             return false
         val system = ship.weaponsFor(weapon) ?: return false
-        system.selectedTargets.targetRoom(weaponIndex, room)
+        system.selectedTargets.targetRoom(weaponIndex, room, autofire)
         return true
     }
 
@@ -772,6 +987,11 @@ class HeadlessBattleRuntime(
 
     private fun entityId(entity: Any): Long =
         entityIds[entity] ?: nextEntityId++.also { entityIds[entity] = it }
+
+    private fun transientEntityId(entity: Any): Long {
+        transientEntitiesThisSnapshot += entity
+        return transientEntityIds[entity] ?: nextEntityId++.also { transientEntityIds[entity] = it }
+    }
 
     private fun seatFor(ship: Ship): Int? = seatShips.entries.firstOrNull { it.value === ship }?.key
 

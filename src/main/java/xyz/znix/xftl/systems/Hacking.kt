@@ -427,6 +427,22 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         override val serialisationType: String get() = PROBE_SERIALISATION_TYPE
 
+        override val coopVisual: xyz.znix.xftl.weapons.CoopProjectileVisual
+            get() {
+                val (state, timer) = when {
+                    !hasLanded -> 0 to flyAnimation.timer
+                    !landAnimation.isStopped -> 1 to landAnimation.timer
+                    !extendAnimation.isStopped -> 2 to extendAnimation.timer
+                    hacking.powerSelected == 0 -> 3 to 0f
+                    else -> 4 to lightFlashTimer
+                }
+                return xyz.znix.xftl.weapons.CoopProjectileVisual(
+                    xyz.znix.xftl.weapons.CoopProjectileVisualKind.HACKING_DRONE,
+                    animationTime = timer,
+                    state = state,
+                )
+            }
+
         override val isMissileForDD: Boolean get() = !hasLanded
 
         var lightFlashTimer: Float = 0f

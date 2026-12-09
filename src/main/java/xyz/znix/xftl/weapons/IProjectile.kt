@@ -14,6 +14,27 @@ import xyz.znix.xftl.savegame.RefLoader
 import xyz.znix.xftl.sq
 import xyz.znix.xftl.systems.Hacking
 
+
+enum class CoopProjectileVisualKind {
+    LASER,
+    MISSILE,
+    FLAK,
+    BOMB,
+    ASTEROID,
+    ASB,
+    BOARDING_DRONE,
+    HACKING_DRONE,
+}
+
+/** Purely visual state sent to co-op clients; gameplay remains server-side. */
+data class CoopProjectileVisual(
+    val kind: CoopProjectileVisualKind,
+    val animationId: String = "",
+    val imagePath: String = "",
+    val animationTime: Float = 0f,
+    val state: Int = 0,
+)
+
 interface IProjectile {
     /**
      * The position of this projectile on the screen, relative
@@ -80,6 +101,9 @@ interface IProjectile {
      * once it's saved to XML.
      */
     val serialisationType: String
+
+    /** Visual description used only by server-authoritative co-op projections. */
+    val coopVisual: CoopProjectileVisual? get() = null
 
     /**
      * Called to update this projectile.

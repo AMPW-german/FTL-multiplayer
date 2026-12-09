@@ -347,8 +347,11 @@ class Ship(
      * add to the Zoltan shields' rows: the bigger of the two counts. So
      * turning one off loses its row straight away.
      */
+    var coopMaxSuperShieldOverride: Int? = null
+
     val maxSuperShield: Int
         get() {
+            coopMaxSuperShieldOverride?.let { return it }
             val rows = maxOf(zoltanShieldCount, shieldDroneCount)
             return maxOf(baseMaxSuperShield, rows * AugZoltanShield.SHIELD_PER_AUGMENT)
         }
@@ -1180,6 +1183,16 @@ class Ship(
         shieldFlash = SHIELD_FLASH_TIME
     }
 
+    var coopShieldFlash: Float
+        get() = shieldFlash
+        set(value) {
+            shieldFlash = value.coerceIn(0f, SHIELD_FLASH_TIME)
+        }
+
+    fun updateCoopShieldFlash(dt: Float) {
+        shieldFlash = (shieldFlash - dt).coerceAtLeast(0f)
+    }
+
     private fun renderShields() {
         val level = activeShieldLayers
 
@@ -1254,6 +1267,9 @@ class Ship(
         img.draw(x, y + h - a, x + a, y + h, 0f, 0f, a, a)
     }
 
+    private fun targetingImage(path: String, remoteColour: Colour?): Image =
+        if (remoteColour == null) sys.getImg(path) else sys.getRecolouredImg(path, remoteColour)
+
     /**
      * Render the crosshairs, beam marker, etc that appear when a weapon
      * is targeted to a specific room. This is in Ship rather than the
@@ -1261,7 +1277,8 @@ class Ship(
      * and for debug purposes we may want to show where the AI is targeting
      * their shots.
      */
-    fun renderTargeting(g: Graphics, targets: Weapons.TargetList) {
+    @JvmOverloads
+    fun renderTargeting(g: Graphics, targets: Weapons.TargetList, remoteColour: Colour? = null) {
         // A combined weapon's shadow targets on this ship (see
         // ShadowTargets): its crosshairs, faintly, unless it's cloaked, when
         // those copies fire at the main target
@@ -1276,8 +1293,8 @@ class Ship(
                 val number = target.weaponNumber + 1
                 val suffix = if (target.autofire) "_yellow" else ""
                 val img = when {
-                    number <= 4 -> sys.getImg("img/misc/crosshairs_placed$number$suffix.png")
-                    else -> sys.getImg("img/misc/crosshairs_placed$suffix.png")
+                    number <= 4 -> targetingImage("img/misc/crosshairs_placed$number$suffix.png", remoteColour)
+                    else -> targetingImage("img/misc/crosshairs_placed$suffix.png", remoteColour)
                 }
                 val centre = shadow.pixelCentre
                 img.draw(centre.x - img.width / 2, centre.y - img.height / 2, SHADOW_CROSSHAIR_ALPHA)
@@ -1291,7 +1308,7 @@ class Ship(
             // (a combined beam's long line is drawn over the window, see
             // renderLongBeamTargeting)
             if (target is SelectedTarget.BeamAim && !target.weapon.type.isCombined)
-                renderTargetingBeam(g, target)
+                renderTargetingBeam(g, target, remoteColour)
             if (target !is SelectedTarget.RoomAim)
                 continue
 
@@ -1306,7 +1323,7 @@ class Ship(
             // weapons, so for the others (on ships with more weapon slots)
             // draw the number over the unnumbered image.
             if (number > 4 && CrosshairNumbers.hasNumber(number)) {
-                val img = sys.getImg("img/misc/crosshairs_placed$suffix.png")
+                val img = targetingImage("img/misc/crosshairs_placed$suffix.png", remoteColour)
                 val centre = room.pixelCentre
                 val x = centre.x - img.width / 2
                 val y = centre.y - img.height / 2
@@ -1316,13 +1333,13 @@ class Ship(
                     img.draw(x, y)
 
                 val frameSize = CrosshairNumbers.FRAME_SIZE
-                CrosshairNumbers.drawNumber(g, centre.x - frameSize / 2, centre.y - frameSize / 2, number, target.autofire)
+                CrosshairNumbers.drawNumber(g, centre.x - frameSize / 2, centre.y - frameSize / 2, number, target.autofire, remoteColour)
                 continue
             }
 
             val img = when {
-                number <= 4 -> sys.getImg("img/misc/crosshairs_placed$number$suffix.png")
-                else -> sys.getImg("img/misc/crosshairs_placed$suffix.png")
+                number <= 4 -> targetingImage("img/misc/crosshairs_placed$number$suffix.png", remoteColour)
+                else -> targetingImage("img/misc/crosshairs_placed$suffix.png", remoteColour)
             }
 
             val pos = Point(room.pixelCentre)
@@ -1335,7 +1352,7 @@ class Ship(
 
         val aiming = targets.beamAiming
         if (aiming?.targetShip == this && !aiming.weapon.type.isCombined)
-            renderTargetingBeam(g, aiming)
+            renderTargetingBeam(g, aiming, remoteColour)
     }
 
     /**
@@ -1364,14 +1381,15 @@ class Ship(
      * the other enemy windows, so this is drawn over the window, rather than
      * inside it with [renderTargeting], where it'd be cut off at its edge.
      */
-    fun renderLongBeamTargeting(g: Graphics, targets: Weapons.TargetList) {
+    @JvmOverloads
+    fun renderLongBeamTargeting(g: Graphics, targets: Weapons.TargetList, remoteColour: Colour? = null) {
         for (target in targets) {
             if (target is SelectedTarget.BeamAim && target.targetShip == this && target.weapon.type.isCombined)
-                renderTargetingBeam(g, target)
+                renderTargetingBeam(g, target, remoteColour)
         }
         val aiming = targets.beamAiming
         if (aiming != null && aiming.targetShip == this && aiming.weapon.type.isCombined)
-            renderTargetingBeam(g, aiming)
+            renderTargetingBeam(g, aiming, remoteColour)
     }
 
     /**
@@ -1402,7 +1420,8 @@ class Ship(
         }
     }
 
-    fun renderTargetingBeam(g: Graphics, beam: SelectedTarget.BeamAim) {
+    @JvmOverloads
+    fun renderTargetingBeam(g: Graphics, beam: SelectedTarget.BeamAim, remoteColour: Colour? = null) {
         // This is false for beams the player is currently aiming, where their
         // mouse is too close to the start of the beam.
         if (!beam.visible)
@@ -1414,7 +1433,7 @@ class Ship(
         // doesn't seem to use this asset.
         // TODO use the cap without a flicker, it really does look nicer.
         // Yellow for a beam on autofire
-        val img = sys.getImg(if (beam.autofire) "img/misc/beam_center_yellow.png" else "img/misc/beam_center.png")
+        val img = targetingImage(if (beam.autofire) "img/misc/beam_center_yellow.png" else "img/misc/beam_center.png", remoteColour)
 
         g.pushTransform()
         g.translate(beam.startShipPoint.x.f, beam.startShipPoint.y.f)
@@ -1632,7 +1651,11 @@ class Ship(
         updateCrewSideLists()
     }
 
-    fun updateCoopProjectionCrewSides() = updateCrewSideLists()
+    fun updateCoopProjectionCrewSides() {
+        for (room in rooms)
+            room.updateCrewInRoom()
+        updateCrewSideLists()
+    }
 
     fun updateCoopProjectionCrewSlots() {
         val conflicts = ArrayList<AbstractCrew>()
@@ -2047,7 +2070,7 @@ class Ship(
      */
     fun showDamageTextAt(damagePos: IPoint, imageName: String, colour: Colour) {
         val image = sys.getImg("img/numbers/$imageName.png")
-        val floatingNum = DamageNumber(damagePos.x.f, damagePos.y.f, image, colour)
+        val floatingNum = DamageNumber(damagePos.x.f, damagePos.y.f, image, colour, imageName)
         floatingNum.y -= 30f
         floatingNum.x += VisualRandom.nextInt(-10, 10).f
         damageNumbers.add(floatingNum)
@@ -2057,6 +2080,24 @@ class Ship(
         val clamped = number.coerceIn(0..9)
         val imageName = "Text_${clamped}_L"
         showDamageTextAt(damagePos, imageName, colour)
+    }
+
+    fun coopDamageNumbers(): List<DamageNumber> = damageNumbers.toList()
+
+    /** Add a purely visual server-projection damage number in a co-op client ship. */
+    fun addCoopDamageNumber(imageName: String, x: Float, y: Float, timer: Float, colour: Colour): DamageNumber {
+        val number = DamageNumber(x, y, sys.getImg("img/numbers/$imageName.png"), colour, imageName)
+        number.timer = timer
+        damageNumbers += number
+        return number
+    }
+
+    fun removeCoopDamageNumber(number: DamageNumber) {
+        damageNumbers.remove(number)
+    }
+
+    fun updateCoopDamageNumbers(dt: Float) {
+        damageNumbers.removeIf { !it.update(dt) }
     }
 
     fun crewWeaponDamage(target: Room, damage: Float, dmg: Damage) {
@@ -3410,6 +3451,11 @@ class Ship(
         private val animation = spec.startSingle(game)
 
         val isFinished get() = animation.isStopped
+        var coopTimer: Float
+            get() = animation.timer
+            set(value) {
+                animation.timer = value
+            }
 
         fun render(g: Graphics) {
             val frame = animation.currentFrame
@@ -3461,7 +3507,13 @@ class Ship(
         }
     }
 
-    inner class DamageNumber(var x: Float, var y: Float, val image: Image, val colour: Colour) {
+    inner class DamageNumber(
+        var x: Float,
+        var y: Float,
+        val image: Image,
+        val colour: Colour,
+        val imageName: String = "",
+    ) {
         var timer: Float = 0f
 
         private val LIFETIME = 1.2f

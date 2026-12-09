@@ -99,6 +99,11 @@ class FireInstance(val room: Room, val slot: Int) {
         }
     }
 
+    /** Advance only the visual side of a server-authoritative co-op projection fire. */
+    fun updateCoopProjection(dt: Float) {
+        animation.update(dt)
+    }
+
     fun draw() {
         val screenX = pos.offsetX
         val screenY = pos.offsetY

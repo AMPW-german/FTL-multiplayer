@@ -153,9 +153,7 @@ class HostileShipUI @JvmOverloads constructor(
             // build bars (see ColossalBoss)
             enemy.colossal?.renderOverlay(g)
 
-            for (playerWeapons in game.shipUI.ship.weaponSystems) {
-                enemy.renderTargeting(g, playerWeapons.selectedTargets)
-            }
+            game.renderWeaponTargeting(g, enemy)
             enemy.renderPendingTargets(game.player)
 
             g.popTransform()
@@ -308,9 +306,7 @@ class HostileShipUI @JvmOverloads constructor(
     fun renderLongBeamTargeting(g: Graphics) {
         g.pushTransform()
         g.translate(shipPos.x.f, shipPos.y.f)
-        for (playerWeapons in game.shipUI.ship.weaponSystems) {
-            enemy.renderLongBeamTargeting(g, playerWeapons.selectedTargets)
-        }
+        game.renderLongBeamWeaponTargeting(g, enemy)
         g.popTransform()
     }
 

@@ -205,8 +205,10 @@ open class SelectShipState @JvmOverloads constructor(
         screenSize.x = container.width
         screenSize.y = container.height
 
-        // The hangar's background, covering the screen (see tools/hangar_art.py)
-        val background = getImgOrNull(BACKGROUND)
+        // The hangar's background, covering the screen: the mod's widened one
+        // where it's there, vanilla's otherwise (see tools/hangar_art.py)
+        val moddedBackground = getImgOrNull(BACKGROUND)
+        val background = moddedBackground ?: getImgOrNull(VANILLA_BACKGROUND)
         var padCentreX = 250
         var padCentreY = 100
         if (background != null) {
@@ -217,8 +219,9 @@ open class SelectShipState @JvmOverloads constructor(
                 left, top, left + background.width * scale, top + background.height * scale,
                 0f, 0f, background.width.f, background.height.f, 1f, Colour.white
             )
-            padCentreX = (left + PAD_CENTRE.x * scale).toInt()
-            padCentreY = (top + PAD_CENTRE.y * scale).toInt()
+            val padCentre = if (moddedBackground != null) PAD_CENTRE else VANILLA_PAD_CENTRE
+            padCentreX = (left + padCentre.x * scale).toInt()
+            padCentreY = (top + padCentre.y * scale).toInt()
         }
 
         g.pushTransform()
@@ -547,10 +550,12 @@ open class SelectShipState @JvmOverloads constructor(
          */
         private val HIDDEN_SHIPS = setOf("PLAYER_SHIP_EASY", "PLAYER_SHIP_TUTORIAL")
 
-        // The hangar's background (made by tools/hangar_art.py), and the
-        // middle of its landing pad, in its pixels
+        // The hangar's background (made by tools/hangar_art.py), vanilla's, and
+        // the middle of their landing pads, in their pixels
         private const val BACKGROUND = "img/customizeUI/xftl_hangar_background.png"
+        private const val VANILLA_BACKGROUND = "img/customizeUI/custom_background.png"
         private val PAD_CENTRE = ConstPoint(950, 390)
+        private val VANILLA_PAD_CENTRE = ConstPoint(630, 210)
 
         // A ship's B or C variant's name ends with this (see variantsOf)
         val VARIANT_SUFFIX = Regex("_[23]$")

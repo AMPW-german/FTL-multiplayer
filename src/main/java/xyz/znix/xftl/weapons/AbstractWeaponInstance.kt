@@ -80,6 +80,33 @@ abstract class AbstractWeaponInstance(val type: AbstractWeaponBlueprint, val shi
         slide = if (powered) 1f else 0f
     }
 
+    /** Normalised firing-animation progress for co-op snapshots, or zero when unavailable. */
+    open val coopFiringProgress: Float get() = 0f
+
+    /** Install firing-animation state in a co-op projection weapon. */
+    open fun setCoopProjectionFiringState(firing: Boolean, progress: Float) {
+    }
+
+    /** Advance only the firing animation of a server-authoritative co-op projection weapon. */
+    open fun updateCoopProjectionFiring(dt: Float) {
+    }
+
+    /** Advance charge and slide visuals without running any gameplay logic. */
+    open fun updateCoopProjectionWeaponState(dt: Float) {
+        val slideSpeed = dt * 2
+        slide = if (isPowered) {
+            (slide + slideSpeed).coerceAtMost(1f)
+        } else {
+            (slide - slideSpeed).coerceAtLeast(0f)
+        }
+        timeCharged = if (isPowered) {
+            (timeCharged + dt).coerceAtMost(chargeTime)
+        } else {
+            (timeCharged - dt * 10).coerceAtLeast(0f)
+        }
+        updateCoopProjectionFiring(dt)
+    }
+
     val animation = type.getLauncher(ship.sys)
 
     // The weapon this one's disguised as, and the beacon it was picked for

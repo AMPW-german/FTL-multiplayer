@@ -3,6 +3,7 @@ package xyz.znix.xftl.coop.server
 import xyz.znix.xftl.Datafile
 import xyz.znix.xftl.FTLFile
 import xyz.znix.xftl.IVanillaDatafile
+import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Image
 import xyz.znix.xftl.rendering.Texture
 import xyz.znix.xftl.sys.ResourceContext
@@ -25,6 +26,10 @@ internal class HeadlessDatafile(vanilla: IVanillaDatafile) :
 
         // Server simulation uses image dimensions for geometry, but never uploads pixels.
         return Image(0, 0, width, height, Texture(width, height, width, height, 0))
+    }
+
+    override fun readRecolouredImage(context: ResourceContext, file: FTLFile, colour: Colour): Image {
+        return readImage(context, file)
     }
 
     private companion object {

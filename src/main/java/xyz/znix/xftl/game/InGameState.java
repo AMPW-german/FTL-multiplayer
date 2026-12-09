@@ -99,6 +99,9 @@ public class InGameState extends MainGame.GameState {
      */
     private final List<Opponent> opponents = new ArrayList<>();
 
+    private final List<Ship> coopTargetingShips = new ArrayList<>();
+    private final Set<Ship> coopRemoteTargetingShips = Collections.newSetFromMap(new IdentityHashMap<>());
+
     /**
      * The enemy ship we last spawned wingmen for, so they're only spawned
      * once per enemy ship.
@@ -865,10 +868,7 @@ public class InGameState extends MainGame.GameState {
         g.pushTransform();
         g.translate(playerShipOffset.getX(), playerShipOffset.getY());
         player.render(g, true, hoveredRoom);
-        // Some modded ships don't have a weapons system, or have several
-        for (Weapons weapons : player.getWeaponSystems()) {
-            player.renderTargeting(g, weapons.getSelectedTargets());
-        }
+        renderWeaponTargeting(g, player);
         g.popTransform();
 
         shipUI.render(container, g);
@@ -1395,6 +1395,47 @@ public class InGameState extends MainGame.GameState {
     /** Finish rebuilding projection opponents. */
     public void finishCoopProjectionOpponents() {
         opponentsChanged();
+    }
+
+    public void setCoopTargetingShips(Collection<? extends Ship> ships, Collection<? extends Ship> remoteShips) {
+        coopTargetingShips.clear();
+        coopTargetingShips.addAll(ships);
+        coopRemoteTargetingShips.clear();
+        coopRemoteTargetingShips.addAll(remoteShips);
+    }
+
+    public void renderWeaponTargeting(Graphics g, Ship target) {
+        if (coopTargetingShips.isEmpty()) {
+            renderWeaponTargeting(g, target, player, null);
+            return;
+        }
+        for (Ship source : coopTargetingShips) {
+            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? Constants.COOP_REMOTE_TARGET_COLOUR : null;
+            renderWeaponTargeting(g, target, source, remoteColour);
+        }
+    }
+
+    private void renderWeaponTargeting(Graphics g, Ship target, Ship source, @Nullable Colour remoteColour) {
+        for (Weapons weapons : source.getWeaponSystems()) {
+            target.renderTargeting(g, weapons.getSelectedTargets(), remoteColour);
+        }
+    }
+
+    public void renderLongBeamWeaponTargeting(Graphics g, Ship target) {
+        if (coopTargetingShips.isEmpty()) {
+            renderLongBeamWeaponTargeting(g, target, player, null);
+            return;
+        }
+        for (Ship source : coopTargetingShips) {
+            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? Constants.COOP_REMOTE_TARGET_COLOUR : null;
+            renderLongBeamWeaponTargeting(g, target, source, remoteColour);
+        }
+    }
+
+    private void renderLongBeamWeaponTargeting(Graphics g, Ship target, Ship source, @Nullable Colour remoteColour) {
+        for (Weapons weapons : source.getWeaponSystems()) {
+            target.renderLongBeamTargeting(g, weapons.getSelectedTargets(), remoteColour);
+        }
     }
 
     /**
@@ -2440,7 +2481,7 @@ public class InGameState extends MainGame.GameState {
             ship.setOpponentCloakActive(player.isCloakActive());
 
             // An ally fights too, at the player's enemies (see ShipAI)
-            if (opponent.getAlly() && !ship.isGone())
+            if (opponent.getAlly() && !ship.isGone() && opponent.getCoopSeatId() == null)
                 opponent.getAi().update(dt);
 
             if (opponent.getHostile() && !isMain)
@@ -3075,6 +3116,25 @@ public class InGameState extends MainGame.GameState {
                 img = getMissingImage();
             }
             content.images.put(name, img);
+            return img;
+        }
+    }
+
+    @NotNull
+    public Image getRecolouredImg(String name, Colour colour) {
+        synchronized (content.images) {
+            String key = name + "#recoloured:" + colour.getR() + "," + colour.getG() + "," + colour.getB();
+            Image img = content.images.get(key);
+            if (img != null)
+                return img;
+
+            FTLFile file = df.getOrNull(name);
+            if (file == null) {
+                img = getImg(name);
+            } else {
+                img = df.readRecolouredImage(content.resourceContext, file, colour);
+            }
+            content.images.put(key, img);
             return img;
         }
     }

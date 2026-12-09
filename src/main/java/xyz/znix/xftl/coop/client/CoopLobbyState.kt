@@ -80,7 +80,7 @@ class CoopLobbyState(
     private fun drawLobby(container: GameContainer, g: Graphics) {
         val lobby = session.lobby
         val panelWidth = 260
-        val panelHeight = 92
+        val panelHeight = 112
         val x = 20
         val firstY = 150
         for (seatIndex in 0 until 3) {
@@ -88,8 +88,8 @@ class CoopLobbyState(
             windowRenderer.render(x, y, panelWidth, panelHeight)
             val seat = lobby?.seats?.firstOrNull { it.seatId == seatIndex + 1 }
             if (seat == null) {
-                font.drawStringCentred(x.toFloat(), y + 34f, panelWidth.toFloat(), "EMPTY SEAT", Colour.gray)
-                fontHL2.drawStringCentred(x.toFloat(), y + 62f, panelWidth.toFloat(), "Waiting for captain", Colour.lightGray)
+                font.drawStringCentred(x.toFloat(), y + 42f, panelWidth.toFloat(), "EMPTY SEAT", Colour.gray)
+                fontHL2.drawStringCentred(x.toFloat(), y + 70f, panelWidth.toFloat(), "Waiting for captain", Colour.lightGray)
                 continue
             }
             val title = buildString {
@@ -97,10 +97,10 @@ class CoopLobbyState(
                 if (seat.seatId == session.seatId) append(" (YOU)")
                 if (lobby?.ownerSeatId == seat.seatId) append(" [OWNER]")
             }
-            fontHL2.drawStringCentred(x.toFloat(), y + 24f, panelWidth.toFloat(), title,
+            fontHL2.drawStringCentred(x.toFloat(), y + 22f, panelWidth.toFloat(), title,
                 if (seat.connected) Colour.white else Colour.gray)
-            font.drawStringCentred(x.toFloat(), y + 50f, panelWidth.toFloat(), seat.shipBlueprintId, Colour.lightGray)
-            font.drawStringCentred(x.toFloat(), y + 74f, panelWidth.toFloat(),
+            drawSeatShip(seat.shipBlueprintId, x, y + 28, panelWidth, 60)
+            font.drawStringCentred(x.toFloat(), y + 98f, panelWidth.toFloat(),
                 if (seat.ready) "READY" else if (seat.connected) "NOT READY" else "DISCONNECTED",
                 if (seat.ready) Colour.green else Colour.lightGray)
         }
@@ -119,6 +119,22 @@ class CoopLobbyState(
                 font.drawString((container.width - 360).toFloat(), container.height - 38f, reason, Colour.lightGray)
             }
         }
+    }
+
+    private fun drawSeatShip(shipBlueprintId: String, x: Int, y: Int, width: Int, height: Int) {
+        val ship = ships.firstOrNull { it.name == shipBlueprintId }
+        val image = ship?.let {
+            getImgOrNull("img/customizeUI/xftl_ach_ship_${it.img}.png")
+                ?: getImgOrNull("img/customizeUI/miniship_${it.img}.png")
+        }
+        if (image == null) {
+            font.drawStringCentred(x.toFloat(), y + height / 2f + 4f, width.toFloat(), shipBlueprintId, Colour.lightGray)
+            return
+        }
+        val scale = minOf(width.toFloat() / image.width, height.toFloat() / image.height)
+        val drawWidth = image.width * scale
+        val drawHeight = image.height * scale
+        image.draw(x + (width - drawWidth) / 2f, y + (height - drawHeight) / 2f, drawWidth, drawHeight)
     }
 
     private fun invitePanel(container: GameContainer): IntArray {

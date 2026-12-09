@@ -115,6 +115,9 @@ class FlakBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
         override val collisionsEnabled: Boolean get() = !spec.fake
 
+        override val coopVisual: CoopProjectileVisual
+            get() = CoopProjectileVisual(CoopProjectileVisualKind.FLAK, spec.animation, animationTime = animation.timer)
+
         init {
             // Pick where in the circle this bit of flack will land
             // Put the random radius value in a square root so the

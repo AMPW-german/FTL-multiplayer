@@ -97,6 +97,12 @@ abstract class AbstractExternalDrone(
      */
     open val hitboxRadius: Int get() = 8
 
+    /** Extra visual state used only by server-authoritative co-op projections. */
+    open val coopPaused: Boolean get() = false
+    open val coopChargeProgress: Float get() = 0f
+    open val coopAnimationProgress: Float get() = 0f
+    open val coopAimAngle: Float get() = 0f
+
     override val isStunned: Boolean get() = super.isStunned || ionStunTimer > 0f
     private var ionStunTimer: Float = 0f
     private val coopTargetSwitchDelay = DelayedTargetSwitch<Ship>(COOP_TARGET_FOLLOW_DELAY)
@@ -380,6 +386,25 @@ abstract class AbstractExternalDrone(
     }
 }
 
+
+enum class CoopDronePathKind {
+    NONE,
+    ORBIT,
+    COMBAT,
+}
+
+/** Path state sent to co-op clients so drones can extrapolate their normal flight locally. */
+data class CoopDronePath(
+    val kind: CoopDronePathKind,
+    val targetX: Float = 0f,
+    val targetY: Float = 0f,
+    val speed: Float = 0f,
+    val state: Float = 0f,
+    val stopX: Float = 0f,
+    val stopY: Float = 0f,
+    val pauseTime: Float = 0f,
+)
+
 abstract class DroneFlightController(val drone: AbstractExternalDrone) {
     protected val ship: Ship get() = drone.targetShip
 
@@ -397,6 +422,9 @@ abstract class DroneFlightController(val drone: AbstractExternalDrone) {
 
     // Veloctiy in pixels per second, as used by the anti-drone
     abstract val velocity: FPoint
+
+    /** Deterministic path state for server-authoritative co-op projection drones. */
+    open val coopPath: CoopDronePath? get() = null
 
     abstract fun update(dt: Float)
 
@@ -465,6 +493,14 @@ class OrbitFlightController(drone: AbstractExternalDrone) : DroneFlightControlle
 
     // How much longer it holds still (see pause), in seconds
     private var pauseTime = 0f
+
+    override val coopPath: CoopDronePath
+        get() = CoopDronePath(
+            CoopDronePathKind.ORBIT,
+            speed = typeSpeed,
+            state = theta,
+            pauseTime = pauseTime,
+        )
 
     /**
      * Hold still for [seconds], as a shield overcharger does while it
@@ -671,6 +707,18 @@ class CombatFlightController(drone: AbstractExternalDrone) : DroneFlightControll
      * The point the drone will face when it next stops.
      */
     var nextStopTarget: IPoint = ConstPoint.ZERO
+
+    override val coopPath: CoopDronePath
+        get() = CoopDronePath(
+            CoopDronePathKind.COMBAT,
+            nextDestination.x.f,
+            nextDestination.y.f,
+            typeSpeed,
+            pauseTimer,
+            nextStopTarget.x.f,
+            nextStopTarget.y.f,
+            pauseStopTime,
+        )
 
     override fun init() {
         shieldSize = ship.shieldHalfSize

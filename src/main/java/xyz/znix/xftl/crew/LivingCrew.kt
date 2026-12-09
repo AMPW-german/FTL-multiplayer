@@ -299,6 +299,29 @@ abstract class LivingCrew(blueprint: CrewBlueprint, anims: Animations, room: Roo
     // Helper function
     fun getSkillLevel(skill: Skill): SkillLevel = info.getSkillLevel(skill)
 
+    fun setCoopProjectionSkills(progress: List<Float>, showLevelUp: Boolean): Skill? {
+        require(progress.size == Skill.entries.size)
+        require(progress.all { it.isFinite() && it in 0f..1f })
+
+        var levelledUp: Skill? = null
+        for (skill in Skill.entries) {
+            val oldLevel = getSkillLevel(skill)
+            info.skills[skill] = progress[skill.ordinal]
+            if (showLevelUp && getSkillLevel(skill).level > oldLevel.level)
+                levelledUp = skill
+        }
+        if (levelledUp != null) {
+            skillUp = levelledUp
+            skillUpTime = SKILL_UP_TIME
+        }
+        return levelledUp
+    }
+
+    override fun updateCoopProjection(dt: Float) {
+        skillUpTime = (skillUpTime - dt).coerceAtLeast(0f)
+        super.updateCoopProjection(dt)
+    }
+
     protected fun getAugmentValue(name: String): Float? {
         return ownerShip?.getAugmentValueOrNull(name)
     }

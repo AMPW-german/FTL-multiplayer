@@ -33,6 +33,7 @@ import xyz.znix.xftl.game.BlueOptions
 import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.ResourceSet
 import xyz.znix.xftl.game.SilentSoundManager
+import xyz.znix.xftl.sector.Beacon
 import xyz.znix.xftl.sector.Choice
 import xyz.znix.xftl.sector.EventText
 import xyz.znix.xftl.sector.IEvent
@@ -1333,6 +1334,37 @@ class HeadlessGameContentTest {
     }
 
     @Test
+    fun safeBeaconInstantlyChargesEveryPlayerShip() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val runtime = loaded.createFleetRuntime(
+                "safe-ftl-charge",
+                listOf(
+                    CoopSeatLoadout(1, loaded.defaultPlayerShipBlueprintId),
+                    CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId),
+                ),
+            )
+            val game = runtime.game
+            dismissHeadlessEvent(runtime)
+            game.opponents.forEach { it.hostile = false }
+            game.currentBeacon.nebulaOverride = Beacon.EnvironmentType.NORMAL
+            game.currentBeacon.sectorHazards = emptyList()
+            game.currentBeacon.hunterEnvironment = null
+            game.currentBeacon.hazardsEased = false
+            game.currentBeacon.clearEnvironment()
+            assertFalse(game.isInDanger)
+            val ships = runtime.survivingSeatIds().map { runtime.shipForSeat(it)!! }
+            ships.forEach { it.ftlChargeProgress = 0f }
+
+            runtime.advance(1.0 / 60.0)
+
+            ships.forEach { assertEquals(1f, it.ftlChargeProgress) }
+        }
+    }
+
+    @Test
     fun eventPauseFreezesFtlChargeForEveryPlayerShip() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
@@ -1760,7 +1792,14 @@ class HeadlessGameContentTest {
             runtime.headlessEventState()?.second?.let { event ->
                 check(runtime.chooseHeadlessEventOption(event.choices.first { it.enabled }.choiceId))
             }
-            runtime.survivingSeatIds().forEach { runtime.shipForSeat(it)!!.ftlChargeProgress = 0f }
+            runtime.survivingSeatIds().forEach { seatId ->
+                val ship = runtime.shipForSeat(seatId)!!
+                ship.ftlChargeProgress = 0f
+                ship.engineSystems.forEach { engines ->
+                    while (engines.powerSelected > 0)
+                        engines.decreasePower()
+                }
+            }
             configure(runtime)
             return runtime
         }

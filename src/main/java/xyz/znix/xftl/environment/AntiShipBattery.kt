@@ -13,6 +13,8 @@ import xyz.znix.xftl.savegame.RefLoader
 import xyz.znix.xftl.savegame.SaveUtil
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.AbstractWeaponProjectile
+import xyz.znix.xftl.weapons.CoopProjectileVisual
+import xyz.znix.xftl.weapons.CoopProjectileVisualKind
 import xyz.znix.xftl.weapons.MissileBlueprint
 import xyz.znix.xftl.weapons.ProjectileLoadCallback
 import kotlin.random.Random
@@ -124,6 +126,9 @@ class AsbProjectile(target: Room) : AbstractWeaponProjectile(TYPE, target) {
     override val defaultSpeed: Int get() = 45
 
     override val isMissileForDD: Boolean get() = true
+
+    override val coopVisual: CoopProjectileVisual
+        get() = CoopProjectileVisual(CoopProjectileVisualKind.ASB, animationId = "pds")
 
     // A planet's battery is far too strong for a Zoltan shield to stop
     override val piercesSuperShield: Boolean get() = true

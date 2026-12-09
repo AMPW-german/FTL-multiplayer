@@ -113,6 +113,30 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         }
     }
 
+    override val coopFiringProgress: Float
+        get() = if (!isFiring) {
+            0f
+        } else {
+            ((firingAnimationTimer + chargeIndex * Animations.PROJECTILE_WEAPON_FIRE_TIME) / totalAnimationTime).coerceIn(0f, 1f)
+        }
+
+    override fun setCoopProjectionFiringState(firing: Boolean, progress: Float) {
+        isFiring = firing
+        firingAnimationTimer = if (firing) {
+            (progress.coerceIn(0f, 1f) * totalAnimationTime)
+        } else {
+            0f
+        }
+    }
+
+    override fun updateCoopProjectionFiring(dt: Float) {
+        if (!isFiring)
+            return
+        firingAnimationTimer += dt
+        if (firingAnimationTimer >= totalAnimationTime)
+            isFiring = false
+    }
+
     override fun render(g: Graphics) {
         if (isFiring) {
             val frame = shownSprite(fireAnimationFrame)

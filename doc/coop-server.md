@@ -21,9 +21,9 @@ checkpoint from being restored on the next server start.
 
 The optional `--edition` is `standard` or `ae` (default `ae`). A legacy
 `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 14 and the same build and gameplay fingerprint.
+Clients must use protocol version 17 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
-of 64 KiB.
+of 256 KiB.
 
 `--max-sessions` and `--max-connections` are positive finite integers, defaulting
 to 4 and 12. They bound admitted lobbies and connected peers separately. For
@@ -42,7 +42,9 @@ session. Resuming removes every still-absent seat and its hull/crew; if the
 primary hull's owner is removed, a remaining allied hull becomes primary.
 Tactical pause ownership and majority release votes are server-coordinated.
 Battle snapshots are sent at 15 Hz through a replaceable per-peer slot, so a
-slow client cannot accumulate stale snapshots. Each seat can select a
+slow client cannot accumulate stale snapshots. Crew snapshots carry complete
+authoritative skill progress, letting clients render accurate progression and
+manning effects without simulating progression themselves. Each seat can select a
 compatible stock player-ship blueprint before start. Hull selection, readiness,
 difficulty, and seat ownership appear in revisioned lobby/battle state.
 All stock player hulls and variants are selectable by every captain; the

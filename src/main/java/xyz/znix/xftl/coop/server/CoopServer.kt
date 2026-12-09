@@ -1476,7 +1476,7 @@ class CoopServer(
                     ship.maxHull,
                     ship.hostile,
                     ship.ally,
-                    ship.rooms.map { SnapshotRoom(it.id, it.localRoomId, it.systemId, it.oxygen) },
+                    ship.rooms.map { SnapshotRoom(it.id, it.localRoomId, it.systemId, it.oxygen, it.fires, it.breaches) },
                     ship.doors.map {
                         SnapshotDoor(
                             it.id, it.x, it.y, it.vertical,
@@ -1492,17 +1492,26 @@ class CoopServer(
                     ship.crew.map {
                         SnapshotCrew(
                             it.id, it.ownerShipId, it.roomId, it.name, it.race, it.health, it.isDead,
-                            it.pixelX, it.pixelY, it.targetRoomId, it.targetX, it.targetY,
+                            it.pixelX, it.pixelY, it.targetRoomId, it.targetX, it.targetY, it.skillProgress,
                         )
                     },
                     ship.reactorPower,
                     ship.weapons.map {
-                        SnapshotWeapon(it.slot, it.powered, it.chargeProgress, it.targetRoomId, it.autofire)
+                        SnapshotWeapon(it.slot, it.powered, it.chargeProgress, it.targetRoomId, it.autofire, it.firing, it.firingProgress)
                     },
                     ship.ownerSeatId,
                     ship.ftlChargeProgress,
                     ship.ftlReady,
                     ship.canChargeFtl,
+                    ship.projectiles,
+                    ship.drones,
+                    ship.interiorDrones,
+                    ship.floatingAnimations,
+                    ship.damageTexts,
+                    ship.beams,
+                    ship.superShield,
+                    ship.maxSuperShield,
+                    ship.shieldFlash,
                 )
             },
             state.campaignMap,

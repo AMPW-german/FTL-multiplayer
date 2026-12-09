@@ -249,6 +249,13 @@ class BoardingDrone(type: DroneBlueprint) : AbstractIndoorsDrone(type) {
 
         override val drone: AbstractDrone get() = this@BoardingDrone
 
+        override val coopVisual: xyz.znix.xftl.weapons.CoopProjectileVisual
+            get() = xyz.znix.xftl.weapons.CoopProjectileVisual(
+                xyz.znix.xftl.weapons.CoopProjectileVisualKind.BOARDING_DRONE,
+                animationId = "${pawnLook}_portrait",
+                imagePath = "img/ship/drones/boarder_engine.png",
+            )
+
         override fun reachedTarget() {
             // We've hit our target room, punching a hole in the hull
             // where it came in, like in vanilla.

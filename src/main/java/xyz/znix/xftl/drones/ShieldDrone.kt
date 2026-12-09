@@ -35,6 +35,9 @@ class ShieldDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
     /** For tests: the time left until its next point of super-shield. */
     val debugCooldown: Float get() = cooldown
 
+    override val coopChargeProgress: Float
+        get() = if (isFull) 0f else max(0f, (typeCooldown - cooldown) / typeCooldown)
+
     private val isFull: Boolean
         get() {
             val limit = targetShip.shieldDroneCount * AugZoltanShield.SHIELD_PER_AUGMENT

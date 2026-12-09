@@ -59,6 +59,28 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
     inner class BeamInstance(ship: Ship) : AbstractWeaponInstance(this, ship) {
         override val isFiring: Boolean get() = target != null && isPowered
+
+        override val coopFiringProgress: Float
+            get() = if (!isFiring) 0f else (attackTimer / (preFireDuration + fireDuration)).coerceIn(0f, 1f)
+
+        override fun setCoopProjectionFiringState(firing: Boolean, progress: Float) {
+            if (firing) {
+                if (target == null) {
+                    val shipPoint = ship.rooms.firstOrNull()?.pixelCentre ?: ConstPoint.ZERO
+                    target = SelectedTarget.BeamAim(this, -1, ship, shipPoint)
+                }
+                attackTimer = progress.coerceIn(0f, 1f) * (preFireDuration + fireDuration)
+            } else {
+                target = null
+                attackTimer = 0f
+            }
+        }
+
+        override fun updateCoopProjectionFiring(dt: Float) {
+            if (target != null)
+                attackTimer = (attackTimer + dt).coerceAtMost(preFireDuration + fireDuration)
+        }
+
         private val firingTime: Float get() = max(0f, attackTimer - preFireDuration)
 
         /**
@@ -101,6 +123,14 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         private var shieldHitPos: IPoint? = null
 
         var isOnDrone: Boolean = false
+
+        /** Read-only state used to reproduce this beam on server-authoritative co-op clients. */
+        val coopTargetAim: SelectedTarget.BeamAim? get() = target
+        val coopAttackTimer: Float get() = attackTimer
+        val coopFireDuration: Float get() = fireDuration
+        val coopPreFireDuration: Float get() = preFireDuration
+        val coopOriginPos: IPoint get() = originPos
+        val coopContactTimer: Float get() = contact.timer
 
         // A combined beam's other copies (see WeaponSizes): hidden beams of
         // the same weapon, fired along the same line as this one but each
@@ -484,6 +514,57 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
             }
         }
 
+        /** Install server-authoritative beam state in a purely visual co-op projection instance. */
+        fun setCoopProjectionBeamState(
+            targetShip: Ship,
+            startX: Int,
+            startY: Int,
+            originX: Int,
+            originY: Int,
+            angle: Float,
+            length: Int,
+            projectionAttackTimer: Float,
+            projectionFireDuration: Float,
+            contactTimer: Float,
+        ) {
+            val current = target
+            if (current == null || current.targetShip != targetShip || current.startShipPoint.x != startX ||
+                current.startShipPoint.y != startY || current.angle != angle || current.length != length
+            ) {
+                target?.targetShip?.inboundBeams?.remove(this)
+                val aim = SelectedTarget.BeamAim(this, -1, targetShip, ConstPoint(startX, startY))
+                aim.angle = angle
+                aim.length = length
+                target = aim
+                targetShip.inboundBeams.add(this)
+            }
+            originPos.set(originX, originY)
+            attackTimer = projectionAttackTimer
+            fireDuration = projectionFireDuration
+            contact.timer = contactTimer
+            forceSetPowered(true)
+        }
+
+        /** Move only the visual origin of a server-authoritative co-op projection beam. */
+        fun updateCoopProjectionOrigin(x: Int, y: Int) {
+            originPos.set(x, y)
+        }
+
+        fun clearCoopProjectionBeamState() {
+            target?.targetShip?.inboundBeams?.remove(this)
+            target = null
+            attackTimer = 0f
+        }
+
+        /** Advance only the visual clocks of a co-op projection beam; never its damage logic. */
+        fun updateCoopProjection(dt: Float) {
+            if (!isFiring)
+                return
+            attackTimer = (attackTimer + dt).coerceAtMost(preFireDuration + fireDuration)
+            if (isBeamOn)
+                contact.update(dt)
+        }
+
         fun fire(target: SelectedTarget.BeamAim) {
             this.target = target
             target.targetShip.inboundBeams.add(this)
@@ -741,7 +822,7 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         }
     }
 
-    private fun drawBeam(g: Graphics, game: InGameState, power: Int, src: IPoint, dst: IPoint, dstAngle: Float) {
+    internal fun drawBeam(g: Graphics, game: InGameState, power: Int, src: IPoint, dst: IPoint, dstAngle: Float) {
         // The beam is drawn as a transparent-red-transparent gradient line
         // Find the tangent line of src-dst, and use that to find the edges of the beam
         val tangent = MutFPoint(-(src.y - dst.y).f, (src.x - dst.x).f)

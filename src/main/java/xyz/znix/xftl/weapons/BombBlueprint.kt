@@ -38,6 +38,27 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         private val copyTargets = ArrayList<Room>()
 
         override val isFiring: Boolean get() = target != null
+
+        override val coopFiringProgress: Float
+            get() = if (!isFiring) 0f else (firingAnimationTimer / Animations.BOMB_FIRE_TIME).coerceIn(0f, 1f)
+
+        override fun setCoopProjectionFiringState(firing: Boolean, progress: Float) {
+            if (firing) {
+                if (target == null)
+                    target = ship.rooms.firstOrNull()
+                firingAnimationTimer = progress.coerceIn(0f, 1f) * Animations.BOMB_FIRE_TIME
+            } else if (target != null) {
+                stopFiring()
+            }
+        }
+
+        override fun updateCoopProjectionFiring(dt: Float) {
+            if (!isFiring)
+                return
+            firingAnimationTimer += dt
+            if (firingAnimationTimer >= Animations.BOMB_FIRE_TIME)
+                stopFiring()
+        }
         override val canTargetOwnShip: Boolean get() = true
 
         private val fireAnimationFrame: Int
@@ -172,6 +193,14 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         override val velocity: FPoint get() = ConstFPoint.ZERO
 
         override val serialisationType: String get() = SERIALISATION_TYPE
+
+        override val coopVisual: CoopProjectileVisual
+            get() = CoopProjectileVisual(
+                CoopProjectileVisualKind.BOMB,
+                type.projectile.orEmpty(),
+                animationTime = animation.timer,
+                state = if (explosionTimer == null) 0 else 1,
+            )
 
         // Can't collide with drones or other projectiles
         override val collisionsEnabled: Boolean get() = false

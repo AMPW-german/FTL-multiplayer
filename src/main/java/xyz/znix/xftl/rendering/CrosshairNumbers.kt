@@ -90,7 +90,14 @@ object CrosshairNumbers {
      * Draw [number] for a crosshair whose frame's top-left is at [frameX],[frameY],
      * in yellow for a weapon on [autofire].
      */
-    fun drawNumber(g: Graphics, frameX: Int, frameY: Int, number: Int, autofire: Boolean = false) {
+    fun drawNumber(
+        g: Graphics,
+        frameX: Int,
+        frameY: Int,
+        number: Int,
+        autofire: Boolean = false,
+        fillOverride: Colour? = null,
+    ) {
         val digit = DIGITS[number] ?: return
 
         val pixels = HashSet<Pair<Int, Int>>()
@@ -125,7 +132,7 @@ object CrosshairNumbers {
             g.fillRect(baseX + x, baseY + y, 1, 1)
         }
 
-        g.colour = if (autofire) AUTOFIRE_FILL else FILL
+        g.colour = fillOverride ?: if (autofire) AUTOFIRE_FILL else FILL
         for ((x, y) in pixels) {
             g.fillRect(baseX + x, baseY + y, 1, 1)
         }

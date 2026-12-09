@@ -8,9 +8,11 @@ import java.io.EOFException
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
+import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 14
-const val MAX_FRAME_BYTES = 64 * 1024
+const val COOP_PROTOCOL_VERSION = 17
+const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
+const val MAX_FRAME_BYTES = 256 * 1024
 private const val MAX_STRING_BYTES = 4096
 private const val MAX_SEATS = 3
 private const val MAX_SNAPSHOT_SHIPS = 6
@@ -19,6 +21,12 @@ private const val MAX_SNAPSHOT_DOORS = 128
 private const val MAX_SNAPSHOT_SYSTEMS = 64
 private const val MAX_SNAPSHOT_CREW = 128
 private const val MAX_SNAPSHOT_WEAPONS = 16
+private const val MAX_SNAPSHOT_PROJECTILES = 192
+private const val MAX_SNAPSHOT_DRONES = 96
+private const val MAX_SNAPSHOT_ANIMATIONS = 96
+private const val MAX_SNAPSHOT_DAMAGE_TEXTS = 96
+private const val MAX_SNAPSHOT_BEAMS = 32
+private const val MAX_SNAPSHOT_CELL_EFFECTS = 64
 private const val MAX_CAMPAIGN_CHOICES = 64
 private const val MAX_CAMPAIGN_MAP_BEACONS = 64
 private const val MAX_EVENT_CHOICES = 32
@@ -70,7 +78,15 @@ data class LobbySeat(
     val shipBlueprintId: String = "PLAYER_SHIP_HARD",
     val ready: Boolean = false,
 )
-data class SnapshotRoom(val id: Long, val localRoomId: Int, val systemId: Long?, val oxygen: Float = 1f)
+data class SnapshotCellEffect(val slot: Int, val health: Float)
+data class SnapshotRoom(
+    val id: Long,
+    val localRoomId: Int,
+    val systemId: Long?,
+    val oxygen: Float = 1f,
+    val fires: List<SnapshotCellEffect> = emptyList(),
+    val breaches: List<SnapshotCellEffect> = emptyList(),
+)
 data class SnapshotDoor(
     val id: Long,
     val x: Int,
@@ -101,6 +117,7 @@ data class SnapshotCrew(
     val targetRoomId: Int? = null,
     val targetX: Int = 0,
     val targetY: Int = 0,
+    val skillProgress: List<Float> = List(Skill.entries.size) { 0f },
 )
 data class SnapshotWeapon(
     val slot: Int,
@@ -108,6 +125,129 @@ data class SnapshotWeapon(
     val chargeProgress: Float,
     val targetRoomId: Long?,
     val autofire: Boolean,
+    val firing: Boolean = false,
+    val firingProgress: Float = 0f,
+)
+
+
+data class SnapshotInteriorDrone(
+    val id: Long,
+    val ownerShipId: Long?,
+    val blueprintId: String,
+    val lookId: String,
+    val roomId: Int,
+    val health: Float,
+    val dead: Boolean,
+    val pixelX: Float,
+    val pixelY: Float,
+    val targetRoomId: Int?,
+    val targetX: Int,
+    val targetY: Int,
+    val running: Boolean,
+    val intruder: Boolean,
+    val scale: Int,
+    val copyIndex: Int,
+    val movementSpeed: Float = 80f,
+)
+
+enum class SnapshotProjectileVisual {
+    LASER,
+    MISSILE,
+    FLAK,
+    BOMB,
+    ASTEROID,
+    ASB,
+    BOARDING_DRONE,
+    HACKING_DRONE,
+}
+
+data class SnapshotProjectile(
+    val id: Long,
+    val visual: SnapshotProjectileVisual,
+    val animationId: String,
+    val imagePath: String,
+    val x: Float,
+    val y: Float,
+    val velocityX: Float,
+    val velocityY: Float,
+    val targetX: Float,
+    val targetY: Float,
+    val rotation: Float,
+    val drawScale: Float,
+    val drawUnderShip: Boolean,
+    val animationTime: Float,
+    val state: Int,
+)
+
+enum class SnapshotDronePathKind {
+    NONE,
+    ORBIT,
+    COMBAT,
+}
+
+data class SnapshotDrone(
+    val id: Long,
+    val ownerShipId: Long,
+    val blueprintId: String,
+    val x: Float,
+    val y: Float,
+    val velocityX: Float,
+    val velocityY: Float,
+    val rotation: Float,
+    val powered: Boolean,
+    val running: Boolean,
+    val stunned: Boolean,
+    val paused: Boolean,
+    val chargeProgress: Float,
+    val animationProgress: Float,
+    val aimAngle: Float,
+    val copyIndex: Int,
+    val pathKind: SnapshotDronePathKind = SnapshotDronePathKind.NONE,
+    val pathX: Float = 0f,
+    val pathY: Float = 0f,
+    val pathSpeed: Float = 0f,
+    val pathState: Float = 0f,
+    val pathStopX: Float = 0f,
+    val pathStopY: Float = 0f,
+    val pathPauseTime: Float = 0f,
+)
+
+data class SnapshotFloatingAnimation(
+    val id: Long,
+    val animationId: String,
+    val x: Int,
+    val y: Int,
+    val timer: Float,
+    val scaling: Float,
+)
+
+data class SnapshotDamageText(
+    val id: Long,
+    val imageName: String,
+    val x: Float,
+    val y: Float,
+    val timer: Float,
+    val colourR: Int,
+    val colourG: Int,
+    val colourB: Int,
+)
+
+data class SnapshotBeam(
+    val id: Long,
+    val blueprintId: String,
+    val ownerWeaponSlot: Int,
+    val droneId: Long,
+    val startX: Int,
+    val startY: Int,
+    val originX: Int,
+    val originY: Int,
+    val angle: Float,
+    val length: Int,
+    val attackTimer: Float,
+    val preFireDuration: Float,
+    val fireDuration: Float,
+    val contactTimer: Float,
+    val beamOn: Boolean,
 )
 
 data class SnapshotShip(
@@ -127,6 +267,15 @@ data class SnapshotShip(
     val ftlChargeProgress: Float = 0f,
     val ftlReady: Boolean = false,
     val canChargeFtl: Boolean = false,
+    val projectiles: List<SnapshotProjectile> = emptyList(),
+    val drones: List<SnapshotDrone> = emptyList(),
+    val interiorDrones: List<SnapshotInteriorDrone> = emptyList(),
+    val floatingAnimations: List<SnapshotFloatingAnimation> = emptyList(),
+    val damageTexts: List<SnapshotDamageText> = emptyList(),
+    val beams: List<SnapshotBeam> = emptyList(),
+    val superShield: Int = 0,
+    val maxSuperShield: Int = 0,
+    val shieldFlash: Float = 0f,
 )
 data class SeatResources(
     val seatId: Int,
@@ -477,6 +626,12 @@ object CoopFrameCodec {
                         require(ship.systems.size <= MAX_SNAPSHOT_SYSTEMS)
                         require(ship.crew.size <= MAX_SNAPSHOT_CREW)
                         require(ship.weapons.size <= MAX_SNAPSHOT_WEAPONS)
+                        require(ship.projectiles.size <= MAX_SNAPSHOT_PROJECTILES)
+                        require(ship.drones.size <= MAX_SNAPSHOT_DRONES)
+                        require(ship.interiorDrones.size <= MAX_SNAPSHOT_DRONES)
+                        require(ship.floatingAnimations.size <= MAX_SNAPSHOT_ANIMATIONS)
+                        require(ship.damageTexts.size <= MAX_SNAPSHOT_DAMAGE_TEXTS)
+                        require(ship.beams.size <= MAX_SNAPSHOT_BEAMS)
                         out.writeLong(ship.id)
                         out.writeString(ship.blueprintId)
                         out.writeFloat(ship.hull)
@@ -489,10 +644,22 @@ object CoopFrameCodec {
                         out.writeBoolean(ship.canChargeFtl)
                         out.writeShort(ship.rooms.size)
                         ship.rooms.forEach { room ->
+                            require(room.fires.size <= MAX_SNAPSHOT_CELL_EFFECTS)
+                            require(room.breaches.size <= MAX_SNAPSHOT_CELL_EFFECTS)
                             out.writeLong(room.id)
                             out.writeInt(room.localRoomId)
                             out.writeLong(room.systemId ?: 0L)
                             out.writeFloat(room.oxygen)
+                            out.writeByte(room.fires.size)
+                            room.fires.forEach {
+                                out.writeInt(it.slot)
+                                out.writeFloat(it.health)
+                            }
+                            out.writeByte(room.breaches.size)
+                            room.breaches.forEach {
+                                out.writeInt(it.slot)
+                                out.writeFloat(it.health)
+                            }
                         }
                         out.writeShort(ship.doors.size)
                         ship.doors.forEach { door ->
@@ -523,6 +690,8 @@ object CoopFrameCodec {
                             out.writeFloat(weapon.chargeProgress)
                             out.writeLong(weapon.targetRoomId ?: 0L)
                             out.writeBoolean(weapon.autofire)
+                            out.writeBoolean(weapon.firing)
+                            out.writeFloat(weapon.firingProgress)
                         }
                         out.writeShort(ship.crew.size)
                         ship.crew.forEach { crew ->
@@ -538,7 +707,116 @@ object CoopFrameCodec {
                             out.writeInt(crew.targetRoomId ?: -1)
                             out.writeInt(crew.targetX)
                             out.writeInt(crew.targetY)
+                            require(crew.skillProgress.size == Skill.entries.size)
+                            require(crew.skillProgress.all { it.isFinite() && it in 0f..1f })
+                            crew.skillProgress.forEach(out::writeFloat)
                         }
+                        out.writeShort(ship.projectiles.size)
+                        ship.projectiles.forEach { projectile ->
+                            out.writeLong(projectile.id)
+                            out.writeByte(projectile.visual.ordinal)
+                            out.writeString(projectile.animationId)
+                            out.writeString(projectile.imagePath)
+                            out.writeFloat(projectile.x)
+                            out.writeFloat(projectile.y)
+                            out.writeFloat(projectile.velocityX)
+                            out.writeFloat(projectile.velocityY)
+                            out.writeFloat(projectile.targetX)
+                            out.writeFloat(projectile.targetY)
+                            out.writeFloat(projectile.rotation)
+                            out.writeFloat(projectile.drawScale)
+                            out.writeBoolean(projectile.drawUnderShip)
+                            out.writeFloat(projectile.animationTime)
+                            out.writeInt(projectile.state)
+                        }
+                        out.writeByte(ship.drones.size)
+                        ship.drones.forEach { drone ->
+                            out.writeLong(drone.id)
+                            out.writeLong(drone.ownerShipId)
+                            out.writeString(drone.blueprintId)
+                            out.writeFloat(drone.x)
+                            out.writeFloat(drone.y)
+                            out.writeFloat(drone.velocityX)
+                            out.writeFloat(drone.velocityY)
+                            out.writeFloat(drone.rotation)
+                            out.writeBoolean(drone.powered)
+                            out.writeBoolean(drone.running)
+                            out.writeBoolean(drone.stunned)
+                            out.writeBoolean(drone.paused)
+                            out.writeFloat(drone.chargeProgress)
+                            out.writeFloat(drone.animationProgress)
+                            out.writeFloat(drone.aimAngle)
+                            out.writeInt(drone.copyIndex)
+                            out.writeByte(drone.pathKind.ordinal)
+                            out.writeFloat(drone.pathX)
+                            out.writeFloat(drone.pathY)
+                            out.writeFloat(drone.pathSpeed)
+                            out.writeFloat(drone.pathState)
+                            out.writeFloat(drone.pathStopX)
+                            out.writeFloat(drone.pathStopY)
+                            out.writeFloat(drone.pathPauseTime)
+                        }
+                        out.writeByte(ship.interiorDrones.size)
+                        ship.interiorDrones.forEach { drone ->
+                            out.writeLong(drone.id)
+                            out.writeLong(drone.ownerShipId ?: 0L)
+                            out.writeString(drone.blueprintId)
+                            out.writeString(drone.lookId)
+                            out.writeInt(drone.roomId)
+                            out.writeFloat(drone.health)
+                            out.writeBoolean(drone.dead)
+                            out.writeFloat(drone.pixelX)
+                            out.writeFloat(drone.pixelY)
+                            out.writeInt(drone.targetRoomId ?: -1)
+                            out.writeInt(drone.targetX)
+                            out.writeInt(drone.targetY)
+                            out.writeBoolean(drone.running)
+                            out.writeBoolean(drone.intruder)
+                            out.writeInt(drone.scale)
+                            out.writeInt(drone.copyIndex)
+                            out.writeFloat(drone.movementSpeed)
+                        }
+                        out.writeByte(ship.floatingAnimations.size)
+                        ship.floatingAnimations.forEach { animation ->
+                            out.writeLong(animation.id)
+                            out.writeString(animation.animationId)
+                            out.writeInt(animation.x)
+                            out.writeInt(animation.y)
+                            out.writeFloat(animation.timer)
+                            out.writeFloat(animation.scaling)
+                        }
+                        out.writeByte(ship.damageTexts.size)
+                        ship.damageTexts.forEach { text ->
+                            out.writeLong(text.id)
+                            out.writeString(text.imageName)
+                            out.writeFloat(text.x)
+                            out.writeFloat(text.y)
+                            out.writeFloat(text.timer)
+                            out.writeInt(text.colourR)
+                            out.writeInt(text.colourG)
+                            out.writeInt(text.colourB)
+                        }
+                        out.writeByte(ship.beams.size)
+                        ship.beams.forEach { beam ->
+                            out.writeLong(beam.id)
+                            out.writeString(beam.blueprintId)
+                            out.writeInt(beam.ownerWeaponSlot)
+                            out.writeLong(beam.droneId)
+                            out.writeInt(beam.startX)
+                            out.writeInt(beam.startY)
+                            out.writeInt(beam.originX)
+                            out.writeInt(beam.originY)
+                            out.writeFloat(beam.angle)
+                            out.writeInt(beam.length)
+                            out.writeFloat(beam.attackTimer)
+                            out.writeFloat(beam.preFireDuration)
+                            out.writeFloat(beam.fireDuration)
+                            out.writeFloat(beam.contactTimer)
+                            out.writeBoolean(beam.beamOn)
+                        }
+                        out.writeInt(ship.superShield)
+                        out.writeInt(ship.maxSuperShield)
+                        out.writeFloat(ship.shieldFlash)
                     }
                     out.writeBoolean(message.campaignMap != null)
                     message.campaignMap?.let { map ->
@@ -879,7 +1157,16 @@ object CoopFrameCodec {
                         val roomId = input.readLong()
                         val localRoomId = input.readInt()
                         val systemId = input.readLong().takeIf { it != 0L }
-                        SnapshotRoom(roomId, localRoomId, systemId, input.readFloat())
+                        val oxygen = input.readFloat()
+                        val fireCount = input.readUnsignedByte()
+                        if (fireCount > MAX_SNAPSHOT_CELL_EFFECTS)
+                            throw IOException("Too many fires in room snapshot")
+                        val fires = List(fireCount) { SnapshotCellEffect(input.readInt(), input.readFloat()) }
+                        val breachCount = input.readUnsignedByte()
+                        if (breachCount > MAX_SNAPSHOT_CELL_EFFECTS)
+                            throw IOException("Too many breaches in room snapshot")
+                        val breaches = List(breachCount) { SnapshotCellEffect(input.readInt(), input.readFloat()) }
+                        SnapshotRoom(roomId, localRoomId, systemId, oxygen, fires, breaches)
                     }
                     val doorCount = input.readUnsignedShort()
                     if (doorCount > MAX_SNAPSHOT_DOORS)
@@ -918,6 +1205,8 @@ object CoopFrameCodec {
                             input.readFloat(),
                             input.readLong().takeIf { it != 0L },
                             input.readBoolean(),
+                            input.readBoolean(),
+                            input.readFloat(),
                         )
                     }
                     val crewCount = input.readUnsignedShort()
@@ -926,12 +1215,103 @@ object CoopFrameCodec {
                     val crew = List(crewCount) {
                         val crewId = input.readLong()
                         val ownerShipId = input.readLong().takeIf { it != 0L }
+                        val roomId = input.readInt()
+                        val name = input.readString()
+                        val race = input.readString()
+                        val health = input.readFloat()
+                        val dead = input.readBoolean()
+                        val pixelX = input.readFloat()
+                        val pixelY = input.readFloat()
+                        val targetRoomId = input.readInt().takeIf { it >= 0 }
+                        val targetX = input.readInt()
+                        val targetY = input.readInt()
+                        val skillProgress = List(Skill.entries.size) {
+                            val progress = input.readFloat()
+                            if (!progress.isFinite() || progress !in 0f..1f)
+                                throw IOException("Invalid crew skill progress")
+                            progress
+                        }
                         SnapshotCrew(
                             crewId,
                             ownerShipId,
+                            roomId,
+                            name,
+                            race,
+                            health,
+                            dead,
+                            pixelX,
+                            pixelY,
+                            targetRoomId,
+                            targetX,
+                            targetY,
+                            skillProgress,
+                        )
+                    }
+                    val projectileCount = input.readUnsignedShort()
+                    if (projectileCount > MAX_SNAPSHOT_PROJECTILES)
+                        throw IOException("Too many projectiles in ship snapshot")
+                    val projectiles = List(projectileCount) {
+                        SnapshotProjectile(
+                            input.readLong(),
+                            SnapshotProjectileVisual.entries.getOrNull(input.readUnsignedByte())
+                                ?: throw IOException("Unknown projectile visual"),
+                            input.readString(),
+                            input.readString(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readBoolean(),
+                            input.readFloat(),
                             input.readInt(),
+                        )
+                    }
+                    val droneCount = input.readUnsignedByte()
+                    if (droneCount > MAX_SNAPSHOT_DRONES)
+                        throw IOException("Too many drones in ship snapshot")
+                    val drones = List(droneCount) {
+                        SnapshotDrone(
+                            input.readLong(),
+                            input.readLong(),
+                            input.readString(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readBoolean(),
+                            input.readBoolean(),
+                            input.readBoolean(),
+                            input.readBoolean(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readInt(),
+                            SnapshotDronePathKind.entries.getOrNull(input.readUnsignedByte())
+                                ?: throw IOException("Unknown drone path kind"),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                        )
+                    }
+                    val interiorDroneCount = input.readUnsignedByte()
+                    if (interiorDroneCount > MAX_SNAPSHOT_DRONES)
+                        throw IOException("Too many interior drones in ship snapshot")
+                    val interiorDrones = List(interiorDroneCount) {
+                        SnapshotInteriorDrone(
+                            input.readLong(),
+                            input.readLong().takeIf { it != 0L },
                             input.readString(),
                             input.readString(),
+                            input.readInt(),
                             input.readFloat(),
                             input.readBoolean(),
                             input.readFloat(),
@@ -939,11 +1319,70 @@ object CoopFrameCodec {
                             input.readInt().takeIf { it >= 0 },
                             input.readInt(),
                             input.readInt(),
+                            input.readBoolean(),
+                            input.readBoolean(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readFloat(),
+                        )
+                    }
+                    val animationCount = input.readUnsignedByte()
+                    if (animationCount > MAX_SNAPSHOT_ANIMATIONS)
+                        throw IOException("Too many floating animations in ship snapshot")
+                    val floatingAnimations = List(animationCount) {
+                        SnapshotFloatingAnimation(
+                            input.readLong(),
+                            input.readString(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readFloat(),
+                            input.readFloat(),
+                        )
+                    }
+                    val damageTextCount = input.readUnsignedByte()
+                    if (damageTextCount > MAX_SNAPSHOT_DAMAGE_TEXTS)
+                        throw IOException("Too many damage texts in ship snapshot")
+                    val damageTexts = List(damageTextCount) {
+                        SnapshotDamageText(
+                            input.readLong(),
+                            input.readString(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readInt(),
+                        )
+                    }
+                    val beamCount = input.readUnsignedByte()
+                    if (beamCount > MAX_SNAPSHOT_BEAMS)
+                        throw IOException("Too many beams in ship snapshot")
+                    val beams = List(beamCount) {
+                        SnapshotBeam(
+                            input.readLong(),
+                            input.readString(),
+                            input.readInt(),
+                            input.readLong(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readFloat(),
+                            input.readInt(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readFloat(),
+                            input.readBoolean(),
                         )
                     }
                     SnapshotShip(
                         id, blueprintId, hull, maxHull, hostile, ally, rooms, doors, systems, crew,
                         reactorPower, weapons, ownerSeatId, ftlChargeProgress, ftlReady, canChargeFtl,
+                        projectiles, drones, interiorDrones, floatingAnimations, damageTexts, beams,
+                        input.readInt(),
+                        input.readInt(),
+                        input.readFloat(),
                     )
                 }
                 val campaignMap = if (input.readBoolean()) {

@@ -14,6 +14,9 @@ import xyz.znix.xftl.weapons.DroneBlueprint
 class HullRepairDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
     override val flightController = CombatFlightController(this)
 
+    override val coopPaused: Boolean get() = flightController.paused
+    override val coopAnimationProgress: Float get() = animationProgress
+
     private lateinit var offImage: Image
     private lateinit var onImage: Image
 

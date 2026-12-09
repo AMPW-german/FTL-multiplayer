@@ -2,14 +2,29 @@ package xyz.znix.xftl.coop.client
 
 import xyz.znix.xftl.Constants
 import xyz.znix.xftl.Ship
+import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.SnapshotCrew
+import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotDoor
 import xyz.znix.xftl.coop.protocol.SnapshotShip
+import xyz.znix.xftl.coop.protocol.SnapshotSystem
+import xyz.znix.xftl.coop.protocol.SnapshotWeapon
+import xyz.znix.xftl.coop.protocol.SnapshotBeam
+import xyz.znix.xftl.coop.protocol.SnapshotDrone
+import xyz.znix.xftl.coop.protocol.SnapshotDronePathKind
+import xyz.znix.xftl.coop.protocol.SnapshotFloatingAnimation
+import xyz.znix.xftl.coop.protocol.SnapshotInteriorDrone
+import xyz.znix.xftl.coop.protocol.SnapshotProjectile
+import xyz.znix.xftl.coop.protocol.SnapshotProjectileVisual
+import xyz.znix.xftl.coop.protocol.SnapshotDamageText
 import xyz.znix.xftl.crew.CrewBlueprint
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.crew.LivingCrewInfo
+import xyz.znix.xftl.crew.AbstractCrew
+import xyz.znix.xftl.drones.AbstractExternalDrone
+import xyz.znix.xftl.drones.DroneFlightController
 import xyz.znix.xftl.game.Buttons
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.MainGame
@@ -18,15 +33,57 @@ import xyz.znix.xftl.layout.Door
 import xyz.znix.xftl.layout.Room
 import xyz.znix.xftl.math.ConstPoint
 import xyz.znix.xftl.math.RoomPoint
+import xyz.znix.xftl.math.FPoint
+import xyz.znix.xftl.math.MutFPoint
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.Shields
 import xyz.znix.xftl.systems.SelectedTarget
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
+import xyz.znix.xftl.weapons.IProjectile
+import xyz.znix.xftl.weapons.DroneBlueprint
+import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.f
+import xyz.znix.xftl.layout.BreachInstance
+import xyz.znix.xftl.layout.FireInstance
+import org.jdom2.Element
+import xyz.znix.xftl.savegame.ObjectRefs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.math.max
+
+internal fun syncCoopProjectionPowerState(
+    ship: Ship,
+    systemSnapshots: List<SnapshotSystem>,
+    weaponSnapshots: List<SnapshotWeapon>,
+) {
+    val systems = ship.systems.filterIsInstance<MainSystem>()
+    systemSnapshots.forEachIndexed { index, systemSnapshot ->
+        val system = systems.getOrNull(index) ?: return@forEachIndexed
+        if (system.codename == systemSnapshot.name) {
+            system.energyLevels = systemSnapshot.maximumPower
+            system.setCoopProjectionPower(systemSnapshot.selectedPower)
+            (system as? Shields)?.setCoopProjectionState(
+                systemSnapshot.activeShieldLayers ?: 0,
+                systemSnapshot.shieldRechargeTimer ?: 0f,
+            )
+        }
+    }
+    for (weaponSnapshot in weaponSnapshots) {
+        val weapon = ship.hardpoints.getOrNull(weaponSnapshot.slot)?.weapon ?: continue
+        weapon.setCoopProjectionState(weaponSnapshot.powered, weaponSnapshot.chargeProgress)
+        weapon.setCoopProjectionFiringState(weaponSnapshot.firing, weaponSnapshot.firingProgress)
+    }
+    // Recalculate the reserve after installing the authoritative
+    // distribution, so the stock reactor meter matches it.
+    ship.updateAvailablePower()
+}
 
 /**
  * Server-authoritative co-op battle. The stock single-player scene renders the
@@ -76,6 +133,7 @@ class CoopBattleState(
     override fun update(container: GameContainer, delta: Float) {
         mouseX = container.input.mouseX
         mouseY = container.input.mouseY
+        scene.shipUI.autofireModifierHeld = scene.isHotkeyHeld(VanillaHotkeys.WEAPON_AUTOFIRE_TARGET, container.input)
         scene.updateCoopPresentationClock(delta)
         session.update()
         session.rememberReconnect(main.profile)
@@ -107,10 +165,11 @@ class CoopBattleState(
         val presentationFrozen = session.pause?.tacticalPaused == true ||
                 session.pause?.reconnectHold == true ||
                 session.event?.presentation?.open == true
+        val localOwnerShipId = snapshot.ships.firstOrNull { it.ownerSeatId == session.seatId }?.id
         for (shipSnapshot in snapshot.ships) {
             seen += shipSnapshot.id
             val projection = projections.getOrPut(shipSnapshot.id) { ProjectionShip(shipSnapshot) }
-            projection.sync(shipSnapshot, shipSnapshot.ally || bestSensors >= 2)
+            projection.sync(shipSnapshot, shipSnapshot.ally || bestSensors >= 2, localOwnerShipId)
             if (!presentationFrozen)
                 projection.update(delta)
         }
@@ -118,6 +177,7 @@ class CoopBattleState(
         resolveCrewOwnership()
         applyFleetResources()
         applyWeaponSnapshots()
+        updateTargetingShips(snapshot)
 
         if (focusedShipId !in projections.keys) {
             focusedShipId = snapshot.ships.firstOrNull { it.ownerSeatId == session.seatId }?.id
@@ -168,7 +228,6 @@ class CoopBattleState(
         for (projection in projections.values) {
             for (weaponSnapshot in projection.snapshot.weapons) {
                 val weapon = projection.ship.hardpoints.getOrNull(weaponSnapshot.slot)?.weapon ?: continue
-                weapon.setCoopProjectionState(weaponSnapshot.powered, weaponSnapshot.chargeProgress)
                 val weapons = projection.ship.weaponsFor(weapon) ?: continue
                 val current = weapons.selectedTargets.getTarget(weaponSnapshot.slot)
                 val targetRoomId = weaponSnapshot.targetRoomId
@@ -186,6 +245,13 @@ class CoopBattleState(
                 weapons.selectedTargets.getTarget(weaponSnapshot.slot)?.autofire = weaponSnapshot.autofire
             }
         }
+    }
+
+    private fun updateTargetingShips(snapshot: CoopMessage.BattleSnapshot) {
+        val allied = snapshot.ships.filter { it.ally }.mapNotNull { projections[it.id]?.ship }
+        val remote = snapshot.ships.filter { it.ally && it.ownerSeatId != session.seatId }
+            .mapNotNull { projections[it.id]?.ship }
+        scene.setCoopTargetingShips(allied, remote)
     }
 
     private fun resolveCrewOwnership() {
@@ -614,6 +680,7 @@ class CoopBattleState(
         val systems: Map<Long, Int>,
         val systemLevels: Map<Long, Int>,
         val weapons: Map<Int, Boolean>,
+        val weaponAutofire: Map<Int, Boolean>,
         val doors: Map<Long, Boolean>,
         val reactorPower: Int,
         val scrap: Int,
@@ -641,13 +708,21 @@ class CoopBattleState(
         val weapons = projection.ship.hardpoints.mapIndexedNotNull { index, hardpoint ->
             hardpoint.weapon?.let { index to it.isPowered }
         }.toMap()
+        val weaponAutofire = projection.ship.hardpoints.mapIndexedNotNull { index, hardpoint ->
+            hardpoint.weapon?.let { weapon ->
+                index to (projection.ship.weaponsFor(weapon)?.selectedTargets?.getTarget(index)?.autofire == true)
+            }
+        }.toMap()
         val doors = projection.snapshot.doors.mapNotNull { snapshotDoor ->
             val door = projection.localDoor(snapshotDoor) ?: return@mapNotNull null
             if (door.group.first() !== door)
                 return@mapNotNull null
             snapshotDoor.id to door.isSetOpen
         }.toMap()
-        return ControlState(systems, systemLevels, weapons, doors, projection.ship.purchasedReactorPower, projection.ship.scrap)
+        return ControlState(
+            systems, systemLevels, weapons, weaponAutofire, doors,
+            projection.ship.purchasedReactorPower, projection.ship.scrap,
+        )
     }
 
     private fun sendControlChanges(projection: ProjectionShip, before: ControlState) {
@@ -696,6 +771,11 @@ class CoopBattleState(
             if (before.weapons[index] != weapon.isPowered) {
                 queueCommand(snap, index.toLong(), CoopCommandKind.SET_WEAPON_POWER, if (weapon.isPowered) 1L else 0L)
                 status = "Weapon power order pending"
+            }
+            val target = projection.ship.weaponsFor(weapon)?.selectedTargets?.getTarget(index) ?: return@forEachIndexed
+            if (before.weaponAutofire[index] != target.autofire) {
+                queueCommand(snap, index.toLong(), CoopCommandKind.SET_WEAPON_AUTO_FIRE, if (target.autofire) 1L else 0L)
+                status = "Weapon autofire order pending"
             }
         }
     }
@@ -781,7 +861,8 @@ class CoopBattleState(
         val roomEntityId = roomEntity(projection, targetRoom)
         val snap = session.snapshot
         if (weaponIndex != null && roomEntityId != null && snap != null && targetRoom.ship != scene.player) {
-            queueCommand(snap, weaponIndex.toLong(), CoopCommandKind.TARGET_ENEMY, roomEntityId)
+            val autofireFlag = if (scene.shipUI.coopAimingWithAutofire) COOP_TARGET_AUTOFIRE_FLAG else 0L
+            queueCommand(snap, weaponIndex.toLong(), CoopCommandKind.TARGET_ENEMY, roomEntityId or autofireFlag)
             status = "Weapon target order pending"
         }
         listener.roomClicked(targetRoom, main.gameContainer)
@@ -982,12 +1063,22 @@ class CoopBattleState(
         var snapshot: SnapshotShip = initial
             private set
         val crew = LinkedHashMap<Long, LivingCrew>()
+        val projectiles = LinkedHashMap<Long, CoopProjectileProjection>()
+        val externalDrones = LinkedHashMap<Long, CoopExternalDroneProjection>()
+        val interiorDrones = LinkedHashMap<Long, CoopInteriorDroneProjection>()
+        val floatingAnimations = LinkedHashMap<Long, Ship.FloatingAnimation>()
+        val damageTexts = LinkedHashMap<Long, Ship.DamageNumber>()
+        val beams = LinkedHashMap<Long, BeamBlueprint.BeamInstance>()
+        val beamDroneIds = HashMap<Long, Long>()
         val width: Int
         val height: Int
 
         init {
             ship.loadDefaultContents()
             ship.crew.clear()
+            ship.projectiles.clear()
+            ship.externalDrones.clear()
+            ship.animations.clear()
             val minX = ship.rooms.minOf { it.offsetX }
             val minY = ship.rooms.minOf { it.offsetY }
             val maxX = ship.rooms.maxOf { it.offsetX + it.width * 35 }
@@ -996,9 +1087,12 @@ class CoopBattleState(
             height = max(maxY - minY, ship.hullImage.height)
         }
 
-        fun sync(next: SnapshotShip, interiorVisible: Boolean) {
+        fun sync(next: SnapshotShip, interiorVisible: Boolean, localOwnerShipId: Long?) {
             snapshot = next
             ship.health = next.hull.toInt()
+            ship.coopMaxSuperShieldOverride = next.maxSuperShield
+            ship.superShield = next.superShield
+            ship.coopShieldFlash = next.shieldFlash
             ship.ftlChargeProgress = next.ftlChargeProgress.coerceIn(0f, 1f)
             ship.coopFtlReadyOverride = next.ftlReady
             ship.coopCanChargeFtlOverride = next.canChargeFtl
@@ -1007,7 +1101,10 @@ class CoopBattleState(
             val snapshotRooms = next.rooms.associateBy { it.localRoomId }
             ship.rooms.forEach { room ->
                 room.setCoopProjectionVision(interiorVisible)
-                snapshotRooms[room.id]?.let { room.oxygen = it.oxygen }
+                snapshotRooms[room.id]?.let { roomSnapshot ->
+                    room.oxygen = roomSnapshot.oxygen
+                    syncRoomEffects(room, roomSnapshot)
+                }
             }
             ship.updateCoopProjectionOxygen()
             for (doorSnapshot in next.doors) {
@@ -1015,27 +1112,16 @@ class CoopBattleState(
                 if (door.isSetOpen != doorSnapshot.open)
                     door.open = doorSnapshot.open
             }
-            val systems = ship.systems.filterIsInstance<MainSystem>()
-            next.systems.forEachIndexed { index, systemSnapshot ->
-                val system = systems.getOrNull(index) ?: return@forEachIndexed
-                if (system.codename == systemSnapshot.name) {
-                    system.energyLevels = systemSnapshot.maximumPower
-                    system.setCoopProjectionPower(systemSnapshot.selectedPower)
-                    (system as? Shields)?.setCoopProjectionState(
-                        systemSnapshot.activeShieldLayers ?: 0,
-                        systemSnapshot.shieldRechargeTimer ?: 0f,
-                    )
-                }
-            }
-            // Recalculate the reserve after installing the authoritative
-            // distribution, so the stock reactor meter matches it.
-            ship.updateAvailablePower()
+            syncCoopProjectionPowerState(ship, next.systems, next.weapons)
             val seen = HashSet<Long>()
             for (crewSnapshot in next.crew) {
                 seen += crewSnapshot.id
                 val room = ship.rooms.firstOrNull { it.id == crewSnapshot.roomId } ?: continue
                 val existing = crew[crewSnapshot.id]
                 val member = existing ?: spawnCrew(crewSnapshot, room).also { crew[crewSnapshot.id] = it }
+                val levelledUp = member.setCoopProjectionSkills(crewSnapshot.skillProgress, showLevelUp = existing != null)
+                if (levelledUp != null && crewSnapshot.ownerShipId != null && crewSnapshot.ownerShipId == localOwnerShipId)
+                    scene.sounds.getSampleOrWarn("levelup")?.play()
                 member.health = crewSnapshot.health
                 val targetRoom = crewSnapshot.targetRoomId?.let { targetId ->
                     ship.rooms.firstOrNull { it.id == targetId }
@@ -1049,6 +1135,209 @@ class CoopBattleState(
             crew.entries.removeIf { (id, member) ->
                 val remove = id !in seen
                 if (remove) member.removeFromShip()
+                remove
+            }
+            syncProjectiles(next.projectiles)
+            syncExternalDrones(next.drones)
+            syncInteriorDrones(next.interiorDrones)
+            syncFloatingAnimations(next.floatingAnimations)
+            syncDamageTexts(next.damageTexts)
+            syncBeams(next.beams)
+        }
+
+        private fun syncRoomEffects(room: Room, snapshot: SnapshotRoom) {
+            for ((slot, fire) in room.fires.withIndex().toList()) {
+                val wanted = snapshot.fires.firstOrNull { it.slot == slot }
+                if (wanted == null) {
+                    if (fire != null)
+                        room.fires[slot] = null
+                    continue
+                }
+                val instance = fire ?: FireInstance(room, slot).also { room.fires[slot] = it }
+                instance.health = wanted.health
+            }
+            for ((slot, breach) in room.breaches.withIndex().toList()) {
+                val wanted = snapshot.breaches.firstOrNull { it.slot == slot }
+                if (wanted == null) {
+                    if (breach != null)
+                        room.breaches[slot] = null
+                    continue
+                }
+                val instance = breach ?: BreachInstance(room, slot).also { room.breaches[slot] = it }
+                instance.health = wanted.health
+            }
+        }
+
+        private fun syncProjectiles(snapshots: List<SnapshotProjectile>) {
+            val seen = HashSet<Long>()
+            for (snapshot in snapshots) {
+                seen += snapshot.id
+                val projectile = projectiles[snapshot.id]
+                    ?: CoopProjectileProjection(snapshot).also {
+                        projectiles[snapshot.id] = it
+                        ship.projectiles += it
+                    }
+                projectile.sync(snapshot)
+            }
+            projectiles.entries.removeIf { (id, projectile) ->
+                val remove = id !in seen
+                if (remove)
+                    ship.projectiles.remove(projectile)
+                remove
+            }
+        }
+
+        private fun syncExternalDrones(snapshots: List<SnapshotDrone>) {
+            val seen = HashSet<Long>()
+            for (snapshot in snapshots) {
+                val blueprint = content.blueprintManager.getOrNull(snapshot.blueprintId) as? DroneBlueprint ?: continue
+                seen += snapshot.id
+                val drone = externalDrones[snapshot.id]
+                    ?: CoopExternalDroneProjection(blueprint).also {
+                        externalDrones[snapshot.id] = it
+                        ship.externalDrones += it
+                    }
+                drone.sync(snapshot)
+            }
+            externalDrones.entries.removeIf { (id, drone) ->
+                val remove = id !in seen
+                if (remove)
+                    ship.externalDrones.remove(drone)
+                remove
+            }
+        }
+
+        private fun syncInteriorDrones(snapshots: List<SnapshotInteriorDrone>) {
+            val seen = HashSet<Long>()
+            for (snapshot in snapshots) {
+                seen += snapshot.id
+                val room = ship.rooms.firstOrNull { it.id == snapshot.roomId } ?: continue
+                val existing = interiorDrones[snapshot.id]
+                val drone = existing ?: spawnInteriorDrone(snapshot, room).also { interiorDrones[snapshot.id] = it }
+                if (existing == null)
+                    drone.initialiseRunning(snapshot.running)
+                drone.running = snapshot.running
+                drone.intruder = snapshot.intruder
+                drone.droneScale = snapshot.scale.coerceAtLeast(1)
+                drone.projectionMovementSpeed = snapshot.movementSpeed
+                drone.health = snapshot.health
+                val targetRoom = snapshot.targetRoomId?.let { targetId ->
+                    ship.rooms.firstOrNull { it.id == targetId }
+                }
+                val target = targetRoom?.let { RoomPoint(it, snapshot.targetX, snapshot.targetY) }
+                drone.setCoopProjectionState(
+                    room, snapshot.pixelX, snapshot.pixelY, target,
+                    forcePosition = existing == null,
+                )
+            }
+            interiorDrones.entries.removeIf { (id, drone) ->
+                val remove = id !in seen
+                if (remove)
+                    drone.removeFromShip()
+                remove
+            }
+        }
+
+        private fun spawnInteriorDrone(snapshot: SnapshotInteriorDrone, room: Room): CoopInteriorDroneProjection {
+            val race = content.blueprintManager.getOrNull(snapshot.lookId) as? CrewBlueprint
+                ?: content.blueprintManager.getOrNull("battle") as? CrewBlueprint
+                ?: content.blueprintManager.get("human") as CrewBlueprint
+            val droneType = (content.blueprintManager.getOrNull(snapshot.blueprintId) as? DroneBlueprint)?.type
+            return CoopInteriorDroneProjection(race, snapshot.lookId, droneType, room).also {
+                it.isCoopProjection = true
+                ship.crew += it
+                it.jumpTo(RoomPoint(room, 0, 0))
+            }
+        }
+
+        private fun coopFloatingAnimationCap(animation: Ship.FloatingAnimation): Float =
+            (animation.spec.totalTime - 1f / 60f).coerceAtLeast(0f)
+
+        private fun syncFloatingAnimations(snapshots: List<SnapshotFloatingAnimation>) {
+            val seen = HashSet<Long>()
+            for (snapshot in snapshots) {
+                val spec = if (snapshot.animationId == FireInstance.SMOKE_ANIMATION.name) {
+                    FireInstance.SMOKE_ANIMATION
+                } else {
+                    scene.animations.animations[snapshot.animationId]
+                } ?: continue
+                seen += snapshot.id
+                val animation = floatingAnimations[snapshot.id]
+                    ?: Ship.FloatingAnimation(scene, spec, ConstPoint(snapshot.x, snapshot.y), snapshot.scaling).also {
+                        floatingAnimations[snapshot.id] = it
+                        ship.animations += it
+                    }
+                if (kotlin.math.abs(animation.coopTimer - snapshot.timer) > 0.2f)
+                    animation.coopTimer = snapshot.timer
+                animation.coopTimer = animation.coopTimer.coerceAtMost(coopFloatingAnimationCap(animation))
+            }
+            floatingAnimations.entries.removeIf { (id, animation) ->
+                val remove = id !in seen
+                if (remove)
+                    ship.animations.remove(animation)
+                remove
+            }
+        }
+
+        private fun syncDamageTexts(snapshots: List<SnapshotDamageText>) {
+            val seen = HashSet<Long>()
+            for (snapshot in snapshots) {
+                if (snapshot.imageName.isEmpty())
+                    continue
+                seen += snapshot.id
+                val colour = Colour(snapshot.colourR, snapshot.colourG, snapshot.colourB)
+                val number = damageTexts[snapshot.id]
+                    ?: ship.addCoopDamageNumber(
+                        snapshot.imageName, snapshot.x, snapshot.y, snapshot.timer, colour,
+                    ).also { damageTexts[snapshot.id] = it }
+                number.x = number.x * 0.75f + snapshot.x * 0.25f
+                number.y = number.y * 0.75f + snapshot.y * 0.25f
+                if (kotlin.math.abs(number.timer - snapshot.timer) > 0.2f)
+                    number.timer = snapshot.timer
+            }
+            damageTexts.entries.removeIf { (id, number) ->
+                val remove = id !in seen
+                if (remove)
+                    ship.removeCoopDamageNumber(number)
+                remove
+            }
+        }
+
+        private fun syncBeams(snapshots: List<SnapshotBeam>) {
+            val seen = HashSet<Long>()
+            for (snapshot in snapshots) {
+                val blueprint = content.blueprintManager.getOrNull(snapshot.blueprintId) as? BeamBlueprint ?: continue
+                seen += snapshot.id
+                val beam = beams[snapshot.id]
+                    ?: (blueprint.buildInstance(ship) as BeamBlueprint.BeamInstance).also {
+                        beams[snapshot.id] = it
+                    }
+                val drone = externalDrones[snapshot.droneId]
+                if (snapshot.droneId != 0L)
+                    beamDroneIds[snapshot.id] = snapshot.droneId
+                else
+                    beamDroneIds.remove(snapshot.id)
+                val originX = drone?.beamOriginX() ?: snapshot.originX
+                val originY = drone?.beamOriginY() ?: snapshot.originY
+                beam.setCoopProjectionBeamState(
+                    ship,
+                    snapshot.startX,
+                    snapshot.startY,
+                    originX,
+                    originY,
+                    snapshot.angle,
+                    snapshot.length,
+                    snapshot.attackTimer,
+                    snapshot.fireDuration,
+                    snapshot.contactTimer,
+                )
+            }
+            beams.entries.removeIf { (id, beam) ->
+                val remove = id !in seen
+                if (remove) {
+                    beam.clearCoopProjectionBeamState()
+                    beamDroneIds.remove(id)
+                }
                 remove
             }
         }
@@ -1069,7 +1358,671 @@ class CoopBattleState(
 
         fun update(dt: Float) {
             ship.doors.forEach { it.clearCoopProjectionOpenDemand() }
+            ship.hardpoints.forEach { it.weapon?.updateCoopProjectionWeaponState(dt) }
+            ship.updateCoopShieldFlash(dt)
+            if (ship.isDead)
+                ship.gibs.forEach { it.update(dt) }
             crew.values.forEach { it.updateCoopProjection(dt) }
+            interiorDrones.values.forEach { it.updateCoopProjection(dt) }
+            projectiles.values.forEach { it.update(dt, ship) }
+            externalDrones.values.forEach { it.updateProjection(dt) }
+            ship.rooms.forEach { room ->
+                room.fires.filterNotNull().forEach { it.updateCoopProjection(dt) }
+            }
+            floatingAnimations.values.forEach {
+                it.update(dt)
+                it.coopTimer = it.coopTimer.coerceAtMost(coopFloatingAnimationCap(it))
+            }
+            ship.updateCoopDamageNumbers(dt)
+            beams.forEach { (id, beam) ->
+                externalDrones[beamDroneIds[id]]?.let {
+                    beam.updateCoopProjectionOrigin(it.beamOriginX(), it.beamOriginY())
+                }
+                beam.updateCoopProjection(dt)
+            }
+        }
+
+        private inner class CoopProjectileProjection(initial: SnapshotProjectile) : IProjectile {
+            private val pos = MutFPoint(initial.x, initial.y)
+            private val vel = MutFPoint(initial.velocityX, initial.velocityY)
+            private var visual = initial.visual
+            private var animationId = initial.animationId
+            private var imagePath = initial.imagePath
+            private var animationTime = initial.animationTime
+            private var state = initial.state
+            private var rotation = initial.rotation
+            private var scale = initial.drawScale
+            private var animation: xyz.znix.xftl.FTLAnimation? = null
+            private var animationKey = ""
+            private var hackingFlashTimer = initial.animationTime
+
+            override val position: FPoint get() = pos
+            override val velocity: FPoint get() = vel
+            override var drawUnderShip: Boolean = initial.drawUnderShip
+            override val antiDroneBP: xyz.znix.xftl.weapons.AbstractWeaponBlueprint? get() = null
+            override val antiDroneExemption: Ship? get() = null
+            override val serialisationType: String get() = "coopProjection"
+
+            init {
+                updateAnimation(true)
+            }
+
+            fun sync(snapshot: SnapshotProjectile) {
+                visual = snapshot.visual
+                animationId = snapshot.animationId
+                imagePath = snapshot.imagePath
+                state = snapshot.state
+                rotation = snapshot.rotation
+                scale = snapshot.drawScale
+                drawUnderShip = snapshot.drawUnderShip
+                vel.xf = snapshot.velocityX
+                vel.yf = snapshot.velocityY
+
+                val errorX = snapshot.x - pos.xf
+                val errorY = snapshot.y - pos.yf
+                val error = hypot(errorX, errorY)
+                if (error > 48f) {
+                    pos.xf = snapshot.x
+                    pos.yf = snapshot.y
+                } else {
+                    pos.xf += errorX * 0.2f
+                    pos.yf += errorY * 0.2f
+                }
+
+                animationTime = when (visual) {
+                    SnapshotProjectileVisual.ASTEROID -> animationTime + wrapAngleDifference(snapshot.animationTime - animationTime) * 0.35f
+                    else -> if (kotlin.math.abs(animationTime - snapshot.animationTime) > 0.25f) snapshot.animationTime else animationTime
+                }
+                if (visual == SnapshotProjectileVisual.HACKING_DRONE)
+                    hackingFlashTimer = snapshot.animationTime
+                updateAnimation(false)
+                animation?.let {
+                    if (kotlin.math.abs(it.timer - snapshot.animationTime) > 0.25f)
+                        it.timer = snapshot.animationTime
+                }
+            }
+
+            private fun wrapAngleDifference(value: Float): Float {
+                val twoPi = (Math.PI * 2).toFloat()
+                var result = value % twoPi
+                if (result > Math.PI)
+                    result -= twoPi
+                if (result < -Math.PI)
+                    result += twoPi
+                return result
+            }
+
+            private fun updateAnimation(force: Boolean) {
+                val key = "$visual:$animationId:$state"
+                if (!force && key == animationKey)
+                    return
+                animationKey = key
+                animation = when (visual) {
+                    SnapshotProjectileVisual.FLAK -> scene.animations.animations[animationId]?.startLooping(scene)
+                    SnapshotProjectileVisual.BOMB -> scene.animations.animations[animationId]?.startSingle(scene, 0.5f, true)
+                    SnapshotProjectileVisual.HACKING_DRONE -> when (state) {
+                        0 -> scene.animations.animations["drone_hack_fly"]?.startLooping(scene)
+                        1 -> scene.animations.animations["drone_hack_land"]?.startSingle(scene)
+                        2 -> scene.animations.animations["drone_hack_extend"]?.startSingle(scene)
+                        else -> null
+                    }
+                    else -> null
+                }
+                animation?.timer = animationTime
+            }
+
+            override fun update(dt: Float, currentSpace: Ship) {
+                pos.xf += vel.xf * dt
+                pos.yf += vel.yf * dt
+                animation?.update(dt)
+                when (visual) {
+                    SnapshotProjectileVisual.ASTEROID -> animationTime += (160f / 360f * (Math.PI * 2).toFloat()) * dt
+                    SnapshotProjectileVisual.BOMB -> animationTime += dt * 0.5f
+                    SnapshotProjectileVisual.FLAK -> animationTime += dt
+                    SnapshotProjectileVisual.HACKING_DRONE -> hackingFlashTimer = (hackingFlashTimer + dt).rem(1f)
+                    else -> Unit
+                }
+            }
+
+            override fun render(g: Graphics, currentSpace: Ship) {
+                if (visual == SnapshotProjectileVisual.BOMB) {
+                    if (state != 0)
+                        return
+                    val bombAnimation = animation ?: return
+                    bombAnimation.draw(pos.xf - bombAnimation.width / 2f, pos.yf - bombAnimation.height / 2f)
+                    return
+                }
+
+                g.pushTransform()
+                g.translate(pos.xf, pos.yf)
+                g.rotate(0f, 0f, Math.toDegrees(rotation.toDouble()).toFloat())
+                if (scale != 1f)
+                    g.scale(scale, scale)
+
+                when (visual) {
+                    SnapshotProjectileVisual.LASER, SnapshotProjectileVisual.ASB -> {
+                        val sprite = scene.animations.animations[animationId]?.spriteAt(scene, 0)
+                        if (sprite != null)
+                            sprite.draw(-sprite.width / 2f, -sprite.height / 2f)
+                    }
+                    SnapshotProjectileVisual.MISSILE -> {
+                        val sprite = scene.animations.animations[animationId]?.spriteAt(scene, 0)
+                        if (sprite != null) {
+                            g.rotate(0f, 0f, 90f)
+                            sprite.draw(-sprite.width.f / 2, 0f)
+                        }
+                    }
+                    SnapshotProjectileVisual.FLAK -> {
+                        animation?.draw(-(animation!!.width / 2f), -(animation!!.height / 2f))
+                    }
+                    SnapshotProjectileVisual.ASTEROID -> {
+                        val image = scene.getImgIfExists(imagePath) ?: scene.getImg(Constants.MISSING_FILE_PATH)
+                        g.rotateRadians(0f, 0f, animationTime)
+                        image.draw(-image.width / 2f, -image.height / 2f)
+                    }
+                    SnapshotProjectileVisual.BOARDING_DRONE -> {
+                        val portrait = scene.animations.animations[animationId]?.spriteAt(scene, 0)
+                            ?: scene.getImg(Constants.MISSING_FILE_PATH)
+                        val thruster = scene.getImgIfExists(imagePath) ?: scene.getImg(Constants.MISSING_FILE_PATH)
+                        val offsetX = -portrait.width / 2f
+                        val offsetY = -portrait.height / 2f
+                        g.rotate(0f, 0f, 90f)
+                        portrait.draw(offsetX, offsetY)
+                        thruster.draw(offsetX, offsetY)
+                    }
+                    SnapshotProjectileVisual.HACKING_DRONE -> renderHackingProbe(g)
+                    else -> Unit
+                }
+
+                g.popTransform()
+            }
+
+            private fun renderHackingProbe(g: Graphics) {
+                val offImage = scene.getImg("img/ship/drones/drone_hack_base.png")
+                val onImage = scene.getImg("img/ship/drones/drone_hack_on.png")
+                val lightOverlay = scene.getImg("img/ship/drones/drone_hack_light1.png")
+                g.rotate(0f, 0f, 90f)
+                when (state) {
+                    0, 1, 2 -> animation?.draw(-(offImage.width / 2f), -6f)
+                    3 -> offImage.draw(-(offImage.width / 2f), -6f)
+                    else -> {
+                        onImage.draw(-(offImage.width / 2f), -6f)
+                        var alpha = hackingFlashTimer * 2f
+                        if (alpha > 1f)
+                            alpha = 2f - alpha
+                        lightOverlay.draw(-(offImage.width / 2f), -6f, Colour(1f, 1f, 1f, alpha))
+                    }
+                }
+            }
+
+            override fun hitOtherProjectile(currentSpace: Ship) {
+            }
+
+            override fun saveToXML(elem: Element, refs: ObjectRefs) {
+                error("Co-op projectile projections cannot be serialised")
+            }
+        }
+
+        private inner class CoopExternalDroneProjection(blueprint: DroneBlueprint) : AbstractExternalDrone(blueprint, false) {
+            override val flightController = ProjectionFlightController(this)
+            private var powered = false
+            private var running = false
+            private var stunned = false
+            private var paused = false
+            private var chargeProgress = 0f
+            private var animationProgress = 0f
+            private var aimAngle = 0f
+            private var pathKind = SnapshotDronePathKind.NONE
+            private var pathX = 0f
+            private var pathY = 0f
+            private var pathSpeed = 0f
+            private var pathState = 0f
+            private var pathStopX = 0f
+            private var pathStopY = 0f
+            private var pathPauseTime = 0f
+            private var stunRotation = 0f
+            private var stunAnimation: xyz.znix.xftl.FTLAnimation? = null
+
+            override val isStunned: Boolean get() = stunned
+
+            fun sync(snapshot: SnapshotDrone) {
+                powered = snapshot.powered
+                running = snapshot.running
+                stunned = snapshot.stunned
+                paused = snapshot.paused
+                chargeProgress = snapshot.chargeProgress
+                aimAngle = snapshot.aimAngle
+                flightController.velocitySet(snapshot.velocityX, snapshot.velocityY)
+                val errorX = snapshot.x - flightController.position.xf
+                val errorY = snapshot.y - flightController.position.yf
+                if (hypot(errorX, errorY) > 48f) {
+                    flightController.position.xf = snapshot.x
+                    flightController.position.yf = snapshot.y
+                } else {
+                    flightController.position.xf += errorX * 0.2f
+                    flightController.position.yf += errorY * 0.2f
+                }
+                flightController.rotation = correctedAngle(flightController.rotation, snapshot.rotation)
+                pathKind = snapshot.pathKind
+                pathX = snapshot.pathX
+                pathY = snapshot.pathY
+                pathSpeed = snapshot.pathSpeed
+                pathState = if (snapshot.pathKind == SnapshotDronePathKind.ORBIT)
+                    correctedAngle(pathState, snapshot.pathState)
+                else
+                    snapshot.pathState
+                pathStopX = snapshot.pathStopX
+                pathStopY = snapshot.pathStopY
+                pathPauseTime = snapshot.pathPauseTime
+                animationProgress = if (type.type == DroneBlueprint.DroneType.DEFENSE) {
+                    snapshot.animationProgress
+                } else if (kotlin.math.abs(animationProgress - snapshot.animationProgress) > 0.25f) {
+                    snapshot.animationProgress
+                } else {
+                    animationProgress
+                }
+            }
+
+            private fun correctedAngle(current: Float, authoritative: Float): Float {
+                val twoPi = (Math.PI * 2).toFloat()
+                var difference = (authoritative - current) % twoPi
+                if (difference > Math.PI)
+                    difference -= twoPi
+                if (difference < -Math.PI)
+                    difference += twoPi
+                return if (kotlin.math.abs(difference) > 1f) authoritative else current + difference * 0.35f
+            }
+
+            fun updateProjection(dt: Float) {
+                if (!stunned)
+                    flightController.update(dt)
+                if (type.type == DroneBlueprint.DroneType.SHIP_REPAIR && running && paused)
+                    animationProgress = (animationProgress + dt / 0.2f).rem(1f)
+                if (type.type == DroneBlueprint.DroneType.DEFENSE && animationProgress > 0f) {
+                    animationProgress += dt
+                    aimAngle = (aimAngle - (Math.PI * 2).toFloat() / 1.5f * dt).rem((Math.PI * 2).toFloat())
+                }
+                if (stunned) {
+                    stunRotation += Math.toRadians(480.0).toFloat() * dt
+                    if (stunAnimation == null || stunAnimation?.isStopped == true)
+                        stunAnimation = scene.animations.animations["stun_spark_big"]?.startSingle(scene)
+                    stunAnimation?.update(dt)
+                } else {
+                    stunRotation = 0f
+                    stunAnimation = null
+                }
+            }
+
+            fun beamOriginX(): Int = (flightController.position.xf + cos(flightController.rotation)).roundToInt()
+            fun beamOriginY(): Int = (flightController.position.yf + sin(flightController.rotation)).roundToInt()
+
+            override fun renderExternal(g: Graphics) {
+                g.pushTransform()
+                var x = flightController.position.xf
+                var y = flightController.position.yf
+                if (flightController.pixelAligned) {
+                    x = x.roundToInt().f
+                    y = y.roundToInt().f
+                }
+                val rotation = flightController.rotation + if (useCustomStunRotation) 0f else stunRotation
+                g.translate(x, y)
+                g.rotate(0f, 0f, Math.toDegrees(rotation.toDouble()).toFloat())
+                onRender(g)
+                g.popTransform()
+                if (stunned) {
+                    val frame = stunAnimation?.currentFrame
+                    frame?.draw(flightController.position.xf - 16f, flightController.position.yf - 16f)
+                }
+            }
+
+            override fun onInit() {
+            }
+
+            override fun onRender(g: Graphics) {
+                when (type.type) {
+                    DroneBlueprint.DroneType.COMBAT -> {
+                        val image = when {
+                            !running -> droneImage("_base", "_off", "_charged")
+                            paused -> droneImage("_charged", "_on", "_base")
+                            else -> droneImage("_on", "_charged", "_base")
+                        }
+                        drawCentred(image)
+                    }
+                    DroneBlueprint.DroneType.DEFENSE -> renderDefenceDrone(g)
+                    DroneBlueprint.DroneType.SHIP_REPAIR -> renderHullRepairDrone(g)
+                    DroneBlueprint.DroneType.SHIELD -> renderShieldDrone(g)
+                    else -> drawCentred(droneImage("_charged", "_on", "_base", "_off"))
+                }
+            }
+
+            private fun renderDefenceDrone(g: Graphics) {
+                drawCentred(droneImage(if (running) "_charged" else "_base", "_base"))
+                if (running) {
+                    val engine = scene.getImgIfExists("img/ship/drones/drone_engine.png")
+                    if (engine != null) {
+                        g.pushTransform()
+                        val movementAngle = kotlin.math.atan2(flightController.velocity.xf, flightController.velocity.yf)
+                        g.rotate(0f, 0f, Math.toDegrees(movementAngle.toDouble()).toFloat() + 90f)
+                        drawCentred(engine)
+                        g.popTransform()
+                    }
+                }
+                g.pushTransform()
+                g.rotate(0f, 0f, Math.toDegrees((aimAngle + stunRotation).toDouble()).toFloat())
+                drawCentred(droneImage(if (running) "_gun_on" else "_gun", "_gun"))
+                if (running)
+                    drawCentred(droneImage("_gun_charged", "_gun_on"), Colour(1f, 1f, 1f, chargeProgress))
+                g.popTransform()
+
+                if (running && animationProgress > 0f) {
+                    val scrambled = scene.getImgIfExists("img/effects/stun_computer.png") ?: return
+                    val frames = 7
+                    val frame = (animationProgress * 14f).toInt() % frames
+                    val size = scrambled.width / frames
+                    val half = size / 2f
+                    scrambled.draw(
+                        -half, -half, half, half,
+                        frame * size.f, 0f, (frame + 1) * size.f, scrambled.height.f,
+                    )
+                }
+            }
+
+            private fun renderHullRepairDrone(g: Graphics) {
+                if (running && paused) {
+                    val repairWave = scene.getImgIfExists("img/effects/drone_ship_repair_wave.png")
+                    if (repairWave != null) {
+                        val colour = Colour(Colour.white)
+                        val numSteps = 4
+                        for (i in 0 until numSteps) {
+                            val progress = i.f / numSteps + animationProgress / numSteps
+                            g.pushTransform()
+                            g.translate(0f, -100f * progress)
+                            g.scale(progress, progress)
+                            colour.a = 1f - progress
+                            g.rotate(0f, 0f, 90f)
+                            drawCentred(repairWave, colour)
+                            g.popTransform()
+                        }
+                    }
+                }
+                drawCentred(droneImage(if (running) "_on" else "_base", "_base"))
+            }
+
+            private fun renderShieldDrone(g: Graphics) {
+                if (!running) {
+                    drawCentred(droneImage("_off", "_base"))
+                    return
+                }
+                drawCentred(droneImage("_charged", "_on", "_base"))
+                if (chargeProgress > 0f)
+                    drawCentred(droneImage("_glow", "_charged"), Colour(1f, 1f, 1f, chargeProgress))
+            }
+
+            private fun droneImage(vararg suffixes: String): xyz.znix.xftl.rendering.Image {
+                val imageName = type.droneImage.orEmpty()
+                for (suffix in suffixes) {
+                    scene.getImgIfExists("img/ship/drones/$imageName$suffix.png")?.let { return it }
+                }
+                return scene.getImg(Constants.MISSING_FILE_PATH)
+            }
+
+            private inner class ProjectionFlightController(drone: AbstractExternalDrone) : DroneFlightController(drone) {
+                override val pixelAligned: Boolean get() = pathKind == SnapshotDronePathKind.ORBIT
+                private val vel = MutFPoint(0f, 0f)
+                override val velocity: FPoint get() = vel
+
+                fun velocitySet(x: Float, y: Float) {
+                    vel.xf = x
+                    vel.yf = y
+                }
+
+                override fun update(dt: Float) {
+                    when (pathKind) {
+                        SnapshotDronePathKind.ORBIT -> updateOrbit(dt)
+                        SnapshotDronePathKind.COMBAT -> updateCombat(dt)
+                        SnapshotDronePathKind.NONE -> {
+                            position.xf += velocity.xf * dt
+                            position.yf += velocity.yf * dt
+                        }
+                    }
+                }
+
+                private fun updateOrbit(dt: Float) {
+                    if (!powered) {
+                        coast(dt)
+                        return
+                    }
+                    if (pathPauseTime > 0f) {
+                        pathPauseTime = max(0f, pathPauseTime - dt)
+                        return
+                    }
+
+                    val targetShip = this@ProjectionShip.ship
+                    val a = targetShip.shieldHalfSize.x.f
+                    val b = targetShip.shieldHalfSize.y.f
+                    val tangentX = -a * sin(pathState)
+                    val tangentY = b * cos(pathState)
+                    val tangentLength = sqrt(tangentX * tangentX + tangentY * tangentY)
+                    if (tangentLength <= 0f)
+                        return
+                    val unitX = tangentX / tangentLength
+                    val unitY = tangentY / tangentLength
+                    vel.xf = unitX * pathSpeed
+                    vel.yf = unitY * pathSpeed
+
+                    val x = a * cos(pathState)
+                    val y = b * sin(pathState)
+                    val angleRate = if (kotlin.math.abs(x) > kotlin.math.abs(y)) {
+                        kotlin.math.abs(unitY / (b * sqrt((1f - y * y / (b * b)).coerceAtLeast(0.0001f))))
+                    } else {
+                        kotlin.math.abs(unitX / (a * sqrt((1f - x * x / (a * a)).coerceAtLeast(0.0001f))))
+                    }
+                    pathState = (pathState + angleRate * pathSpeed * dt).rem((Math.PI * 2).toFloat())
+                    rotation = 0f
+                    position.xf = targetShip.shieldOrigin.x.f + a * cos(pathState)
+                    position.yf = targetShip.shieldOrigin.y.f + b * sin(pathState)
+                }
+
+                private fun updateCombat(dt: Float) {
+                    if (paused) {
+                        pathState += dt
+                        val remaining = pathPauseTime - pathState
+                        if (remaining > 0f) {
+                            val speedMultiplier = remaining / 1.5f
+                            position.xf += vel.xf * dt * speedMultiplier
+                            position.yf += vel.yf * dt * speedMultiplier
+                        }
+                        return
+                    }
+                    if (!powered) {
+                        coast(dt)
+                        return
+                    }
+
+                    val deltaX = pathX - position.xf
+                    val deltaY = pathY - position.yf
+                    val distance = sqrt(deltaX * deltaX + deltaY * deltaY)
+                    if (distance <= 0.001f)
+                        return
+                    val finalRotation = angleFrom(pathX, pathY, pathStopX, pathStopY)
+                    if (distance <= dt * pathSpeed) {
+                        position.xf = pathX
+                        position.yf = pathY
+                        rotation = finalRotation
+                        vel.xf = 0f
+                        vel.yf = 0f
+                        return
+                    }
+
+                    val twoPi = (Math.PI * 2).toFloat()
+                    val deltaRotation = when {
+                        kotlin.math.abs(finalRotation - rotation) < Math.PI -> finalRotation - rotation
+                        finalRotation < rotation -> finalRotation + (twoPi - rotation)
+                        else -> -(rotation + (twoPi - finalRotation))
+                    }
+                    rotation += deltaRotation / distance * pathSpeed * dt
+                    val unitX = deltaX / distance
+                    val unitY = deltaY / distance
+                    vel.xf = unitX * pathSpeed
+                    vel.yf = unitY * pathSpeed
+                    position.xf += vel.xf * dt
+                    position.yf += vel.yf * dt
+                }
+
+                private fun coast(dt: Float) {
+                    position.xf += vel.xf * dt
+                    position.yf += vel.yf * dt
+                    val slowdownFactor = 0.1f * dt * 16
+                    vel *= 1f - slowdownFactor
+                    if (vel.fLength < 16f)
+                        vel.set(0f, 0f)
+                }
+
+                private fun angleFrom(atX: Float, atY: Float, toX: Float, toY: Float): Float {
+                    val twoPi = (Math.PI * 2).toFloat()
+                    var corrected = kotlin.math.atan2(toY - atY, toX - atX) + twoPi / 4f
+                    if (corrected < 0f)
+                        corrected += twoPi
+                    if (corrected > twoPi)
+                        corrected -= twoPi
+                    return corrected
+                }
+            }
+        }
+
+        private inner class CoopInteriorDroneProjection(
+            blueprint: CrewBlueprint,
+            private val look: String,
+            private val droneType: DroneBlueprint.DroneType?,
+            room: Room,
+        ) : AbstractCrew(blueprint, scene.animations, room, look) {
+            var running = true
+            var intruder = false
+            var droneScale = 1
+            var projectionMovementSpeed = BASE_MOVEMENT_SPEED
+            private var powerUpDuration = 0f
+            private var runningLastUpdate = true
+
+            fun initialiseRunning(value: Boolean) {
+                runningLastUpdate = value
+                updateAnimation()
+            }
+
+            override val mode: SlotType get() = if (intruder) SlotType.INTRUDER else SlotType.CREW
+            override val movementSpeed: Float get() = projectionMovementSpeed
+            override val maxHealth: Float get() = when (droneType) {
+                DroneBlueprint.DroneType.BATTLE, DroneBlueprint.DroneType.BOARDER -> 150f * droneScale * droneScale
+                else -> 100f
+            }
+            override val canManSystem: Boolean get() = false
+            override val canFight: Boolean get() = false
+            override val canRepair: Boolean get() = false
+            override val hasDyingAnimation: Boolean get() = false
+            override val suffocationMultiplier: Float get() = 0f
+            override val fireDamageMult: Float get() = 0f
+            override val cellsWide: Int get() = droneScale
+            override val providesPlayerVision: Boolean get() = false
+
+
+            override fun updateCoopProjection(dt: Float) {
+                if (running != runningLastUpdate) {
+                    powerUpDuration = if (running) {
+                        scene.animations.animations["${look}_power_up"]?.totalTime ?: 0f
+                    } else {
+                        0f
+                    }
+                    runningLastUpdate = running
+                    updateAnimation()
+                }
+
+                if (!running || powerUpDuration != 0f) {
+                    icon.update(dt)
+                    if (powerUpDuration != 0f && running) {
+                        powerUpDuration = (powerUpDuration - dt).coerceAtLeast(0f)
+                        if (powerUpDuration == 0f)
+                            updateAnimation()
+                    }
+                    return
+                }
+                super.updateCoopProjection(dt)
+            }
+
+            override fun updateAnimation() {
+                if (powerUpDuration != 0f) {
+                    scene.animations.animations["${look}_power_up"]?.let { icon = it.startSingle(scene) }
+                    return
+                }
+                if (!runningLastUpdate) {
+                    scene.animations.animations["${look}_power_down"]?.let { icon = it.startSingle(scene) }
+                    return
+                }
+                super.updateAnimation()
+            }
+
+            override fun drawImage(x0: Float, y0: Float, x1: Float, y1: Float, baseFrame: xyz.znix.xftl.rendering.Image, alpha: Float) {
+                val scaledX1 = x0 + (x1 - x0) * droneScale
+                val scaledY1 = y0 + (y1 - y0) * droneScale
+                val bigBase = bulwarkSheet("base")
+                if (droneScale == 1 || bigBase == null) {
+                    super.drawImage(x0, y0, scaledX1, scaledY1, baseFrame, alpha)
+                    if (runningLastUpdate && powerUpDuration == 0f)
+                        drawDroneLightLayer(x0, y0, scaledX1, scaledY1, baseFrame, alpha)
+                    return
+                }
+
+                val sheet = scene.getImg("img/people/${look}_base.png")
+                val frameX = (baseFrame.textureOffsetX - sheet.textureOffsetX) * droneScale
+                val frameY = (baseFrame.textureOffsetY - sheet.textureOffsetY) * droneScale
+                drawBulwarkFrame(bigBase, frameX, frameY, baseFrame, x0, y0, scaledX1, scaledY1, alpha)
+                if (runningLastUpdate && powerUpDuration == 0f)
+                    bulwarkSheet("layer1")?.let {
+                        drawBulwarkFrame(it, frameX, frameY, baseFrame, x0, y0, scaledX1, scaledY1, alpha)
+                    }
+            }
+
+            private fun drawDroneLightLayer(
+                x0: Float,
+                y0: Float,
+                x1: Float,
+                y1: Float,
+                baseFrame: xyz.znix.xftl.rendering.Image,
+                alpha: Float,
+            ) {
+                val base = scene.getImgIfExists("img/people/${look}_base.png") ?: return
+                val glow = scene.getImgIfExists("img/people/${look}_layer1.png") ?: return
+                val frameX = baseFrame.textureOffsetX - base.textureOffsetX
+                val frameY = baseFrame.textureOffsetY - base.textureOffsetY
+                if (frameX < 0 || frameY < 0 || frameX + baseFrame.width > glow.width || frameY + baseFrame.height > glow.height)
+                    return
+                val layer = glow.getSubImage(frameX, frameY, baseFrame.width, baseFrame.height)
+                layer.draw(x0, y0, x1, y1, 0f, 0f, layer.width.f, layer.height.f, alpha, Colour.white)
+            }
+
+            private fun bulwarkSheet(layer: String): xyz.znix.xftl.rendering.Image? {
+                val path = "img/people/xftl_bulwark_x${droneScale}_$layer.png"
+                if (droneScale == 1 || scene.content.datafile.getOrNull(path) == null)
+                    return null
+                return scene.getImg(path)
+            }
+
+            private fun drawBulwarkFrame(
+                sheet: xyz.znix.xftl.rendering.Image,
+                frameX: Int,
+                frameY: Int,
+                baseFrame: xyz.znix.xftl.rendering.Image,
+                x0: Float,
+                y0: Float,
+                x1: Float,
+                y1: Float,
+                alpha: Float,
+            ) {
+                val width = baseFrame.width * droneScale
+                val height = baseFrame.height * droneScale
+                if (frameX < 0 || frameY < 0 || frameX + width > sheet.width || frameY + height > sheet.height)
+                    return
+                val frame = sheet.getSubImage(frameX, frameY, width, height)
+                frame.draw(x0, y0, x1, y1, 0f, 0f, width.f, height.f, alpha, Colour.white)
+            }
         }
     }
 }

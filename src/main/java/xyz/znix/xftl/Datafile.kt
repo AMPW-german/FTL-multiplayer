@@ -1,8 +1,11 @@
 package xyz.znix.xftl
 
 import org.jdom2.Document
+import org.newdawn.slick.opengl.ImageData
+import org.newdawn.slick.opengl.ImageDataFactory
 import xyz.znix.xftl.game.MainGame
 import xyz.znix.xftl.modding.*
+import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Image
 import xyz.znix.xftl.rendering.TextureLoader
 import xyz.znix.xftl.sys.PackagedGame
@@ -16,6 +19,7 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
+import kotlin.math.roundToInt
 
 const val HEADER_SIZE = 16
 const val ENTRY_SIZE = 20
@@ -211,6 +215,13 @@ open class Datafile(
         return TextureLoader.loadImage(context, open(file), file.name)
     }
 
+    open fun readRecolouredImage(context: ResourceContext, file: FTLFile, colour: Colour): Image {
+        val imageData = ImageDataFactory.getImageDataFor(file.name)
+        imageData.loadImage(open(file), false, null)
+        recolourWarmPixels(imageData, colour)
+        return TextureLoader.loadImage(context, imageData)
+    }
+
     fun getAllFiles(): List<FTLFile> {
         return files.values.toList()
     }
@@ -255,3 +266,28 @@ open class Datafile(
         }
     }
 }
+
+private fun recolourWarmPixels(imageData: ImageData, colour: Colour) {
+    val bytesPerPixel = imageData.depth / 8
+    if (bytesPerPixel < 3)
+        return
+
+    val buffer = imageData.imageBufferData
+    val red = colourByte(colour.r)
+    val green = colourByte(colour.g)
+    val blue = colourByte(colour.b)
+    var offset = 0
+    while (offset + bytesPerPixel <= buffer.capacity()) {
+        val r = buffer.get(offset).toInt() and 0xff
+        val b = buffer.get(offset + 2).toInt() and 0xff
+        if (r > 180 && b < 140) {
+            buffer.put(offset, red)
+            buffer.put(offset + 1, green)
+            buffer.put(offset + 2, blue)
+        }
+        offset += bytesPerPixel
+    }
+}
+
+private fun colourByte(value: Float): Byte =
+    (value * 255).roundToInt().coerceIn(0, 255).toByte()

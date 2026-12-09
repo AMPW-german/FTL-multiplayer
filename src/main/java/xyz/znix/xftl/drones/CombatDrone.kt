@@ -16,6 +16,9 @@ import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 class CombatDrone(type: DroneBlueprint) : AbstractExternalDrone(type, true) {
     override val flightController = CombatFlightController(this)
 
+    override val coopPaused: Boolean get() = flightController.paused
+    val coopBeam: BeamBlueprint.BeamInstance? get() = (weapon as? BeamBlueprint.BeamInstance)?.takeIf { it.isFiring }
+
     private lateinit var offImage: Image
     private lateinit var onImage: Image
     private lateinit var chargedImage: Image

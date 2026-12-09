@@ -169,6 +169,7 @@ public class Constants {
     // An ally's window (see Opponent.ally): green, as the player's own UI's
     // powered systems are
     public static final Colour SHIP_BOX_ALLY = new Colour(0.7f, 1f, 0.7f);
+    public static final Colour COOP_REMOTE_TARGET_COLOUR = new Colour(120, 255, 120, 191);
     public static final Colour SHIP_BOX_TEXT_ALLY = new Colour(80, 116, 83);
     public static final Colour SHIP_STATUS_ALLY = SYS_ENERGY_ACTIVE;
     public static final Colour SHIP_STATUS_PLAIN = UI_SCRAP_TEXT_COLOUR;

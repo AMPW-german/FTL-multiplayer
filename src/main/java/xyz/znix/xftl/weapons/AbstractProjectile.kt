@@ -254,7 +254,7 @@ abstract class AbstractProjectile(
         // In the player's space, start just off the screen instead (see
         // speedMultiplier)
         var radius = ENTRY_RADIUS
-        if (targetShip == targetShip.sys.player) {
+        if (targetShip == targetShip.sys.player && targetShip.sys.headlessCoopPlayerShips.isEmpty()) {
             val screen = targetShip.sys.playerSpaceScreen.map { it.toFloat() }
             val toEdge = rayToEdge(ENTRY_CENTRE.x.f, ENTRY_CENTRE.y.f, cos(entryAngle), sin(entryAngle), screen)
             radius = max(radius, toEdge + OFF_SCREEN_MARGIN)
@@ -284,7 +284,7 @@ abstract class AbstractProjectile(
      * longer than to where vanilla FTL would have moved it to its target's.
      */
     private fun departureSpeedMultiplier(space: Ship): Float {
-        if (space != space.sys.player)
+        if (space != space.sys.player || space.sys.headlessCoopPlayerShips.isNotEmpty())
             return 1f
         val vanilla = VANILLA_SPACE_SIZE.toFloat()
         val dx = cos(rotation)
@@ -305,7 +305,7 @@ abstract class AbstractProjectile(
      */
     private fun spaceBounds(space: Ship): List<Float> {
         val vanilla = VANILLA_SPACE_SIZE.toFloat()
-        if (space != space.sys.player) {
+        if (space != space.sys.player || space.sys.headlessCoopPlayerShips.isNotEmpty()) {
             val right = max(vanilla, space.rooms.maxOf { it.offsetX + it.pixelWidth } + OFF_SCREEN_MARGIN.toFloat())
             val bottom = max(vanilla, space.rooms.maxOf { it.offsetY + it.pixelHeight } + OFF_SCREEN_MARGIN.toFloat())
             return listOf(-vanilla, -vanilla, right, bottom)
@@ -428,6 +428,13 @@ abstract class AbstractWeaponProjectile(val type: AbstractWeaponBlueprint, val t
     protected open val missDeadEnemies: Boolean get() = true
 
     override val serialisationType: String get() = SERIALISATION_TYPE
+
+    override val coopVisual: CoopProjectileVisual?
+        get() = when (type) {
+            is LaserBlueprint -> CoopProjectileVisual(CoopProjectileVisualKind.LASER, type.projectile.orEmpty())
+            is MissileBlueprint -> CoopProjectileVisual(CoopProjectileVisualKind.MISSILE, type.projectile.orEmpty())
+            else -> null
+        }
 
     /**
      * The default speed for this projectile, if it's not set in the blueprint.

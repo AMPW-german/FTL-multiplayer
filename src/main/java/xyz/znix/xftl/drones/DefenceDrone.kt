@@ -40,6 +40,11 @@ class DefenceDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
 
     private val typeCooldown = type.cooldown!! / 1000f
 
+    override val coopChargeProgress: Float
+        get() = max(0f, (typeCooldown - cooldown) / typeCooldown)
+    override val coopAimAngle: Float get() = aimAngle
+    override val coopAnimationProgress: Float get() = scrambledTime
+
     // Note: missiles and asteroids count as the same thing
     private val shootsAtMissiles: Boolean = type.defenceTarget != DRONES_TARGET
     private val shootsAtLasers: Boolean = type.defenceTarget == LASERS_TARGET || type.defenceTarget == OMNI_TARGET
@@ -482,6 +487,12 @@ class DefenceDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
         override val antiDroneExemption: Ship get() = ownerShip
 
         override val serialisationType: String get() = LASER_SERIALISATION_TYPE
+
+        override val coopVisual: xyz.znix.xftl.weapons.CoopProjectileVisual
+            get() = xyz.znix.xftl.weapons.CoopProjectileVisual(
+                xyz.znix.xftl.weapons.CoopProjectileVisualKind.LASER,
+                weapon.projectile.orEmpty(),
+            )
 
         override fun renderPreTranslated(g: Graphics) {
             sprite.draw(-sprite.width / 2f, -sprite.height / 2f)

@@ -19,6 +19,8 @@ import xyz.znix.xftl.sector.Beacon
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.AbstractWeaponProjectile
+import xyz.znix.xftl.weapons.CoopProjectileVisual
+import xyz.znix.xftl.weapons.CoopProjectileVisualKind
 import xyz.znix.xftl.weapons.MissileBlueprint
 import xyz.znix.xftl.weapons.ProjectileLoadCallback
 import kotlin.random.Random
@@ -242,6 +244,13 @@ class AsteroidProjectile(target: Room) : AbstractWeaponProjectile(TYPE, target) 
     override val antiDroneExemption: Ship? get() = null
 
     override val isMissileForDD: Boolean get() = true
+
+    override val coopVisual: CoopProjectileVisual
+        get() = CoopProjectileVisual(
+            CoopProjectileVisualKind.ASTEROID,
+            imagePath = "img/asteroids/asteroid$imageId.png",
+            animationTime = angle,
+        )
 
     // Asteroids can kill ships that have surrendered
     override val missDeadEnemies: Boolean get() = false
