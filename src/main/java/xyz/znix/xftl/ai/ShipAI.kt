@@ -168,7 +168,7 @@ class ShipAI(val ship: Ship, private val playerShip: Ship) {
             // A wingman just starts its FTL drive, without the escape
             // event, which is about "the enemy" (the main ship)
             if (ship.sys.enemy == ship)
-                ship.sys.shipUI?.showEventDialogue(ship.spec!!.escape!!.resolve(), Random.nextInt())
+                ship.sys.showEventDialogue(ship.spec!!.escape!!.resolve(), Random.nextInt())
             ship.escapeTimer = ship.spec!!.escapeTimer
         }
 

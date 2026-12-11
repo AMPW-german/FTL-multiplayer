@@ -22,6 +22,8 @@ import xyz.znix.xftl.coop.protocol.CoopFrameCodec
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.GiftedBlueprint
 import xyz.znix.xftl.coop.protocol.MAX_FRAME_BYTES
+import xyz.znix.xftl.coop.protocol.SnapshotPowerLevel
+import xyz.znix.xftl.coop.protocol.SnapshotShip
 import xyz.znix.xftl.coop.protocol.StoreOfferKind
 import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.crew.LivingCrew
@@ -38,6 +40,7 @@ import xyz.znix.xftl.sector.Choice
 import xyz.znix.xftl.sector.EventText
 import xyz.znix.xftl.sector.IEvent
 import xyz.znix.xftl.sector.GameMap
+import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.Shields
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
@@ -117,6 +120,50 @@ class HeadlessGameContentTest {
 
             assertEquals(augment.name, choice.req)
             assertTrue(window.checkReq(choice))
+        }
+    }
+
+    @Test
+    fun enemyEscapeOpensEventAndPublishesTimerAndJump() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use {
+            val state = InGameState(
+                null,
+                it.content,
+                it.content.blueprintManager.defaultPlayerShip,
+                Difficulty.NORMAL,
+                null,
+            )
+            val spec = state.eventManager.getShips().first { ship ->
+                ship.escape != null && ship.gotaway != null
+            }
+            state.startHeadlessBattle(spec.name, 1, 1234)
+            val runtime = HeadlessBattleRuntime(state)
+            val enemy = state.enemy!!
+            enemy.surrenderHealth = 0
+            enemy.escapeHealth = enemy.health
+
+            assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
+            assertNotNull(runtime.headlessEventState())
+            assertNotNull(enemy.escapeTimer)
+            val enemySnapshot = runtime.snapshot(1).ships.single { ship -> ship.hostile }
+            assertEquals(enemy.escapeTimer!!, enemySnapshot.escapeTimer!!, 0.001f)
+            assertEquals(0, runtime.advance(0.0))
+
+            var escapePages = 0
+            while (runtime.headlessEventState() != null && escapePages++ < 8) {
+                val escapeEvent = runtime.headlessEventState()!!.second
+                assertTrue(runtime.chooseHeadlessEventOption(escapeEvent.choices.first { choice -> choice.enabled }.choiceId))
+            }
+            assertNull(runtime.headlessEventState())
+            enemy.escapeTimer = 0.01f
+            assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
+
+            assertNull(state.opponentFor(enemy))
+            assertEquals(listOf(enemySnapshot.id), runtime.drainJumpedShipIds())
+            assertNotNull(runtime.headlessEventState())
         }
     }
 
@@ -210,21 +257,104 @@ class HeadlessGameContentTest {
             val upgradeable = state.player.systems.filterIsInstance<MainSystem>()[upgradeIndex]
             val upgradeEntity = player.systems[upgradeIndex].id
             val targetLevel = upgradeable.energyLevels + 1
+            val systemCost = upgradeable.blueprint.upgradeCost[upgradeable.energyLevels - 1]
+            val scrapBeforeSystemUpgrade = state.player.scrap
             val systemUpgrade = runtime.handleCommand(
                 1,
                 CoopMessage.Command(
-                    5, 1, upgradeEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, targetLevel.toLong()
+                    5, 1, upgradeEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, 1
                 ),
             )
             assertTrue(systemUpgrade.accepted)
             assertEquals(targetLevel, upgradeable.energyLevels)
+            assertEquals(scrapBeforeSystemUpgrade - systemCost, state.player.scrap)
+            val upgradedSnapshot = runtime.snapshot(1).ships.first()
+            assertEquals(1, upgradedSnapshot.systemUpgradeUndo.single { it.systemId == upgradeEntity }.count)
+
+            val subsystem = state.player.systems.first {
+                it !is MainSystem && it.energyLevels < it.blueprint.maxPower
+            }
+            val subsystemRoom = subsystem.room!!
+            val subsystemEntity = upgradedSnapshot.rooms.single { it.localRoomId == subsystemRoom.id }.systemId!!
+            val subsystemCost = subsystem.blueprint.upgradeCost[subsystem.energyLevels - 1]
+            val subsystemTargetLevel = subsystem.energyLevels + 1
+            val scrapBeforeSubsystemUpgrade = state.player.scrap
+            val subsystemUpgrade = runtime.handleCommand(
+                1,
+                CoopMessage.Command(30, 1, subsystemEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, 1),
+            )
+            assertTrue(subsystemUpgrade.accepted)
+            assertEquals(subsystemTargetLevel, subsystem.energyLevels)
+            assertEquals(scrapBeforeSubsystemUpgrade - subsystemCost, state.player.scrap)
+
+            val undoSubsystem = runtime.handleCommand(
+                1,
+                CoopMessage.Command(31, 1, subsystemEntity, 1, CoopCommandKind.UNDO_SYSTEM_UPGRADE, 1),
+            )
+            assertTrue(undoSubsystem.accepted)
+            assertEquals(subsystemTargetLevel - 1, subsystem.energyLevels)
+            assertEquals(scrapBeforeSubsystemUpgrade, state.player.scrap)
+            assertTrue(runtime.snapshot(1).ships.first().systemUpgradeUndo.none { it.systemId == subsystemEntity })
+
             val reactorBefore = state.player.purchasedReactorPower
+            val reactorCost = if (reactorBefore < 5) 30 else (reactorBefore / 5) * 5 + 15
+            val scrapBeforeReactorUpgrade = state.player.scrap
             val reactorUpgrade = runtime.handleCommand(
                 1,
                 CoopMessage.Command(6, 1, 0, 1, CoopCommandKind.UPGRADE_REACTOR, 1),
             )
             assertTrue(reactorUpgrade.accepted)
             assertEquals(reactorBefore + 1, state.player.purchasedReactorPower)
+            assertEquals(scrapBeforeReactorUpgrade - reactorCost, state.player.scrap)
+            assertEquals(1, runtime.snapshot(1).ships.first().reactorUpgradeUndo)
+
+            val undoReactor = runtime.handleCommand(
+                1,
+                CoopMessage.Command(32, 1, 0, 1, CoopCommandKind.UNDO_REACTOR_UPGRADE, 1),
+            )
+            assertTrue(undoReactor.accepted)
+            assertEquals(reactorBefore, state.player.purchasedReactorPower)
+            assertEquals(scrapBeforeReactorUpgrade, state.player.scrap)
+            assertEquals(0, runtime.snapshot(1).ships.first().reactorUpgradeUndo)
+
+            val commit = runtime.handleCommand(
+                1,
+                CoopMessage.Command(33, 1, 0, 1, CoopCommandKind.COMMIT_UPGRADES, 0),
+            )
+            assertTrue(commit.accepted)
+            assertTrue(runtime.snapshot(1).ships.first().systemUpgradeUndo.isEmpty())
+            val committedUndo = runtime.handleCommand(
+                1,
+                CoopMessage.Command(34, 1, upgradeEntity, 1, CoopCommandKind.UNDO_SYSTEM_UPGRADE, 1),
+            )
+            assertFalse(committedUndo.accepted)
+            assertEquals(targetLevel, upgradeable.energyLevels)
+
+            val originalSubsystemLevel = subsystem.energyLevels
+            subsystem.energyLevels = subsystem.blueprint.maxPower
+            val maxedUpgrade = runtime.handleCommand(
+                1,
+                CoopMessage.Command(35, 1, subsystemEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, 1),
+            )
+            assertFalse(maxedUpgrade.accepted)
+            subsystem.energyLevels = originalSubsystemLevel
+
+            val scrapBeforeRejection = state.player.scrap
+            state.player.scrap = 0
+            val unaffordableUpgrade = runtime.handleCommand(
+                1,
+                CoopMessage.Command(36, 1, subsystemEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, 1),
+            )
+            assertFalse(unaffordableUpgrade.accepted)
+            assertEquals(subsystemTargetLevel - 1, subsystem.energyLevels)
+            state.player.scrap = scrapBeforeRejection
+
+            val invalidIncrement = runtime.handleCommand(
+                1,
+                CoopMessage.Command(37, 1, subsystemEntity, 1, CoopCommandKind.UPGRADE_SYSTEM, 2),
+            )
+            assertFalse(invalidIncrement.accepted)
+            assertEquals(subsystemTargetLevel - 1, subsystem.energyLevels)
 
             val doorIndex = state.player.doors.indexOfFirst { it.isControllable }
             assertTrue(doorIndex >= 0)
@@ -318,6 +448,11 @@ class HeadlessGameContentTest {
             assertEquals(2, snapshot.ships.size)
             assertEquals(setOf(1, 2), snapshot.ships.mapNotNull { it.ownerSeatId }.toSet())
             assertTrue(snapshot.phase == "EVENT" || snapshot.phase == "CAMPAIGN")
+            val sector = runtime.game.currentBeacon.sector
+            assertEquals(
+                sector.dangerZoneCentre.x + Sector.DANGER_ZONE_RADIUS,
+                snapshot.campaignMap.currentFleetZoneX,
+            )
 
             val guest = runtime.shipForSeat(2)!!
             val primaryPower = runtime.game.player.systems.filterIsInstance<MainSystem>()
@@ -335,6 +470,11 @@ class HeadlessGameContentTest {
             }
             assertTrue(runtime.tick > 0)
             assertTrue(guestShields.activeShields > 0)
+
+            val questBeacon = sector.beacons.first { it != runtime.game.currentBeacon && !it.isExit && !it.visited }
+            questBeacon.hasQuest = true
+            val questIndex = sector.beacons.indexOf(questBeacon)
+            assertTrue(runtime.snapshot(1).campaignMap.beacons[questIndex].hasQuest)
         }
     }
 
@@ -416,46 +556,47 @@ class HeadlessGameContentTest {
 
                         assertEquals(4, snapshot.ships.size)
                         assertEquals("BATTLE", snapshot.phase)
+                        assertTrue(snapshot.environment!!.types.isNotEmpty())
                         val guestShip = snapshot.ships.first { it.ownerSeatId == 2 }
                         assertEquals(guestHull, guestShip.blueprintId)
                         val guestSystem = guestShip.systems.first()
                         host.send(
-                            CoopMessage.Command(
+                            redistributionCommand(
                                 1,
                                 snapshot.encounterId,
-                                guestSystem.id,
                                 started.revision,
-                                CoopCommandKind.SET_SYSTEM_POWER,
-                                guestSystem.selectedPower.toLong(),
+                                guestShip,
+                                guestSystem.id,
+                                guestSystem.selectedPower,
                             ),
                         )
                         assertFalse(host.receive<CoopMessage.CommandResult>().accepted)
-                        val system = snapshot.ships.first { it.ownerSeatId == 1 }.systems.first()
+                        val hostShip = snapshot.ships.first { it.ownerSeatId == 1 }
+                        val system = hostShip.systems.first()
                         host.send(
-                            CoopMessage.Command(
+                            redistributionCommand(
                                 2,
                                 snapshot.encounterId,
-                                system.id,
                                 started.revision,
-                                CoopCommandKind.SET_SYSTEM_POWER,
-                                system.selectedPower.toLong(),
+                                hostShip,
+                                system.id,
+                                system.selectedPower,
                             ),
                         )
                         assertTrue(host.receive<CoopMessage.CommandResult>().accepted)
                         guest.send(
-                            CoopMessage.Command(
+                            redistributionCommand(
                                 1,
                                 snapshot.encounterId,
-                                guestSystem.id,
                                 started.revision + 1,
-                                CoopCommandKind.SET_SYSTEM_POWER,
-                                guestSystem.selectedPower.toLong(),
+                                guestShip,
+                                guestSystem.id,
+                                guestSystem.selectedPower,
                             ),
                         )
                         val guestPowerResult = guest.receive<CoopMessage.CommandResult>()
                         assertTrue(guestPowerResult.accepted)
 
-                        val hostShip = snapshot.ships.first { it.ownerSeatId == 1 }
                         val door = hostShip.doors.first()
                         host.send(
                             CoopMessage.Command(
@@ -573,15 +714,16 @@ class HeadlessGameContentTest {
                     assertEquals("RESTORE_REJECTED", peers[4].receive<CoopMessage.Error>().code)
 
                     val systemIdsA = snapshotA.ships.flatMap { it.systems }.map { it.id }.toSet()
-                    val systemB = snapshotB.ships.flatMap { it.systems }.first { it.id !in systemIdsA }
+                    val shipB = snapshotB.ships.first { ship -> ship.systems.any { it.id !in systemIdsA } }
+                    val systemB = shipB.systems.first { it.id !in systemIdsA }
                     peers[0].send(
-                        CoopMessage.Command(
+                        redistributionCommand(
                             1,
                             snapshotB.encounterId,
-                            systemB.id,
                             snapshotA.revision,
-                            CoopCommandKind.SET_SYSTEM_POWER,
-                            systemB.selectedPower.toLong(),
+                            shipB,
+                            systemB.id,
+                            systemB.selectedPower,
                         ),
                     )
                     assertFalse(peers[0].receiveCommandResult().accepted)
@@ -869,6 +1011,346 @@ class HeadlessGameContentTest {
     }
 
     @Test
+    fun restorableCampaignsLoadLazilyAndOnlyActiveCampaignsConsumeCapacity() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val checkpointDirectory = temporary.root.toPath().resolve("lazy-checkpoints")
+            listOf("campaign-a" to 11L, "campaign-b" to 29L).forEach { (gameId, revision) ->
+                val runtime = loaded.createFleetRuntime(
+                    gameId,
+                    listOf(
+                        CoopSeatLoadout(1, loaded.defaultPlayerShipBlueprintId),
+                        CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId),
+                    ),
+                )
+                runtime.headlessEventState()?.second?.let { event ->
+                    check(runtime.chooseHeadlessEventOption(event.choices.first { it.enabled }.choiceId))
+                }
+                CoopCheckpointStore(
+                    checkpointDirectory.resolve("$gameId.coop.xml"),
+                    loaded.gameplayFingerprint,
+                ).save(
+                    runtime,
+                    gameId,
+                    listOf(CheckpointSeat(1, "$gameId-host"), CheckpointSeat(2, "$gameId-guest")),
+                    committedRevision = revision,
+                )
+            }
+
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = loaded.coopRuntimeFactory(),
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+                checkpointDirectory = checkpointDirectory,
+                maxConnections = 4,
+                maxSessions = 1,
+            ).use { server ->
+                server.start()
+                val first = connect(server.localPort)
+                val second = connect(server.localPort)
+                try {
+                    listOf(first, second).forEach {
+                        it.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        it.receive<CoopMessage.HelloAccepted>()
+                    }
+
+                    second.send(CoopMessage.RestoreSeatClaim("campaign-b", "wrong-name"))
+                    assertEquals("RESTORE_REJECTED", second.receive<CoopMessage.Error>().code)
+
+                    first.send(CoopMessage.RestoreSeatClaim("campaign-a", "campaign-a-host"))
+                    assertEquals("campaign-a", first.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>().gameId)
+                    first.receiveIgnoringSessionNoise<CoopMessage.CheckpointNotice>()
+                    first.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
+
+                    second.send(CoopMessage.RestoreSeatClaim("campaign-b", "campaign-b-host"))
+                    assertEquals("SERVER_FULL", second.receive<CoopMessage.Error>().code)
+
+                    first.send(CoopMessage.LeaveGame)
+                    val saved = first.receiveIgnoringSessionNoise<CoopMessage.LeaveGameResult>()
+                    assertTrue(saved.accepted)
+                    assertTrue(saved.hostSaved)
+
+                    second.send(CoopMessage.RestoreSeatClaim("campaign-b", "campaign-b-host"))
+                    assertEquals("campaign-b", second.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>().gameId)
+                } finally {
+                    first.close()
+                    second.close()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun departedSeatsAreExcludedWhenTheHostSavesAndTheContinuationIsReclaimed() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            var runtime: HeadlessBattleRuntime? = null
+            val runtimeFactory = safeCampaignRuntimeFactory(loaded) { runtime = it }
+            val checkpointDirectory = temporary.root.toPath().resolve("leave-checkpoints")
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = runtimeFactory,
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+                checkpointDirectory = checkpointDirectory,
+                maxConnections = 6,
+            ).use { server ->
+                server.start()
+                val host = connect(server.localPort)
+                val second = connect(server.localPort)
+                val third = connect(server.localPort)
+                try {
+                    listOf(host, second, third).forEach {
+                        it.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        it.receive<CoopMessage.HelloAccepted>()
+                    }
+                    host.send(CoopMessage.CreateLobby("host"))
+                    val lobby = host.receive<CoopMessage.LobbyCreated>()
+                    host.receiveCampaignLobbyState()
+                    second.send(CoopMessage.JoinLobby(lobby.inviteCode, "second"))
+                    second.receive<CoopMessage.LobbyJoined>()
+                    host.receiveCampaignLobbyState()
+                    second.receiveCampaignLobbyState()
+                    third.send(CoopMessage.JoinLobby(lobby.inviteCode, "third"))
+                    third.receive<CoopMessage.LobbyJoined>()
+                    host.receiveCampaignLobbyState()
+                    second.receiveCampaignLobbyState()
+                    third.receiveCampaignLobbyState()
+                    second.send(CoopMessage.SetReady(true))
+                    listOf(host, second, third).forEach { it.receiveCampaignLobbyState() }
+                    third.send(CoopMessage.SetReady(true))
+                    listOf(host, second, third).forEach { it.receiveCampaignLobbyState() }
+                    host.send(CoopMessage.StartLobby)
+                    listOf(host, second, third).forEach {
+                        it.receive<CoopMessage.GameStarted>()
+                        it.receiveCampaignLobbyState()
+                        it.receiveBattleSnapshot()
+                    }
+
+                    third.send(CoopMessage.LeaveGame)
+                    val leaveResult = third.receiveIgnoringSessionNoise<CoopMessage.LeaveGameResult>()
+                    assertTrue(leaveResult.accepted)
+                    assertFalse(leaveResult.hostSaved)
+                    assertEquals("LEFT_FLEET", leaveResult.reason)
+                    assertEquals(3, host.receiveIgnoringSessionNoise<CoopMessage.SeatDeparted>().seatId)
+                    assertEquals(3, second.receiveIgnoringSessionNoise<CoopMessage.SeatDeparted>().seatId)
+                    assertNull(runtime!!.shipForSeat(3))
+
+                    host.send(CoopMessage.LeaveGame)
+                    val saveResult = host.receiveIgnoringSessionNoise<CoopMessage.LeaveGameResult>()
+                    assertTrue(saveResult.accepted)
+                    assertTrue(saveResult.hostSaved)
+                    assertEquals(lobby.gameId, saveResult.continuationGameId)
+                    assertEquals("FLEET_SAVED", saveResult.reason)
+                    assertEquals("HOST_LEFT", second.receiveIgnoringSessionNoise<CoopMessage.SessionEnded>().reason)
+
+                    val checkpointPath = checkpointDirectory.resolve("${lobby.gameId}.coop.xml")
+                    assertTrue(Files.isRegularFile(checkpointPath))
+                    val saved = CoopCheckpointStore(checkpointPath, loaded.gameplayFingerprint).load(loaded.content)
+                    assertEquals(listOf(1, 2), saved.seats.map { it.seatId })
+                    assertEquals(1, saved.ownerSeatId)
+
+                    host.send(CoopMessage.RestoreSeatClaim(saveResult.continuationGameId, "host"))
+                    val hostSeat = host.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
+                    assertEquals(saveResult.continuationGameId, hostSeat.gameId)
+                    assertEquals(1, hostSeat.seatId)
+                    second.send(CoopMessage.RestoreSeatClaim(saveResult.continuationGameId, "second"))
+                    val secondSeat = second.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
+                    assertEquals(2, secondSeat.seatId)
+
+                    third.send(CoopMessage.RestoreSeatClaim(saveResult.continuationGameId, "third"))
+                    assertEquals("RESTORE_REJECTED", third.receiveIgnoringSessionNoise<CoopMessage.Error>().code)
+                } finally {
+                    listOf(host, second, third).forEach(TestPeer::close)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun hostCanLeaveDuringTheOpeningEventByRestoringTheInitialCheckpoint() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val checkpointDirectory = temporary.root.toPath().resolve("event-leave-checkpoints")
+            val delegate = loaded.coopRuntimeFactory()
+            var openingRuntime: HeadlessBattleRuntime? = null
+            val runtimeFactory = object : CoopRuntimeFactory {
+                override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                    delegate.create(gameId, seatCount).also { openingRuntime = it }
+
+                override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                    delegate.createFleet(gameId, seats).also { openingRuntime = it }
+
+                override fun createFleet(
+                    gameId: String,
+                    seats: List<CoopSeatLoadout>,
+                    difficulty: CoopDifficulty,
+                ): HeadlessBattleRuntime =
+                    delegate.createFleet(gameId, seats, difficulty).also { openingRuntime = it }
+
+                override fun restoreCheckpoint(file: Path, gameplayFingerprint: String): RestoredCheckpoint =
+                    delegate.restoreCheckpoint(file, gameplayFingerprint)
+            }
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = runtimeFactory,
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+                checkpointDirectory = checkpointDirectory,
+            ).use { server ->
+                server.start()
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        listOf(host, guest).forEach {
+                            it.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                            it.receive<CoopMessage.HelloAccepted>()
+                        }
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receiveCampaignLobbyState()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receiveCampaignLobbyState()
+                        guest.receiveCampaignLobbyState()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receiveCampaignLobbyState()
+                        guest.receiveCampaignLobbyState()
+                        host.send(CoopMessage.StartLobby)
+                        listOf(host, guest).forEach { it.receive<CoopMessage.GameStarted>() }
+                        val startedRevision = host.receiveCampaignLobbyState().revision
+                        guest.receiveCampaignLobbyState()
+                        host.receiveBattleSnapshot()
+                        guest.receiveBattleSnapshot()
+
+                        val checkpointPath = checkpointDirectory.resolve("${lobby.gameId}.coop.xml")
+                        assertTrue(Files.isRegularFile(checkpointPath))
+                        assertNotNull(openingRuntime?.headlessEventState())
+
+                        host.send(CoopMessage.LeaveGame)
+                        val result = host.receiveIgnoringSessionNoise<CoopMessage.LeaveGameResult>()
+                        assertTrue(result.accepted)
+                        assertTrue(result.hostSaved)
+                        assertEquals(lobby.gameId, result.continuationGameId)
+                        assertEquals("HOST_LEFT", guest.receiveIgnoringSessionNoise<CoopMessage.SessionEnded>().reason)
+
+                        val saved = CoopCheckpointStore(checkpointPath, loaded.gameplayFingerprint).load(loaded.content)
+                        assertEquals(startedRevision, saved.committedRevision)
+                        assertEquals(listOf(1, 2), saved.seats.map { it.seatId })
+                        assertNotNull(saved.initialEventSeed)
+                        assertNotNull(saved.createRuntime().headlessEventState())
+
+                        host.send(CoopMessage.RestoreSeatClaim(result.continuationGameId, "host"))
+                        val reclaimed = host.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
+                        assertEquals(result.continuationGameId, reclaimed.gameId)
+                        assertEquals(1, reclaimed.seatId)
+                        val notice = host.receiveIgnoringSessionNoise<CoopMessage.CheckpointNotice>()
+                        assertEquals(startedRevision, notice.committedRevision)
+                        host.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
+                        val restoredEvent = host.receiveIgnoringSessionNoise<CoopMessage.CampaignEventState>()
+                        assertTrue(restoredEvent.presentation.open)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun hostRestartReplacesTheRuntimeForEveryCaptainAndCheckpointsTheNewRun() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            var createdRuntimes = 0
+            var firstRuntime: HeadlessBattleRuntime? = null
+            var latestRuntime: HeadlessBattleRuntime? = null
+            val runtimeFactory = safeCampaignRuntimeFactory(loaded) { created ->
+                createdRuntimes++
+                if (firstRuntime == null)
+                    firstRuntime = created
+                latestRuntime = created
+            }
+            val checkpointDirectory = temporary.root.toPath().resolve("restart-checkpoints")
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = runtimeFactory,
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+                checkpointDirectory = checkpointDirectory,
+            ).use { server ->
+                server.start()
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        listOf(host, guest).forEach {
+                            it.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                            it.receive<CoopMessage.HelloAccepted>()
+                        }
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receiveCampaignLobbyState()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receiveCampaignLobbyState()
+                        guest.receiveCampaignLobbyState()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receiveCampaignLobbyState()
+                        guest.receiveCampaignLobbyState()
+                        host.send(CoopMessage.StartLobby)
+                        listOf(host, guest).forEach {
+                            it.receive<CoopMessage.GameStarted>()
+                            it.receiveCampaignLobbyState()
+                            it.receiveBattleSnapshot()
+                        }
+
+                        val checkpointPath = checkpointDirectory.resolve("${lobby.gameId}.coop.xml")
+                        CoopCheckpointStore(checkpointPath, loaded.gameplayFingerprint).save(
+                            firstRuntime!!,
+                            lobby.gameId,
+                            listOf(CheckpointSeat(1, "host"), CheckpointSeat(2, "guest")),
+                            committedRevision = 1,
+                        )
+                        assertTrue(Files.isRegularFile(checkpointPath))
+
+                        guest.send(CoopMessage.RestartGame)
+                        assertEquals("NOT_LOBBY_OWNER", guest.receiveIgnoringSessionNoise<CoopMessage.Error>().code)
+                        host.send(CoopMessage.RestartGame)
+                        val restarted = host.receiveIgnoringSessionNoise<CoopMessage.GameRestarted>()
+                        assertEquals(lobby.gameId, restarted.gameId)
+                        assertEquals(restarted, guest.receiveIgnoringSessionNoise<CoopMessage.GameRestarted>())
+                        assertEquals(2, createdRuntimes)
+                        assertNotSame(firstRuntime, latestRuntime)
+                        val checkpointDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+                        while (!Files.isRegularFile(checkpointPath) && System.nanoTime() < checkpointDeadline)
+                            Thread.sleep(5)
+                        assertTrue(Files.isRegularFile(checkpointPath))
+                        val restartedCheckpoint = CoopCheckpointStore(checkpointPath, loaded.gameplayFingerprint)
+                            .load(loaded.content)
+                        assertEquals(restarted.revision, restartedCheckpoint.committedRevision)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun safeBeaconGiftIsAtomicAndTransfersCrewOwnershipOnlyOnCommit() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
@@ -1147,19 +1629,447 @@ class HeadlessGameContentTest {
                                 val ship = snapshot.ships.first { it.ownerSeatId == index + 1 }
                                 val system = ship.systems.first()
                                 peer.send(
-                                    CoopMessage.Command(
+                                    redistributionCommand(
                                         1,
                                         snapshot.encounterId,
-                                        system.id,
                                         revision,
-                                        CoopCommandKind.SET_SYSTEM_POWER,
-                                        system.selectedPower.toLong(),
+                                        ship,
+                                        system.id,
+                                        system.selectedPower,
                                     ),
                                 )
                                 assertTrue(peer.receive<CoopMessage.CommandResult>().accepted)
                                 revision++
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pausedDronePowerDefersPartConsumptionUntilSimulationResumes() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val hull = loaded.playerShipBlueprintIds.first { hullId ->
+                val blueprint = loaded.content.blueprintManager.getShip(hullId)
+                blueprint.initialDrones.isNotEmpty() && blueprint.systems.any { it.systemName == "drones" }
+            }
+            val runtime = createTestBattleRuntime(
+                loaded,
+                "paused-drone-power",
+                listOf(CoopSeatLoadout(1, hull)),
+                Difficulty.NORMAL,
+            )
+            val ship = runtime.game.player
+            val drones = ship.droneSystems.single()
+            val slot = drones.drones.indexOfFirst { it != null }
+            assertTrue(slot >= 0)
+            val info = drones.drones[slot]!!
+            ship.purchasedReactorPower = ship.mainSystems.sumOf { it.energyLevels }
+            ship.updateAvailablePower()
+            ship.dronesCount = 2
+            if (info.powered) {
+                assertTrue(drones.setDronePower(slot, false))
+                assertFalse(info.powered)
+            }
+            assertTrue(info.liveCopies.isEmpty())
+
+            runtime.setHold(SimulationHold.TACTICAL, true)
+            val result = runtime.handleCommand(
+                1,
+                CoopMessage.Command(1, 1, slot.toLong(), 0, CoopCommandKind.SET_DRONE_POWER, 1),
+            )
+            assertTrue("Paused drone power order rejected: ${result.reason}", result.accepted)
+            assertTrue(info.powered)
+            assertTrue(info.liveCopies.isEmpty())
+            assertEquals(2, ship.dronesCount)
+            assertTrue(runtime.snapshot(1).ships.first().dronePower.first { it.slot == slot }.powered)
+
+            assertEquals(0, runtime.advance(1.0))
+            assertTrue(info.liveCopies.isEmpty())
+            assertEquals(2, ship.dronesCount)
+
+            runtime.setHold(SimulationHold.TACTICAL, false)
+            assertTrue(runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND) > 0)
+            assertTrue(info.powered)
+            assertTrue(info.liveCopies.isNotEmpty())
+            assertEquals(1, ship.dronesCount)
+        }
+    }
+
+    @Test
+    fun pausedDronePowerBroadcastsImmediatelyAndConsumesAPartAfterResume() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val droneHull = loaded.playerShipBlueprintIds.first { hullId ->
+                val blueprint = loaded.content.blueprintManager.getShip(hullId)
+                blueprint.initialDrones.isNotEmpty() && blueprint.systems.any { it.systemName == "drones" }
+            }
+            val delegate = battleRuntimeFactory(loaded)
+            val runtimeFactory = object : CoopRuntimeFactory {
+                override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                    delegate.create(gameId, seatCount)
+
+                override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                    delegate.createFleet(gameId, seats).also { runtime ->
+                        val ship = runtime.shipForSeat(2) ?: return@also
+                        ship.purchasedReactorPower = (ship.purchasedReactorPower + 4).coerceAtMost(ship.maxReactorPower)
+                        ship.updateAvailablePower()
+                        ship.dronesCount = ship.dronesCount.coerceAtLeast(2)
+                    }
+            }
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = runtimeFactory,
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+            ).use { server ->
+                server.start()
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        host.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        guest.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        host.receive<CoopMessage.HelloAccepted>()
+                        guest.receive<CoopMessage.HelloAccepted>()
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.SelectHull(droneHull))
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        host.send(CoopMessage.StartLobby)
+                        host.receive<CoopMessage.GameStarted>()
+                        guest.receive<CoopMessage.GameStarted>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        val initialResources = host.receiveIgnoringSnapshots<CoopMessage.FleetResourcesState>()
+                        val snapshot = host.receiveBattleSnapshot()
+                        guest.receiveBattleSnapshot()
+
+                        host.send(CoopMessage.RequestPause)
+                        val paused = host.receivePauseState()
+                        guest.receivePauseState()
+                        val guestShip = snapshot.ships.first { it.ownerSeatId == 2 }
+                        val drone = guestShip.dronePower.firstOrNull { !it.powered }
+                            ?: error("Expected an initially unpowered drone slot")
+                        val initialDroneCount = snapshot.ships.sumOf { ship ->
+                            ship.drones.count { it.ownerShipId == guestShip.id } +
+                                    ship.interiorDrones.count { it.ownerShipId == guestShip.id }
+                        }
+                        val initialParts = initialResources.seats.first { it.seatId == 2 }.droneParts
+                        guest.send(
+                            CoopMessage.Command(
+                                1,
+                                snapshot.encounterId,
+                                drone.slot.toLong(),
+                                paused.revision,
+                                CoopCommandKind.SET_DRONE_POWER,
+                                1,
+                            ),
+                        )
+
+                        val result = guest.receiveCommandResult()
+                        assertTrue("Paused drone power order rejected: ${result.reason}", result.accepted)
+                        val updated = guest.receiveBattleSnapshot()
+                        assertEquals(result.revision, updated.revision)
+                        val updatedShip = updated.ships.first { it.ownerSeatId == 2 }
+                        assertTrue(updatedShip.dronePower.first { it.slot == drone.slot }.powered)
+                        assertEquals(
+                            initialDroneCount,
+                            updated.ships.sumOf { ship ->
+                                ship.drones.count { it.ownerShipId == guestShip.id } +
+                                        ship.interiorDrones.count { it.ownerShipId == guestShip.id }
+                            },
+                        )
+                        val hostUpdated = host.receiveBattleSnapshot()
+                        assertTrue(
+                            hostUpdated.ships.first { it.ownerSeatId == 2 }
+                                .dronePower.first { it.slot == drone.slot }.powered,
+                        )
+
+                        host.send(CoopMessage.ReleasePause)
+                        host.receivePauseState()
+                        guest.receivePauseState()
+                        val resources = guest.receiveFleetResourcesState()
+                        assertEquals(initialParts - 1, resources.seats.first { it.seatId == 2 }.droneParts)
+                        val resumed = guest.receiveBattleSnapshot()
+                        val resumedShip = resumed.ships.first { it.ownerSeatId == 2 }
+                        assertTrue(resumedShip.dronePower.first { it.slot == drone.slot }.powered)
+                        assertTrue(
+                            resumed.ships.sumOf { ship ->
+                                ship.drones.count { it.ownerShipId == guestShip.id } +
+                                        ship.interiorDrones.count { it.ownerShipId == guestShip.id }
+                            } > initialDroneCount,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun upgradeCommandsChargeAndRefundAuthoritativeScrapAndBroadcastUndoState() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val delegate = battleRuntimeFactory(loaded)
+            var systemEntityId = 0L
+            var systemRoomId = 0
+            var initialLevel = 0
+            var upgradeCost = 0
+            val runtimeFactory = object : CoopRuntimeFactory {
+                override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                    delegate.create(gameId, seatCount)
+
+                override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                    delegate.createFleet(gameId, seats).also { runtime ->
+                        val ship = runtime.shipForSeat(2) ?: return@also
+                        ship.scrap = 500
+                        val system = ship.systems.first {
+                            it !is MainSystem && it.energyLevels < it.blueprint.maxPower
+                        }
+                        systemEntityId = runtime.entityId(system)
+                        systemRoomId = system.room!!.id
+                        initialLevel = system.energyLevels
+                        upgradeCost = system.blueprint.upgradeCost[initialLevel - 1]
+                    }
+            }
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = runtimeFactory,
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+            ).use { server ->
+                server.start()
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        host.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        guest.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        host.receive<CoopMessage.HelloAccepted>()
+                        guest.receive<CoopMessage.HelloAccepted>()
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        host.send(CoopMessage.StartLobby)
+                        host.receive<CoopMessage.GameStarted>()
+                        guest.receive<CoopMessage.GameStarted>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        val initialResources = guest.receiveFleetResourcesState()
+                        val initialScrap = initialResources.seats.first { it.seatId == 2 }.scrap
+                        val snapshot = guest.receiveBattleSnapshot()
+                        assertTrue(systemEntityId != 0L)
+                        host.send(CoopMessage.RequestPause)
+                        host.receivePauseState()
+                        val paused = guest.receivePauseState()
+
+                        guest.send(
+                            CoopMessage.Command(
+                                1,
+                                snapshot.encounterId,
+                                systemEntityId,
+                                paused.revision,
+                                CoopCommandKind.UPGRADE_SYSTEM,
+                                1,
+                            ),
+                        )
+                        val upgradedResources = guest.receiveFleetResourcesState()
+                        assertEquals(
+                            initialScrap - upgradeCost,
+                            upgradedResources.seats.first { it.seatId == 2 }.scrap,
+                        )
+                        val upgradeResult = guest.receiveCommandResult()
+                        assertTrue("Upgrade order rejected: ${upgradeResult.reason}", upgradeResult.accepted)
+                        var upgradedSnapshot = guest.receiveBattleSnapshot()
+                        while (upgradedSnapshot.revision < upgradeResult.revision)
+                            upgradedSnapshot = guest.receiveBattleSnapshot()
+                        val upgradedShip = upgradedSnapshot.ships.first { it.ownerSeatId == 2 }
+                        val upgradedRoom = upgradedShip.rooms.first { it.localRoomId == systemRoomId }
+                        assertEquals(systemEntityId, upgradedRoom.systemId)
+                        assertEquals(initialLevel + 1, upgradedRoom.systemDamage!!.energyLevels)
+                        assertEquals(
+                            1,
+                            upgradedShip.systemUpgradeUndo.first { it.systemId == systemEntityId }.count,
+                        )
+
+                        guest.send(
+                            CoopMessage.Command(
+                                2,
+                                snapshot.encounterId,
+                                systemEntityId,
+                                upgradeResult.revision,
+                                CoopCommandKind.UNDO_SYSTEM_UPGRADE,
+                                1,
+                            ),
+                        )
+                        val refundedResources = guest.receiveFleetResourcesState()
+                        assertEquals(initialScrap, refundedResources.seats.first { it.seatId == 2 }.scrap)
+                        val undoResult = guest.receiveCommandResult()
+                        assertTrue("Upgrade undo rejected: ${undoResult.reason}", undoResult.accepted)
+                        var refundedSnapshot = guest.receiveBattleSnapshot()
+                        while (refundedSnapshot.revision < undoResult.revision)
+                            refundedSnapshot = guest.receiveBattleSnapshot()
+                        val refundedShip = refundedSnapshot.ships.first { it.ownerSeatId == 2 }
+                        assertEquals(
+                            initialLevel,
+                            refundedShip.rooms.first { it.localRoomId == systemRoomId }.systemDamage!!.energyLevels,
+                        )
+                        assertTrue(refundedShip.systemUpgradeUndo.none { it.systemId == systemEntityId })
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pausedTargetingAndPowerControlsCommitAndBroadcastImmediately() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = battleRuntimeFactory(loaded),
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+            ).use { server ->
+                server.start()
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        host.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        guest.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        host.receive<CoopMessage.HelloAccepted>()
+                        guest.receive<CoopMessage.HelloAccepted>()
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        host.send(CoopMessage.StartLobby)
+                        host.receive<CoopMessage.GameStarted>()
+                        guest.receive<CoopMessage.GameStarted>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        val snapshot = host.receiveBattleSnapshot()
+                        guest.receiveBattleSnapshot()
+
+                        host.send(CoopMessage.RequestPause)
+                        val paused = host.receivePauseState()
+                        guest.receivePauseState()
+                        val guestShip = snapshot.ships.first { it.ownerSeatId == 2 }
+                        val enemyRoom = snapshot.ships.first { it.hostile }.rooms.first()
+                        val weapon = guestShip.weapons.firstOrNull { !it.powered }
+                            ?: error("Expected an initially unpowered player weapon")
+                        guest.send(
+                            CoopMessage.Command(
+                                1,
+                                snapshot.encounterId,
+                                weapon.slot.toLong(),
+                                paused.revision,
+                                CoopCommandKind.TARGET_ENEMY,
+                                enemyRoom.id,
+                            ),
+                        )
+
+                        val targetResult = guest.receiveCommandResult()
+                        assertTrue("Paused target order rejected: ${targetResult.reason}", targetResult.accepted)
+                        val targetUpdated = guest.receiveBattleSnapshot()
+                        assertEquals(targetResult.revision, targetUpdated.revision)
+                        assertEquals(
+                            enemyRoom.id,
+                            targetUpdated.ships.first { it.ownerSeatId == 2 }
+                                .weapons.first { it.slot == weapon.slot }.targetRoomId,
+                        )
+                        val hostTargetUpdated = host.receiveBattleSnapshot()
+                        assertEquals(
+                            enemyRoom.id,
+                            hostTargetUpdated.ships.first { it.ownerSeatId == 2 }
+                                .weapons.first { it.slot == weapon.slot }.targetRoomId,
+                        )
+
+                        guest.send(
+                            CoopMessage.Command(
+                                2,
+                                snapshot.encounterId,
+                                weapon.slot.toLong(),
+                                targetResult.revision,
+                                CoopCommandKind.SET_WEAPON_POWER,
+                                1,
+                            ),
+                        )
+
+                        val weaponResult = guest.receiveCommandResult()
+                        assertTrue("Paused weapon power order rejected: ${weaponResult.reason}", weaponResult.accepted)
+                        val weaponUpdated = guest.receiveBattleSnapshot()
+                        assertEquals(weaponResult.revision, weaponUpdated.revision)
+                        assertTrue(
+                            weaponUpdated.ships.first { it.ownerSeatId == 2 }
+                                .weapons.first { it.slot == weapon.slot }.powered,
+                        )
+                        val hostWeaponUpdated = host.receiveBattleSnapshot()
+                        assertTrue(
+                            hostWeaponUpdated.ships.first { it.ownerSeatId == 2 }
+                                .weapons.first { it.slot == weapon.slot }.powered,
+                        )
+
+                        val poweredSystem = guestShip.systems.first { it.selectedPower > 0 }
+                        guest.send(
+                            redistributionCommand(
+                                3,
+                                snapshot.encounterId,
+                                weaponResult.revision,
+                                guestShip,
+                                poweredSystem.id,
+                                poweredSystem.selectedPower - 1,
+                            ),
+                        )
+
+                        val result = guest.receiveCommandResult()
+                        assertTrue("Paused system power order rejected: ${result.reason}", result.accepted)
+                        val updated = guest.receiveBattleSnapshot()
+                        assertEquals(result.revision, updated.revision)
+                        val updatedSystem = updated.ships.first { it.ownerSeatId == 2 }
+                            .systems.first { it.id == poweredSystem.id }
+                        assertEquals(poweredSystem.selectedPower - 1, updatedSystem.selectedPower)
+                        val hostUpdated = host.receiveBattleSnapshot()
+                        val hostSystem = hostUpdated.ships.first { it.ownerSeatId == 2 }
+                            .systems.first { it.id == poweredSystem.id }
+                        assertEquals(poweredSystem.selectedPower - 1, hostSystem.selectedPower)
                     }
                 }
             }
@@ -1273,38 +2183,30 @@ class HeadlessGameContentTest {
             runtime.advance(1.0 / 60.0)
             val fleetSnapshot = runtime.snapshot(1)
             listOf(1 to game.player, 2 to guestShip).forEach { (seatId, ship) ->
-                val engine = fleetSnapshot.ships.first { it.ownerSeatId == seatId }.systems.first {
-                    it.name == "engines"
-                }
+                val shipSnapshot = fleetSnapshot.ships.first { it.ownerSeatId == seatId }
+                val engine = shipSnapshot.systems.first { it.name == "engines" }
                 if (engine.selectedPower == 0) {
-                    var commandId = 1L
-                    fleetSnapshot.ships.first { it.ownerSeatId == seatId }.systems
-                        .filter { it.name != "engines" && it.selectedPower > 0 }
-                        .forEach { other ->
-                            assertTrue(
-                                runtime.handleCommand(
-                                    seatId,
-                                    CoopMessage.Command(
-                                        commandId++,
-                                        1,
-                                        other.id,
-                                        0,
-                                        CoopCommandKind.SET_SYSTEM_POWER,
-                                        0,
-                                    ),
-                                ).accepted,
-                            )
-                        }
+                    val powerLevels = shipSnapshot.systems.map { system ->
+                        SnapshotPowerLevel(
+                            system.id,
+                            when {
+                                system.id == engine.id -> 1
+                                system.name != "engines" -> 0
+                                else -> system.selectedPower
+                            },
+                        )
+                    }
                     assertTrue(
                         runtime.handleCommand(
                             seatId,
                             CoopMessage.Command(
-                                commandId,
+                                1,
                                 1,
                                 engine.id,
                                 0,
                                 CoopCommandKind.SET_SYSTEM_POWER,
-                                1,
+                                0,
+                                powerLevels,
                             ),
                         ).accepted,
                     )
@@ -1642,13 +2544,13 @@ class HeadlessGameContentTest {
                         val poweredSystem = hostShip.systems.first { it.selectedPower > 0 }
                         fun sendPowerOrder(commandId: Long, revision: Long) {
                             host.send(
-                                CoopMessage.Command(
+                                redistributionCommand(
                                     commandId,
                                     battle.encounterId,
-                                    poweredSystem.id,
                                     revision,
-                                    CoopCommandKind.SET_SYSTEM_POWER,
-                                    (poweredSystem.selectedPower - 1).toLong(),
+                                    hostShip,
+                                    poweredSystem.id,
+                                    poweredSystem.selectedPower - 1,
                                 )
                             )
                         }
@@ -1728,32 +2630,27 @@ class HeadlessGameContentTest {
             val systems = snapshot.ships.first { it.ownerSeatId == seatId }.systems
             val engines = systems.first { it.name == "engines" }
             if (engines.selectedPower == 0) {
-                var commandId = 1L
-                systems.filter { it.name != "engines" && it.selectedPower > 0 }.forEach { system ->
-                    check(
-                        runtime.handleCommand(
-                            seatId,
-                            CoopMessage.Command(
-                                commandId++,
-                                1,
-                                system.id,
-                                0,
-                                CoopCommandKind.SET_SYSTEM_POWER,
-                                0,
-                            ),
-                        ).accepted,
+                val powerLevels = systems.map { system ->
+                    SnapshotPowerLevel(
+                        system.id,
+                        when {
+                            system.id == engines.id -> 1
+                            system.name != "engines" -> 0
+                            else -> system.selectedPower
+                        },
                     )
                 }
                 check(
                     runtime.handleCommand(
                         seatId,
                         CoopMessage.Command(
-                            commandId,
+                            1,
                             1,
                             engines.id,
                             0,
                             CoopCommandKind.SET_SYSTEM_POWER,
-                            1,
+                            0,
+                            powerLevels,
                         ),
                     ).accepted,
                 )
@@ -1761,6 +2658,28 @@ class HeadlessGameContentTest {
             ship.ftlChargeProgress = 1f
         }
         return runtime
+    }
+
+    private fun redistributionCommand(
+        commandId: Long,
+        encounterId: Long,
+        revision: Long,
+        ship: SnapshotShip,
+        systemId: Long,
+        level: Int,
+    ): CoopMessage.Command {
+        val powerLevels = ship.systems.map { system ->
+            SnapshotPowerLevel(system.id, if (system.id == systemId) level else system.selectedPower)
+        }
+        return CoopMessage.Command(
+            commandId,
+            encounterId,
+            systemId,
+            revision,
+            CoopCommandKind.SET_SYSTEM_POWER,
+            0,
+            powerLevels,
+        )
     }
 
     private fun battleRuntimeFactory(content: HeadlessGameContent) = object : CoopRuntimeFactory {
@@ -1815,6 +2734,9 @@ class HeadlessGameContentTest {
                 seats: List<CoopSeatLoadout>,
                 difficulty: CoopDifficulty,
             ): HeadlessBattleRuntime = prepare(delegate.createFleet(gameId, seats, difficulty))
+
+            override fun restoreCheckpoint(file: Path, gameplayFingerprint: String): RestoredCheckpoint =
+                delegate.restoreCheckpoint(file, gameplayFingerprint)
         }
     }
 
@@ -1875,6 +2797,22 @@ class HeadlessGameContentTest {
                     return message
                 if (message !is CoopMessage.BattleSnapshot &&
                     message !is CoopMessage.FleetResourcesState &&
+                    message !is CoopMessage.StoreInventoryState)
+                    error("Expected ${T::class.simpleName}, got $message")
+            }
+        }
+
+        inline fun <reified T : CoopMessage> receiveIgnoringSessionNoise(): T {
+            while (true) {
+                val message = CoopFrameCodec.read(input) ?: error("Connection closed")
+                if (message is T)
+                    return message
+                if (message !is CoopMessage.BattleSnapshot &&
+                    message !is CoopMessage.CampaignBallotState &&
+                    message !is CoopMessage.CampaignEventState &&
+                    message !is CoopMessage.FleetResourcesState &&
+                    message !is CoopMessage.LobbyState &&
+                    message !is CoopMessage.PauseState &&
                     message !is CoopMessage.StoreInventoryState)
                     error("Expected ${T::class.simpleName}, got $message")
             }
@@ -1965,6 +2903,20 @@ class HeadlessGameContentTest {
             }
         }
 
+        fun receiveFleetResourcesState(): CoopMessage.FleetResourcesState {
+            while (true) {
+                when (val message = CoopFrameCodec.read(input) ?: error("Connection closed")) {
+                    is CoopMessage.FleetResourcesState -> return message
+                    is CoopMessage.BattleSnapshot,
+                    is CoopMessage.CampaignBallotState,
+                    is CoopMessage.CampaignEventState,
+                    is CoopMessage.StoreInventoryState,
+                    is CoopMessage.LobbyState -> Unit
+                    else -> error("Expected fleet resources, got $message")
+                }
+            }
+        }
+
         fun receiveBattleSnapshot(): CoopMessage.BattleSnapshot {
             while (true) {
                 when (val message = CoopFrameCodec.read(input) ?: error("Connection closed")) {
@@ -1998,7 +2950,8 @@ class HeadlessGameContentTest {
             while (true) {
                 when (val message = CoopFrameCodec.read(input) ?: error("Connection closed")) {
                     is CoopMessage.CommandResult -> return message
-                    is CoopMessage.BattleSnapshot -> Unit
+                    is CoopMessage.BattleSnapshot,
+                    is CoopMessage.FleetResourcesState -> Unit
                     else -> error("Expected command result, got $message")
                 }
             }

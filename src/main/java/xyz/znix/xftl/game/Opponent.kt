@@ -73,7 +73,11 @@ class Opponent(val ship: Ship, player: Ship, slot: Int, game: InGameState) {
      * Whether the player can see inside it: while it's fighting (on either
      * side), or while the player's boarders are still aboard.
      */
-    fun isInteriorVisible(player: Ship): Boolean = hostile || ally || ship.hasCrewOwnedByShip(player)
+    fun isInteriorVisible(player: Ship): Boolean =
+        hostile || ally || ship.hasCrewOwnedByShip(player) ||
+                (player.coopFleetMember && ship.crew.any {
+                    it is LivingCrew && it.ownerShip?.coopFleetMember == true
+                })
 
     /**
      * Whether its crew are all dead (including its boarders on the [player]'s
@@ -85,15 +89,17 @@ class Opponent(val ship: Ship, player: Ship, slot: Int, game: InGameState) {
      * dying, or waiting to be cloned (if it's broken or unpowered, they die
      * in turn, and then they're all dead; with Backup DNA they wait).
      */
-    fun isCrewKilled(player: Ship): Boolean =
-        !ship.isAutoScout && !ship.hasLivingCrewOwnedBy(ship) && !player.hasLivingCrewOwnedBy(ship) &&
-                !awaitingClone(player)
+    fun isCrewKilled(player: Ship): Boolean {
+        val players = ship.sys.getHeadlessCoopPlayerShips().ifEmpty { listOf(player) }
+        return !ship.isAutoScout && !ship.hasLivingCrewOwnedBy(ship) &&
+                players.none { it.hasLivingCrewOwnedBy(ship) } && !awaitingClone(players)
+    }
 
-    private fun awaitingClone(player: Ship): Boolean {
+    private fun awaitingClone(players: List<Ship>): Boolean {
         val clonebay = ship.clonebay ?: return false
-        // (any of its crew still aboard either ship are dying, as none are alive)
+        // (any of its crew still aboard either side's ships are dying, as none are alive)
         return clonebay.queue.isNotEmpty() ||
-                listOf(ship, player).any { aboard -> aboard.crew.any { it is LivingCrew && it.ownerShip == ship } }
+                (listOf(ship) + players).any { aboard -> aboard.crew.any { it is LivingCrew && it.ownerShip == ship } }
     }
 
     companion object {

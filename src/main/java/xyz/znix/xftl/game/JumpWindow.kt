@@ -16,6 +16,7 @@ import xyz.znix.xftl.sector.GameMap
 import xyz.znix.xftl.sector.Mirage
 import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.coop.protocol.CampaignBallotKind
+import xyz.znix.xftl.coop.protocol.CampaignBeaconState
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
 import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
@@ -194,13 +195,24 @@ class JumpWindow(
     private fun drawNebulaClouds() {
         for (beacon in sector.beacons) {
             val nebula = beacon.nebulaType ?: continue
-            val index = Math.floorMod(beacon.pos.x * 31 + beacon.pos.y * 17, NEBULA_CLOUDS)
-            val cloud = game.getImg("img/map/nebula_$index.png")
-            val x = mapBase.x + beacon.pos.x - cloud.width / 2f
-            val y = mapBase.y + beacon.pos.y - cloud.height / 2f
-            val tint = NebulaEnvironment.mapCloudColour(nebula)
-            cloud.draw(x, y, tint)
+            drawNebulaCloud(beacon.pos.x, beacon.pos.y, nebula)
         }
+    }
+
+    private fun drawCoopNebulaClouds(map: CampaignMapSnapshot) {
+        for (beacon in map.beacons) {
+            val nebula = beacon.nebulaType ?: continue
+            drawNebulaCloud(beacon.x, beacon.y, Beacon.EnvironmentType.valueOf(nebula.name))
+        }
+    }
+
+    private fun drawNebulaCloud(x: Int, y: Int, nebula: Beacon.EnvironmentType) {
+        val index = Math.floorMod(x * 31 + y * 17, NEBULA_CLOUDS)
+        val cloud = game.getImg("img/map/nebula_$index.png")
+        val drawX = mapBase.x + x - cloud.width / 2f
+        val drawY = mapBase.y + y - cloud.height / 2f
+        val tint = NebulaEnvironment.mapCloudColour(nebula)
+        cloud.draw(drawX, drawY, tint)
     }
 
     /**
@@ -482,6 +494,8 @@ class JumpWindow(
         mapBase.x = position.x + Sector.OFFSET.x
         mapBase.y = position.y + Sector.OFFSET.y
 
+        drawCoopNebulaClouds(map)
+
         val byIndex = map.beacons.associateBy { it.index }
         map.beacons.forEach { from ->
             from.neighbours.filter { it > from.index }.mapNotNull(byIndex::get).forEach { to ->
@@ -491,9 +505,14 @@ class JumpWindow(
         drawCoopFleetForecast(g, map)
 
         val ballot = coopBallot?.takeIf { it.resolvedChoiceId == null }
+        pendingLabels.clear()
         map.beacons.forEach { beacon ->
             val centre = mapBase + Point(beacon.x, beacon.y)
             val pos = centre + beaconOffset
+            beacon.nebulaType?.let { nebula ->
+                g.colour = NebulaEnvironment.mapCircleColour(Beacon.EnvironmentType.valueOf(nebula.name))
+                g.fillOval(centre.x - 9f, centre.y - 9f, 20f, 20f)
+            }
             beaconShadow.draw(pos)
             when (beacon.state.name) {
                 "VISITED_CLEAR" -> beaconBlue.draw(pos)
@@ -504,6 +523,8 @@ class JumpWindow(
             if (beacon.index == map.currentBeaconIndex) {
                 playerShip.draw(centre.x - 8, centre.y - 32)
             }
+            if (beacon.hasQuest && beacon.state == CampaignBeaconState.UNVISITED)
+                drawBeaconLabel(labelPurple, Constants.SECTOR_CUTOUT_TEXT_PURPLE, pos, game.translator["map_icon_quest"])
             if (beacon.isExit)
                 drawBeaconLabel(labelGreen, Constants.SECTOR_CUTOUT_TEXT_GREEN, pos, game.translator["map_icon_exit"])
 
@@ -519,6 +540,10 @@ class JumpWindow(
                     drawTargetBox(g, pos)
             }
         }
+        for (label in pendingLabels)
+            label()
+        pendingLabels.clear()
+
         val tied = ballot != null && ballot.votes.keys.containsAll(ballot.eligibleSeatIds) &&
             ballot.resolvedChoiceId == null
         val hint = when {
@@ -530,13 +555,27 @@ class JumpWindow(
     }
 
     private fun drawCoopFleetForecast(g: Graphics, map: CampaignMapSnapshot) {
-        val frontX = map.nextFleetZoneX ?: return
-        val frontScreenX = mapBase.x + frontX - 181f
+        val nextFrontX = map.nextFleetZoneX ?: return
+        val currentFrontX = map.currentFleetZoneX ?: return
+        val nextFrontScreenX = mapBase.x + nextFrontX - 181f
         val frontScreenY = mapBase.y + map.fleetCenterY - 498f
-        fleetAdvanceImg.draw(frontScreenX, frontScreenY)
+        fleetAdvanceImg.draw(nextFrontScreenX, frontScreenY)
         g.colour = fleetAdvanceColour
-        g.fillRect(position.x.f, position.y.f, frontScreenX - position.x, size.y.f)
-        fleetControlImg.draw(frontScreenX, frontScreenY)
+        g.fillRect(position.x.f, position.y.f, nextFrontScreenX - position.x, size.y.f)
+
+        var fleetControlX = mapBase.x + currentFrontX - 181f
+        fleetControlImg.draw(fleetControlX, frontScreenY)
+        val tileHeight = fleetControlTile.height.f
+        val firstTileY = frontScreenY - ((frontScreenY - position.y) % tileHeight + tileHeight) % tileHeight
+        while (fleetControlX > position.x) {
+            fleetControlX -= fleetControlTile.width
+
+            var tileY = firstTileY
+            while (tileY < position.y + size.y) {
+                fleetControlTile.draw(fleetControlX, tileY)
+                tileY += tileHeight
+            }
+        }
 
         val radius = Sector.DANGER_ZONE_RADIUS.f
         g.colour = FLEET_FORECAST_COLOUR

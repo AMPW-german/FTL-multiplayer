@@ -57,6 +57,18 @@ class AntiShipBattery(private val game: InGameState, val target: Target) {
     /** True while the next shot's about to go at the player, for the 'ASB TARGET LOCKED' warning. */
     val showWarning: Boolean get() = nextAtPlayer && timeToShot < WARNING_TIME && game.player.health > 0
 
+    val coopTimeToShot: Float get() = timeToShot
+    val coopNextAtPlayer: Boolean get() = nextAtPlayer
+
+    fun applyCoopVisualState(timeToShot: Float, nextAtPlayer: Boolean) {
+        this.timeToShot = timeToShot
+        this.nextAtPlayer = nextAtPlayer
+    }
+
+    fun advanceCoopVisualTime(dt: Float) {
+        timeToShot -= dt
+    }
+
     fun update(dt: Float) {
         timeToShot -= dt
 

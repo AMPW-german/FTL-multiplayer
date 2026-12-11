@@ -120,6 +120,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private val buttons = ArrayList<Button>()
     private var coopJumpMapOpener: (() -> Unit)? = null
 
+    /** A co-op replacement for the pause menu; null keeps the single-player menu. */
+    var pauseWindowFactory: ((InGameState, () -> Unit) -> Window)? = null
+
     /**
      * The currently shown window. When a window is shown, the main UI is darkened, buttons are locked
      * and all input is sent to the window.
@@ -208,6 +211,12 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     val coopAimingWithAutofire: Boolean get() = aimingWithAutofire
 
     var coopCrewStationHandler: ((Boolean) -> Unit)? = null
+
+    var coopBeamTargetHandler: ((SelectedTarget.BeamAim) -> Unit)? = null
+
+    var coopShipUpgradeHandler: ShipUpgradeHandler? = null
+
+    var coopShipInteriorInputEnabled = true
 
     private val lastResources = ResourceSet()
     private val resourceDeltaAnimations = ArrayList<ResourceDeltaText>()
@@ -409,7 +418,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // beam's dragged), which this click is for (see InGameState's
         // clickEvent): no selection box, and the crew stay selected.
         if (button == Input.MOUSE_LEFT_BUTTON && game.clickEvent == null) {
-            pressedDoor = ship.doors.firstOrNull { it.isUnderMouse(x - playerShipPosition.x, y - playerShipPosition.y) }
+            pressedDoor = if (coopShipInteriorInputEnabled)
+                ship.doors.firstOrNull { it.isUnderMouse(x - playerShipPosition.x, y - playerShipPosition.y) }
+            else null
             crewSelectionRectangle = Pair(ConstPoint(x, y), Point(x, y))
             crewSelectionAdditive = shiftPressed
             if (pressedDoor != null)
@@ -423,23 +434,25 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         val roomPoint = Point(shipMousePos)
         roomPoint.divideFloor(ROOM_SIZE)
         roomPoint -= ship.offset
-        for (room in ship.rooms) {
-            if (!room.containsAbsolute(roomPoint))
-                continue
+        if (coopShipInteriorInputEnabled) {
+            for (room in ship.rooms) {
+                if (!room.containsAbsolute(roomPoint))
+                    continue
 
-            if (button == Input.MOUSE_RIGHT_BUTTON) {
-                for (crew in selectedCrew) {
-                    // Skip mind-controlled crew that remained selected.
-                    if (!crew.playerControllable)
-                        continue
+                if (button == Input.MOUSE_RIGHT_BUTTON) {
+                    for (crew in selectedCrew) {
+                        // Skip mind-controlled crew that remained selected.
+                        if (!crew.playerControllable)
+                            continue
 
-                    // Exclude crew that are boarding an enemy ship, as
-                    // this could cause a crash.
-                    if (crew.room.ship == ship)
-                        crew.setTargetRoom(room)
+                        // Exclude crew that are boarding an enemy ship, as
+                        // this could cause a crash.
+                        if (crew.room.ship == ship)
+                            crew.setTargetRoom(room)
+                    }
+
+                    return
                 }
-
-                return
             }
         }
     }
@@ -588,8 +601,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private fun swapDrones(dronesA: Drones, a: Int, dronesB: Drones, b: Int) {
         val infoA = dronesA.drones[a]
         val infoB = dronesB.drones[b]
-        val poweredA = infoA?.instance?.isPowered == true
-        val poweredB = infoB?.instance?.isPowered == true
+        val poweredA = infoA?.powered == true
+        val poweredB = infoB?.powered == true
 
         if (poweredA) dronesA.setDronePower(a, false)
         if (poweredB) dronesB.setDronePower(b, false)
@@ -615,7 +628,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun crewScreenPos(crew: AbstractCrew, playerShipPosition: IPoint): IPoint {
-        if (crew.room.ship == ship) {
+        if (crew.room.ship == ship || crew.room.ship == game.coopFocusedProjection) {
             return ConstPoint(crew.screenX, crew.screenY) + playerShipPosition
         }
 
@@ -631,6 +644,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
 
         // Check if the physical crewmember is being hovered
+        if (!coopShipInteriorInputEnabled && crew.room.ship == ship)
+            return false
         return mouseX in crewPos.x..crewPos.x + crew.icon.width &&
                 mouseY in crewPos.y..crewPos.y + crew.icon.height
     }
@@ -699,9 +714,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             if (drones.isHackActive || drones.drones[index] == null)
                 return
             val info = drones.drones[index]
-            val wasPowered = info?.instance?.isPowered ?: false
+            val wasPowered = info?.powered ?: false
             drones.setDronePower(index, !shiftPressed)
-            val nowPowered = info?.instance?.isPowered ?: false
+            val nowPowered = info?.powered ?: false
             when {
                 wasPowered && !nowPowered -> powerDownSound.play()
                 !wasPowered && nowPowered -> powerUpSound.play()
@@ -847,6 +862,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
         val weaponIndex = ship.hardpoints.indexOfFirst { it.weapon == beam.weapon }
         ship.weaponsFor(weaponIndex)!!.selectedTargets.targetBeam(weaponIndex, beam)
+        coopBeamTargetHandler?.invoke(beam)
     }
 
     // Dispatch actions from the UI - this is only called when the game is not paused, so dispatch
@@ -1273,7 +1289,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                     override val chargeTime: Float get() = error("Can't get charge time for drone")
                     override val chargeProgress: Float get() = error("Can't get charge progress for drone")
                     override val zoltanPower: Int get() = drones.getDroneForcedPower(i)
-                    override val isPowered: Boolean get() = info!!.instance?.isPowered == true
+                    override val isPowered: Boolean get() = info!!.powered
                     override val isCharged: Boolean get() = isPowered // Always use the charged colour
                     override val isTargeted: Boolean get() = false
                     override val isSelectingTarget: Boolean get() = false
@@ -1286,7 +1302,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                         get() = drone?.let { droneTooltip(it, droneSlotIndex(drones, i)) }
 
                     override fun click(button: Int) {
-                        val wasPowered = info?.instance?.isPowered ?: false
+                        val wasPowered = info?.powered ?: false
 
                         if (button == Input.MOUSE_LEFT_BUTTON) {
                             drones.setDronePower(i, true)
@@ -1295,7 +1311,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                             drones.setDronePower(i, false)
                         }
 
-                        val nowPowered = info?.instance?.isPowered ?: false
+                        val nowPowered = info?.powered ?: false
                         when {
                             wasPowered && !nowPowered -> powerDownSound.play()
                             !wasPowered && nowPowered -> powerUpSound.play()
@@ -2024,7 +2040,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
 
         // Say what kind of nebula the player just arrived in
-        val nebulaHere = game.currentBeacon.nebulaType?.let { Pair(game.currentBeacon, it) }
+        val parts = game.currentBeacon.getEnvironment(game).parts
+        val nebulaHere = parts.firstOrNull { it.type.isNebula }?.type
+            ?.let { Pair(game.currentBeacon, it) }
         if (nebulaWarningFor != nebulaHere) {
             nebulaWarningFor = nebulaHere
             nebulaWarnings.values.forEach { it.stop() }
@@ -2037,7 +2055,6 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // The environmental hazard imminent warnings (eg 'ion pulse imminent').
         // There may be a sun and a pulsar at once, with both warnings at
         // the same time, so the pulsar's then goes under the sun's
-        val parts = game.currentBeacon.getEnvironment(game).parts
         val all = XftlDebug.showAllHazardWarnings
         val sunFlare = parts.any { it is SunEnvironment && (it.showWarning || all) }
         val pulsarPulse = parts.any { it is PulsarEnvironment && (it.showWarning || all) }
@@ -2567,7 +2584,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
      * more than one: in a fight, the player's crew and an enemy share a cell.
      */
     private fun findHoveredUnits(mouseX: Int, mouseY: Int, playerShipPosition: IPoint): List<AbstractCrew> {
-        val candidates = ArrayList<AbstractCrew>(ship.crew)
+        val candidates = if (coopShipInteriorInputEnabled) ArrayList<AbstractCrew>(ship.crew) else ArrayList<AbstractCrew>()
         for (opponent in game.opponents) {
             // (inside a ship it can't see into, only its own boarders)
             candidates += if (opponent.isInteriorVisible(ship)) opponent.ship.crew
@@ -2635,7 +2652,10 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
         // Update the door hover markers
         for (door in ship.doors) {
-            door.updateMouseHover(x - playerShipPosition.x, y - playerShipPosition.y)
+            if (coopShipInteriorInputEnabled)
+                door.updateMouseHover(x - playerShipPosition.x, y - playerShipPosition.y)
+            else
+                door.clearMouseHover()
         }
     }
 
@@ -2706,6 +2726,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
         currentWindow = ShipWindow(game, ship, initialTab) {
             currentWindow = null
+        }.also {
+            it.upgradeHandler = coopShipUpgradeHandler
         }
     }
 
@@ -2852,7 +2874,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun showPauseWindow() {
-        pauseWindow = PauseWindow(game) { pauseWindow = null }
+        val close: () -> Unit = { pauseWindow = null }
+        pauseWindow = pauseWindowFactory?.invoke(game, close) ?: PauseWindow(game, close)
     }
 
     fun showOptionsWindow() {
@@ -3233,11 +3256,16 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         for (opponent in game.opponents) {
             controllableCrew.addAll(opponent.ship.intruders)
         }
+        game.coopFocusedProjection?.takeIf { it != ship }?.let { focused ->
+            controllableCrew.addAll(focused.crew.filter { (it as? LivingCrew)?.ownerShip === ship })
+        }
 
         for (crew in controllableCrew) {
             // Skip drones, mind controlled crew and the like which the
             // player isn't allowed to control.
             if (!crew.playerControllable)
+                continue
+            if (game.coopFocusedProjection != null && (crew as? LivingCrew)?.ownerShip !== ship)
                 continue
 
             val crewPos = crewScreenPos(crew, playerShipPosition)
@@ -3247,7 +3275,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 // If we're in rectangle mode, check that it intersects the
                 // centre of the crewmember's body, or their box in the crew
                 // list on the left (as vanilla's: drag over the names)
-                rect.contains(crewPos.x + ROOM_SIZE / 2f, crewPos.y + ROOM_SIZE / 2f) ||
+                val physicalCrewVisible = coopShipInteriorInputEnabled || crew.room.ship != ship
+                (physicalCrewVisible && rect.contains(crewPos.x + ROOM_SIZE / 2f, crewPos.y + ROOM_SIZE / 2f)) ||
                         crewListBoxTouches(crew, rect)
             } else {
                 // Otherwise check the point overlaps the player
@@ -3737,7 +3766,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         override fun canTargetRoom(room: Room): Boolean {
             // We can only teleport to/from the enemy ship, and only send
             // crew to one that's still fighting
-            if (send && !game.isEnemyOf(ship, room.ship))
+            if (send && !game.isEnemyOf(ship, room.ship) && ship.teleporter?.allowCoopFriendlyTargets != true)
                 return false
             return room.ship != ship
         }

@@ -193,6 +193,56 @@ abstract class AbstractCrew(
 
     var isCoopProjection = false
 
+    var coopAnimationRevision: Int = 0
+        private set
+
+    private var coopProjectionAction: Action? = null
+    private var coopProjectionAnimationId = ""
+    private var coopProjectionLoop = true
+    private var coopProjectionBackwards = false
+    private var coopProjectionPaused = false
+    private var coopProjectionSpeed = 1f
+    private var coopProjectionDuration = 1f
+    private var coopProjectionRevision = 0
+    private var coopProjectionPunching = false
+    private var coopProjectionSharesHostileCell = false
+    private var coopProjectionFireSlot = -1
+    private var appliedCoopProjectionRevision: Int? = null
+    private var coopAttackVisualTimer = 0f
+    private var coopAttackVisualDamageDone = false
+    private var coopAttackVisualRevision = -1
+
+    val coopAnimationState: CoopAnimationState
+        get() = CoopAnimationState(
+            currentAction,
+            if (icon.spec === portraitAnim) "" else icon.spec.name,
+            icon.loop,
+            icon.backwards,
+            icon.isPaused,
+            icon.speed,
+            icon.duration,
+            coopAnimationRevision,
+            isPunching,
+            sharesHostileCell,
+            currentFireSlot,
+            stunTime,
+        )
+
+    data class CoopAnimationState(
+        val action: Action,
+        val animationId: String,
+        val loop: Boolean,
+        val backwards: Boolean,
+        val paused: Boolean,
+        val speed: Float,
+        val duration: Float,
+        val revision: Int,
+        val punching: Boolean,
+        val sharesHostileCell: Boolean,
+        val fireSlot: Int,
+        val stunTime: Float,
+    )
+
     var pathingTarget: RoomPoint? = null
         private set(value) {
             field = value
@@ -687,8 +737,17 @@ abstract class AbstractCrew(
             spriteY -= 8
 
             // The player fades out, and stretches upwards while teleporting.
-            val progress = teleportTimer / TELEPORT_ANIMATION_TIME
-            if (room.ship != teleportingTo?.ship) {
+            val progress = if (isCoopProjection) {
+                (icon.timer / icon.duration).coerceIn(0f, 1f)
+            } else {
+                teleportTimer / TELEPORT_ANIMATION_TIME
+            }
+            val teleportingDown = if (isCoopProjection) {
+                coopProjectionBackwards
+            } else {
+                room.ship == teleportingTo?.ship
+            }
+            if (!teleportingDown) {
                 // Teleporting up
                 opacity *= 1 - progress
                 stretch = icon.frame * TELEPORT_IMAGE_STRETCH
@@ -702,7 +761,11 @@ abstract class AbstractCrew(
         if (currentAction == Action.CLONING) {
             // Cloning has the same animation as the 2nd half of teleporting.
             // Note here though that cloneAnimationTimer goes down rather than up.
-            val progress = 1 - cloneAnimationTimer / TELEPORT_ANIMATION_TIME
+            val progress = if (isCoopProjection) {
+                (icon.timer / icon.duration).coerceIn(0f, 1f)
+            } else {
+                1 - cloneAnimationTimer / TELEPORT_ANIMATION_TIME
+            }
             spriteY -= 8
             stretch = icon.frame * TELEPORT_IMAGE_STRETCH
             opacity *= progress
@@ -1236,6 +1299,16 @@ abstract class AbstractCrew(
     }
 
     protected open fun updateAnimation() {
+        if (isCoopProjection && coopProjectionAction != null &&
+            (currentAction != Action.MOVING || nextTargetPos == null)
+        ) {
+            applyCoopProjectionAnimation()
+            if (currentAction != Action.MOVING)
+                walkDirection = null
+            return
+        }
+
+        val previousIcon = icon
         icon = when (currentAction) {
             Action.IDLE -> portraitAnim.startLooping(game)
 
@@ -1379,10 +1452,37 @@ abstract class AbstractCrew(
                 anims["${codename}_${anim}_${dirAsString(direction)}"].startLooping(game)
             }
         }
+        if (icon !== previousIcon)
+            coopAnimationRevision++
 
         if (currentAction != Action.MOVING) {
             walkDirection = null
         }
+    }
+
+    private fun applyCoopProjectionAnimation() {
+        val spec = if (coopProjectionAnimationId.isEmpty()) {
+            portraitAnim
+        } else {
+            anims.getOrNull(coopProjectionAnimationId) ?: portraitAnim
+        }
+        val playbackMatches = icon.spec === spec &&
+                icon.loop == coopProjectionLoop &&
+                icon.backwards == coopProjectionBackwards &&
+                icon.isPaused == coopProjectionPaused &&
+                icon.speed == coopProjectionSpeed &&
+                icon.duration == coopProjectionDuration
+        if (playbackMatches && appliedCoopProjectionRevision == coopProjectionRevision)
+            return
+
+        icon = if (coopProjectionLoop) {
+            spec.startLooping(game)
+        } else {
+            spec.startSingle(game, coopProjectionSpeed, coopProjectionBackwards)
+        }
+        icon.isPaused = coopProjectionPaused
+        icon.duration = coopProjectionDuration
+        appliedCoopProjectionRevision = coopProjectionRevision
     }
 
     fun setTargetRoom(value: Room): Boolean {
@@ -1505,20 +1605,126 @@ abstract class AbstractCrew(
         }
     }
 
+    fun setCoopProjectionAnimation(state: CoopAnimationState) {
+        val restarted = state.action != coopProjectionAction || state.revision != coopProjectionRevision
+        coopProjectionAction = state.action
+        coopProjectionAnimationId = state.animationId
+        coopProjectionLoop = state.loop
+        coopProjectionBackwards = state.backwards
+        coopProjectionPaused = state.paused
+        coopProjectionSpeed = state.speed
+        coopProjectionDuration = state.duration
+        coopProjectionRevision = state.revision
+        coopProjectionPunching = state.punching
+        coopProjectionSharesHostileCell = state.sharesHostileCell
+        coopProjectionFireSlot = state.fireSlot
+        stunTime = state.stunTime
+        if (restarted) {
+            coopAttackVisualTimer = 0f
+            coopAttackVisualDamageDone = false
+        }
+    }
+
     open fun updateCoopProjection(dt: Float) {
+        shot?.let { it.time += dt }
+        if ((shot?.time ?: 0f) >= SHOT_TIME)
+            shot = null
+
         if (waitingForPath && nextTargetPos == null) {
             waitingForPath = false
             updateMovement()
         }
 
-        if (!updateMovementStep(dt)) {
-            val computer = room.system?.configuration?.computerPoint
-            currentAction = if (canManSystem && computer != null && standingPosition?.posEq(computer) == true)
-                Action.MANNING
-            else
-                Action.IDLE
+        val moving = updateMovementStep(dt)
+        if (!moving) {
+            val authoritativeAction = coopProjectionAction
+            currentAction = if (authoritativeAction != null) {
+                authoritativeAction
+            } else {
+                val computer = room.system?.configuration?.computerPoint
+                if (canManSystem && computer != null && standingPosition?.posEq(computer) == true)
+                    Action.MANNING
+                else
+                    Action.IDLE
+            }
+            if (authoritativeAction != null)
+                updateAnimation()
         }
+
+        updateCoopProjectionVisualState(dt)
         icon.update(dt)
+    }
+
+    private fun updateCoopProjectionVisualState(dt: Float) {
+        sharesHostileCell = coopProjectionSharesHostileCell && currentAction != Action.MOVING
+
+        if (stunTime > 0f) {
+            stunTime = (stunTime - dt).coerceAtLeast(0f)
+            stunAnimationTime += dt
+        }
+
+        if (currentAction == Action.FIRE_FIGHTING) {
+            extinguishTime += dt
+            val authoritativeSlot = coopProjectionFireSlot
+            currentFireSlot = when {
+                authoritativeSlot in room.fires.indices && room.fires[authoritativeSlot] != null -> authoritativeSlot
+                else -> findFirstFireOrBreach(room.fires)
+            }
+            val fire = room.fires.getOrNull(currentFireSlot)
+            extinguishTarget = fire?.let {
+                ConstPoint(it.pos.offsetX + ROOM_SIZE / 2, it.pos.offsetY + ROOM_SIZE / 2)
+            }
+        } else {
+            extinguishTime = 0f
+            extinguishTarget = null
+        }
+
+        if (!currentAction.isAttackAction) {
+            coopAttackVisualTimer = 0f
+            coopAttackVisualDamageDone = false
+            coopAttackVisualRevision = -1
+            return
+        }
+
+        if (coopAttackVisualRevision != coopProjectionRevision) {
+            coopAttackVisualRevision = coopProjectionRevision
+            coopAttackVisualTimer = 0f
+            coopAttackVisualDamageDone = false
+        }
+        coopAttackVisualTimer += dt
+        val duration = coopProjectionDuration.coerceAtLeast(0.01f)
+        if (!coopAttackVisualDamageDone && coopAttackVisualTimer >= duration / 2f) {
+            fireCoopProjectionShot()
+            coopAttackVisualDamageDone = true
+        }
+        if (coopAttackVisualTimer >= duration) {
+            coopAttackVisualTimer %= duration
+            coopAttackVisualDamageDone = false
+            appliedCoopProjectionRevision = null
+            updateAnimation()
+        }
+    }
+
+    private fun fireCoopProjectionShot() {
+        when (currentAction) {
+            Action.FIGHTING -> {
+                if (coopProjectionPunching)
+                    return
+                val target = room.crew
+                    .filter { it.mode != mode && it.currentAction != Action.DYING }
+                    .minByOrNull {
+                        val dx = it.screenX - screenX
+                        val dy = it.screenY - screenY
+                        dx * dx + dy * dy
+                    }
+                target?.let(::shoot)
+            }
+            Action.SABOTAGE -> {
+                if (!canPunch)
+                    room.system?.let { shootAt(systemTarget(it)) }
+            }
+            else -> Unit
+        }
     }
 
     /**

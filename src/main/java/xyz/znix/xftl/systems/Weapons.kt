@@ -482,8 +482,10 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
             // Make sure the player has high enough level sensors to see the bar
             val game = ship.sys
+            val sensorVisible = ship.coopObservedBySensorPower?.let { it >= 3 }
+                ?: (game.player.sensorsFor(ship)?.showsEnemyWeaponCharge == true)
             if (
-                game.player.sensorsFor(ship)?.showsEnemyWeaponCharge != true
+                !sensorVisible
                 && !passiveHacking
                 && !game.debugFlags.showEverything.set
             )

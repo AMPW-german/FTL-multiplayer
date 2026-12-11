@@ -51,6 +51,16 @@ class AsteroidEnvironment(game: InGameState, beacon: Beacon) : AbstractEnvironme
     // If there isn't an enemy, those asteroids are discarded.
     private var fireAtEnemy: Boolean = true
 
+    val coopVisualAnimationTime: Float get() = asteroidAnimationTimer
+
+    fun applyCoopVisualState(animationTime: Float) {
+        asteroidAnimationTimer = animationTime
+    }
+
+    fun advanceCoopVisualTime(dt: Float) {
+        asteroidAnimationTimer += dt
+    }
+
     init {
         phaseTimeRemaining = getDuration(currentPhase)
     }

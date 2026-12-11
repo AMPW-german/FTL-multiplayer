@@ -54,6 +54,18 @@ class BulwarkTest {
     private val Drones.DroneInfo.bulwark: AntiPersonnelDrone get() = liveCopies.single() as AntiPersonnelDrone
 
     @Test
+    fun removingTheLastCopyPowersTheSlotOff() {
+        val kit = kit("TEST_BULWARK_ENEMY")
+        val info = kit.launch(kit.player, 1)
+        assertTrue(info.powered)
+
+        info.liveCopies.single().removeInstance()
+
+        assertTrue(info.liveCopies.isEmpty())
+        assertFalse(info.powered)
+    }
+
+    @Test
     fun anEnemysTripleStandsGuardInItsBiggestRoom() {
         val kit = kit("TEST_BULWARK_ENEMY")
         val enemy = kit.state.enemy!!

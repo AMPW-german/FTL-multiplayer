@@ -29,23 +29,31 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     private var sendButton: TeleporterButton? = null
     private var recvButton: TeleporterButton? = null
 
+    var allowCoopFriendlyTargets = false
+
     val isSendAvailable: Boolean
         get() {
             if (isPowerLocked || powerSelected == 0)
                 return false
 
             // There must be an enemy ship
-            if (ship.sys.getEnemyOf(ship) == null)
+            if (!allowCoopFriendlyTargets && ship.sys.getEnemyOf(ship) == null)
                 return false
 
             // There must be at least one crew member standing in the room
-            return room!!.crew.any { it.standingPosition != null && it.mode == AbstractCrew.SlotType.CREW && it is LivingCrew }
+            return room!!.crew.any {
+                it is LivingCrew && it.ownerShip === ship && it.standingPosition != null &&
+                    it.mode == AbstractCrew.SlotType.CREW
+            }
         }
 
     val isReceiveAvailable: Boolean
         get() {
             if (isPowerLocked || powerSelected == 0)
                 return false
+
+            if (allowCoopFriendlyTargets)
+                return true
 
             // There must be another ship present, whether or not it's
             // currently hostile - if not, we can still teleport crew home
@@ -145,7 +153,9 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
             // A ship that's given up or lost its crew can't be boarded again,
             // only have the boarders still on it taken home
-            if (!ship.sys.isEnemyOf(ship, command.room.ship)) {
+            val friendlyFleetTarget = allowCoopFriendlyTargets && command.room.ship.coopFleetMember &&
+                    command.room.ship != ship
+            if (!ship.sys.isEnemyOf(ship, command.room.ship) && !friendlyFleetTarget) {
                 sendProblem = "the ship they'd board has already been beaten"
                 return
             }
@@ -157,7 +167,8 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
             // Crew are only teleported if they're assigned a slot on the teleporter.
             val ourCrew = room!!.crew.filter {
-                it.mode == AbstractCrew.SlotType.CREW && it is LivingCrew && room!!.isCrewAssigned(it)
+                it is LivingCrew && it.ownerShip === ship && it.mode == AbstractCrew.SlotType.CREW &&
+                    room!!.isCrewAssigned(it)
             }
 
             // Don't waste a cooldown if we're not teleporting anyone
@@ -240,9 +251,12 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
      * shield overcharger drones keep its super shield up, and that mustn't
      * strand the boarders on it), and not with the Zoltan Shield Bypass.
      */
-    private fun blockedBySuperShield(target: Ship): Boolean =
-        target.superShield > 0 && !ship.hasAugment(AugmentBlueprint.ZOLTAN_BYPASS) &&
+    private fun blockedBySuperShield(target: Ship): Boolean {
+        if (allowCoopFriendlyTargets && target != ship && target.coopFleetMember)
+            return false
+        return target.superShield > 0 && !ship.hasAugment(AugmentBlueprint.ZOLTAN_BYPASS) &&
                 ship.sys.isEnemyOf(ship, target)
+    }
 
     // Why isSendAvailable is false, for sendProblem
     private fun sendUnavailableReason(): String = when {
@@ -387,12 +401,12 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
                 else -> game.getOpponentShips(ship)
             }
 
-            if (enemyShips.isEmpty())
+            if (enemyShips.isEmpty() && !allowCoopFriendlyTargets)
                 return
 
             // The room picked is checked again when teleporting, so only stop
             // here if there's nowhere to go.
-            if (enemyShips.all { blockedBySuperShield(it) }) {
+            if (!allowCoopFriendlyTargets && enemyShips.isNotEmpty() && enemyShips.all { blockedBySuperShield(it) }) {
                 superShieldWarning.startFor(3.5f)
                 return
             }

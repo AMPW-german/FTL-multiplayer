@@ -254,7 +254,7 @@ abstract class AbstractProjectile(
         // In the player's space, start just off the screen instead (see
         // speedMultiplier)
         var radius = ENTRY_RADIUS
-        if (targetShip == targetShip.sys.player && targetShip.sys.headlessCoopPlayerShips.isEmpty()) {
+        if (isPlayerHullSpace(targetShip!!)) {
             val screen = targetShip.sys.playerSpaceScreen.map { it.toFloat() }
             val toEdge = rayToEdge(ENTRY_CENTRE.x.f, ENTRY_CENTRE.y.f, cos(entryAngle), sin(entryAngle), screen)
             radius = max(radius, toEdge + OFF_SCREEN_MARGIN)
@@ -284,7 +284,7 @@ abstract class AbstractProjectile(
      * longer than to where vanilla FTL would have moved it to its target's.
      */
     private fun departureSpeedMultiplier(space: Ship): Float {
-        if (space != space.sys.player || space.sys.headlessCoopPlayerShips.isNotEmpty())
+        if (!isPlayerHullSpace(space))
             return 1f
         val vanilla = VANILLA_SPACE_SIZE.toFloat()
         val dx = cos(rotation)
@@ -293,6 +293,16 @@ abstract class AbstractProjectile(
         val path = rayToEdge(pos.xf, pos.yf, dx, dy, spaceBounds(space))
         return if (vanillaPath > 0f) max(1f, path / vanillaPath) else 1f
     }
+
+    /**
+     * Whether projectiles flying out of or into this ship's space cross the
+     * player's whole screen: the player's ship in single-player, or any
+     * player hull in a headless co-op battle, where the server uses the
+     * canonical 1920x1080 screen (see InGameState.screenWidth) so every
+     * client projects the same single-player-like flight.
+     */
+    private fun isPlayerHullSpace(space: Ship): Boolean =
+        space == space.sys.player || space in space.sys.headlessCoopPlayerShips
 
     /**
      * The edges of a ship's space (left, top, right, bottom), past which a
@@ -305,7 +315,7 @@ abstract class AbstractProjectile(
      */
     private fun spaceBounds(space: Ship): List<Float> {
         val vanilla = VANILLA_SPACE_SIZE.toFloat()
-        if (space != space.sys.player || space.sys.headlessCoopPlayerShips.isNotEmpty()) {
+        if (!isPlayerHullSpace(space)) {
             val right = max(vanilla, space.rooms.maxOf { it.offsetX + it.pixelWidth } + OFF_SCREEN_MARGIN.toFloat())
             val bottom = max(vanilla, space.rooms.maxOf { it.offsetY + it.pixelHeight } + OFF_SCREEN_MARGIN.toFloat())
             return listOf(-vanilla, -vanilla, right, bottom)

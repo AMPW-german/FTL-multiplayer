@@ -327,6 +327,15 @@ abstract class MainSystem(blueprint: SystemBlueprint) : AbstractSystem(blueprint
     fun setPowerLevelForCommand(level: Int): Boolean = setSystemPower(level)
 
     /**
+     * Set the amount of power this system should draw after the next power
+     * redistribution, without redistributing power yet.
+     */
+    fun setPowerDemandForCommand(level: Int) {
+        powerSelected = level.coerceIn(0, undamagedEnergy)
+        targetPower = powerSelected
+    }
+
+    /**
      * Deduct this system's power usage from the ship's available power, and reduce
      * this system's power usage if there's not enough left.
      *

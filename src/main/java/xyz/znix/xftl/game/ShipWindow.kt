@@ -17,6 +17,18 @@ import kotlin.math.max
 
 private typealias UndoFn = () -> Unit
 
+interface ShipUpgradeHandler {
+    fun upgradeSystem(system: AbstractSystem)
+    fun undoSystemUpgrade(system: AbstractSystem)
+    fun upgradeReactor()
+    fun undoReactorUpgrade()
+    fun undoAllUpgrades()
+    fun commitUpgrades()
+    fun undoableSystemUpgrades(system: AbstractSystem): Int
+    fun undoableReactorUpgrades(): Int
+    fun hasUndoableUpgrades(): Boolean
+}
+
 class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private val close: () -> Unit) :
     Window() {
     // Sized to fit the tallest tab, so the window doesn't move around when
@@ -57,6 +69,9 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
     private val systemUpgradeUndos = HashMap<AbstractSystem, ArrayList<UndoFn>>()
     private val reactorUpgradeUndo = ArrayList<UndoFn>()
 
+    /** Server-authoritative replacement for local upgrade mutation in co-op. */
+    var upgradeHandler: ShipUpgradeHandler? = null
+
     private val crewDismissWidget: WidgetContainer = game.uiLoader.load("confirm").mainWidget
     private val crewDismissWidgetPos = Point(0, 0)
     private var crewToDismiss: LivingCrew? = null
@@ -69,6 +84,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
 
     // If true, the drawing code should re-create any buttons it added
     private var updatingButtons = false
+    private var upgradeButtonsState = 0
 
     private val closeButton = Buttons.BasicButton(
         // As an interesting note, in the base game it's one pixel too far right so
@@ -131,6 +147,14 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
 
         // Update any buttons added in the drawing code
         updatingButtons = true
+        upgradeButtonsState = currentUpgradeButtonsState()
+    }
+
+    private fun currentUpgradeButtonsState(): Int {
+        var result = ship.systems.size
+        for (system in ship.systems)
+            result = 31 * result + system.energyLevels
+        return 31 * result + ship.purchasedReactorPower
     }
 
     override fun draw(g: Graphics) {
@@ -209,6 +233,16 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
         equipmentPanel.shipModified()
     }
 
+    private fun hasUndoableUpgrades(): Boolean =
+        upgradeHandler?.hasUndoableUpgrades()
+            ?: (systemUpgradeUndos.any { it.value.isNotEmpty() } || reactorUpgradeUndo.isNotEmpty())
+
+    private fun undoableSystemUpgrades(system: AbstractSystem): Int =
+        upgradeHandler?.undoableSystemUpgrades(system) ?: (systemUpgradeUndos[system]?.size ?: 0)
+
+    private fun undoableReactorUpgrades(): Int =
+        upgradeHandler?.undoableReactorUpgrades() ?: reactorUpgradeUndo.size
+
     private fun drawUpgrades(g: Graphics) {
         // Draw the ship name
         val name = game.translator[ship.type.shipTitle!!]
@@ -237,7 +271,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
                 this::undoAllSystems
             ) {
                 // Grey the button out when there's nothing to undo
-                override val disabled: Boolean get() = systemUpgradeUndos.all { it.value.isEmpty() } && reactorUpgradeUndo.isEmpty()
+                override val disabled: Boolean get() = !hasUndoableUpgrades()
             }
         }
 
@@ -246,7 +280,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
         val hoveredButton = buttons.filterIsInstance(UpgradeButton::class.java).firstOrNull { it.hovered }
         val hoveredSystem = hoveredButton?.system
         if (hoveredSystem != null) {
-            val undoablePower = systemUpgradeUndos[hoveredSystem]?.size ?: 0
+            val undoablePower = undoableSystemUpgrades(hoveredSystem)
             infoPanel.drawDescriptionBoxSystem(hoveredSystem)
             infoPanel.drawSystemPowerBox(g, hoveredSystem.blueprint, hoveredSystem.energyLevels, undoablePower)
         }
@@ -373,7 +407,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
                         }
 
                         // Figure out the power range that should show as downgrades
-                        val lastNonRefundablePower = ship.purchasedReactorPower - reactorUpgradeUndo.size
+                        val lastNonRefundablePower = ship.purchasedReactorPower - undoableReactorUpgrades()
                         val refundRange = lastNonRefundablePower until ship.purchasedReactorPower
 
                         // (Everything in the button is placed for its own extra
@@ -424,7 +458,12 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
                     }
 
                     override fun click(button: Int) {
+                        val handler = upgradeHandler
                         if (button == Input.MOUSE_RIGHT_BUTTON) {
+                            if (handler != null) {
+                                handler.undoReactorUpgrade()
+                                return
+                            }
                             val undoLast = reactorUpgradeUndo.lastOrNull() ?: return
                             reactorUpgradeUndo.remove(undoLast)
                             undoLast()
@@ -443,6 +482,10 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
 
                         if (ship.scrap < price) {
                             game.shipUI.playInsufficientScrapAnimation()
+                            return
+                        }
+                        if (handler != null) {
+                            handler.upgradeReactor()
                             return
                         }
                         ship.scrap -= price
@@ -492,7 +535,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
             )
 
             // Figure out the power range that should show as downgrades
-            val undoablePower = systemUpgradeUndos[system]?.size ?: 0
+            val undoablePower = undoableSystemUpgrades(system)
             val lastNonRefundablePower = system.energyLevels - undoablePower + 1 // Power here is 1-indexed
             val refundRange = lastNonRefundablePower..system.energyLevels
 
@@ -524,7 +567,12 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
         }
 
         override fun click(button: Int) {
+            val handler = upgradeHandler
             if (button == Input.MOUSE_RIGHT_BUTTON) {
+                if (handler != null) {
+                    system?.let(handler::undoSystemUpgrade)
+                    return
+                }
                 val undos = systemUpgradeUndos[system] ?: return
                 val undoLast = undos.lastOrNull() ?: return
                 undos.remove(undoLast)
@@ -541,6 +589,10 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
 
             if (ship.scrap < upgradePrice) {
                 game.shipUI.playInsufficientScrapAnimation()
+                return
+            }
+            if (handler != null) {
+                system?.let(handler::upgradeSystem)
                 return
             }
             ship.scrap -= upgradePrice
@@ -770,6 +822,9 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
             return
         }
 
+        if (upgradeHandler != null && tab == Tab.UPGRADES && upgradeButtonsState != currentUpgradeButtonsState())
+            updateButtons()
+
         super.updateUI(x, y)
 
         if (tab == Tab.EQUIPMENT)
@@ -777,6 +832,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
     }
 
     override fun escapePressed() {
+        upgradeHandler?.commitUpgrades()
         close()
     }
 
@@ -968,6 +1024,11 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
     }
 
     private fun undoAllSystems() {
+        val handler = upgradeHandler
+        if (handler != null) {
+            handler.undoAllUpgrades()
+            return
+        }
         for (undos in systemUpgradeUndos.values) {
             for (undo in undos) {
                 undo()
@@ -1011,6 +1072,8 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
             if (button != Input.MOUSE_LEFT_BUTTON || disabled)
                 return
 
+            if (tab == Tab.UPGRADES && newTab != Tab.UPGRADES)
+                upgradeHandler?.commitUpgrades()
             tab = newTab
             updateButtons()
         }

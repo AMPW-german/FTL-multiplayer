@@ -27,8 +27,8 @@ class Artillery(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     // progress fraction while changing power. This means that if you charge
     // the bar to half way on one power then finish it on four power, it's
     // going to take the average of 50 and 20 seconds.
-    private var chargeProgress: Float = 0f
-        set(value) {
+    var chargeProgress: Float = 0f
+        private set(value) {
             field = value.coerceIn(0f..1f)
         }
 
@@ -138,6 +138,12 @@ class Artillery(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         // Set the weapon's time charged to match our charge progress. This is
         // so the flagship's weapons show their usual charging animation.
         weapon.timeCharged = weapon.chargeTime * chargeProgress
+    }
+
+    /** Install server-authoritative charge state in a co-op projection ship. */
+    fun setCoopProjectionChargeProgress(progress: Float) {
+        chargeProgress = progress
+        weapon.setCoopProjectionState(powerSelected > 0, chargeProgress)
     }
 
     override fun drawBackground(g: Graphics) {

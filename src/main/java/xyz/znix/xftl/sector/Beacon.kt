@@ -279,6 +279,8 @@ class Beacon(
 
     private var actualEnvironment: AbstractEnvironment? = null
     private var actualBattery: AntiShipBattery? = null
+    private var antiShipBatteryOverride: AntiShipBattery? = null
+    private var antiShipBatteryOverrideSet = false
 
     /**
      * Who this beacon's Anti-Ship Battery fires at, or null if it hasn't
@@ -327,9 +329,16 @@ class Beacon(
 
     /** This beacon's Anti-Ship Battery, or null if it hasn't got one (see [antiShipBatteryTarget]). */
     fun getAntiShipBattery(game: InGameState): AntiShipBattery? {
+        if (antiShipBatteryOverrideSet)
+            return antiShipBatteryOverride
         val target = antiShipBatteryTarget ?: return null
         actualBattery?.takeIf { it.target == target }?.let { return it }
         return AntiShipBattery(game, target).also { actualBattery = it }
+    }
+
+    fun setAntiShipBatteryOverride(battery: AntiShipBattery?) {
+        antiShipBatteryOverride = battery
+        antiShipBatteryOverrideSet = true
     }
 
     fun getEnvironment(game: InGameState): AbstractEnvironment {
@@ -355,13 +364,19 @@ class Beacon(
     fun clearEnvironment() {
         actualEnvironment = null
         actualBattery = null
+        antiShipBatteryOverride = null
+        antiShipBatteryOverrideSet = false
+    }
+
+    fun setEnvironmentOverride(environment: AbstractEnvironment) {
+        actualEnvironment = environment
     }
 
     /**
      * FOR USE WITH THE DEBUG CONSOLE ONLY!
      */
     fun debugSetEnvironment(environment: AbstractEnvironment) {
-        actualEnvironment = environment
+        setEnvironmentOverride(environment)
     }
 
     fun saveToXML(elem: Element, refs: ObjectRefs) {

@@ -39,6 +39,20 @@ class SunEnvironment(game: InGameState, beacon: Beacon) : AbstractEnvironment(ga
 
     val showWarning: Boolean get() = (nextFlareTime - time) < 5f
 
+    val coopTime: Float get() = time
+    val coopNextFlareTime: Float get() = nextFlareTime
+    val coopLastFlareTime: Float get() = lastFlareTime
+
+    fun applyCoopVisualState(time: Float, nextFlareTime: Float, lastFlareTime: Float) {
+        this.time = time
+        this.nextFlareTime = nextFlareTime
+        this.lastFlareTime = lastFlareTime
+    }
+
+    fun advanceCoopVisualTime(dt: Float) {
+        time += dt
+    }
+
     init {
         prepareNextFlare()
     }

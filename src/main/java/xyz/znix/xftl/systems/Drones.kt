@@ -34,6 +34,9 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     // This is kinda horrible, but it's a convenient way to prevent
     // zoltan power from deploying drones automatically.
     private var allowDroneDeploy: DroneInfo? = null
+    private var deferDroneDeploymentFor: DroneInfo? = null
+
+    internal var deferDroneDeployment = false
 
     override fun initialise(ship: Ship) {
         super.initialise(ship)
@@ -98,6 +101,21 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         super.update(dt)
 
         for (info in drones) {
+            if (info?.deploymentPending != true)
+                continue
+            info.deploymentPending = false
+            if (!info.powered)
+                continue
+            launchCopies(info)
+            if (info.liveCopies.isEmpty()) {
+                info.powered = false
+            } else {
+                for (copy in info.liveCopies)
+                    copy.isPowered = true
+            }
+        }
+
+        for (info in drones) {
             if (info == null)
                 continue
 
@@ -152,9 +170,15 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
      *
      * @return True if the given change was made.
      */
-    fun setDronePower(slot: Int, power: Boolean): Boolean {
-        allowDroneDeploy = drones[slot]
-        return powerManager.setItemPower(slot, power)
+    fun setDronePower(slot: Int, power: Boolean, deferDeployment: Boolean = false): Boolean {
+        val info = drones[slot]
+        allowDroneDeploy = info
+        deferDroneDeploymentFor = if (deferDeployment) info else null
+        return try {
+            powerManager.setItemPower(slot, power)
+        } finally {
+            deferDroneDeploymentFor = null
+        }
     }
 
     /**
@@ -178,6 +202,8 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         allowDroneDeploy = null
 
         if (!power) {
+            info.powered = false
+            info.deploymentPending = false
             for (copy in info.liveCopies)
                 copy.isPowered = false
             return
@@ -201,44 +227,61 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             return
         }
 
-        // Launch the copies that aren't out (all of them, the first time;
-        // after that, the ones it's lost), a drone part each, if we're
-        // allowed to: zoltan power doesn't deploy drones.
         // Boarding drones aren't launched while every ship they could board
         // has a super shield up, which would destroy them: the slot stays
         // off (unless some are out already) until one's down
         val boardingBlocked = info.type.type == DroneBlueprint.DroneType.BOARDER &&
                 BoardingDrone.boardableShips(ship).isEmpty()
+        val missingCopies = (0 until bodies).any { info.copies[it] == null }
 
-        if (allowDeploy && !boardingBlocked) {
-            // (a bulwark's one drone takes as many parts as it's worth)
-            val parts = info.copies.size / bodies
-            for (index in 0 until bodies) {
-                if (info.copies[index] != null)
-                    continue
-
-                // Consume a drone part.
-                if (!ship.sys.debugFlags.infiniteDrones.set) {
-                    if (ship.dronesCount < parts)
-                        break
-                    ship.dronesCount -= parts
-                }
-
-                val copy = info.type.makeInstance()
-                copy.copyIndex = index
-                info.copies[index] = copy
-                copy.init(ship)
-                copy.onLaunched()
-
-                // We should only play the launch sound when unpaused, both
-                // to match vanilla and to only play the sound once if multiple
-                // drones are selected in the same update.
-                playDroneLaunchSound = true
+        // Launch missing copies only if we're allowed to: zoltan power doesn't deploy drones.
+        if (allowDeploy && missingCopies && !boardingBlocked) {
+            if (deferDroneDeployment || deferDroneDeploymentFor == info) {
+                if (ship.sys.debugFlags.infiniteDrones.set || ship.dronesCount >= info.copies.size / bodies)
+                    info.deploymentPending = true
+            } else {
+                launchCopies(info)
             }
         }
 
+        if (info.liveCopies.isEmpty() && !info.deploymentPending)
+            return
+
+        info.powered = true
         for (copy in info.liveCopies)
             copy.isPowered = true
+    }
+
+    private fun launchCopies(info: DroneInfo) {
+        // Launch the copies that aren't out (all of them, the first time;
+        // after that, the ones it's lost), a drone part each.
+        if (info.type.type == DroneBlueprint.DroneType.BOARDER && BoardingDrone.boardableShips(ship).isEmpty())
+            return
+        val bodies = bodiesFor(info)
+        // (a bulwark's one drone takes as many parts as it's worth)
+        val parts = info.copies.size / bodies
+        for (index in 0 until bodies) {
+            if (info.copies[index] != null)
+                continue
+
+            // Consume a drone part.
+            if (!ship.sys.debugFlags.infiniteDrones.set) {
+                if (ship.dronesCount < parts)
+                    break
+                ship.dronesCount -= parts
+            }
+
+            val copy = info.type.makeInstance()
+            copy.copyIndex = index
+            info.copies[index] = copy
+            copy.init(ship)
+            copy.onLaunched()
+
+            // We should only play the launch sound when unpaused, both
+            // to match vanilla and to only play the sound once if multiple
+            // drones are selected in the same update.
+            playDroneLaunchSound = true
+        }
     }
 
     /**
@@ -278,6 +321,13 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         return powerManager.getForcedPower(slot)
     }
 
+    fun setCoopProjectionDronePower(slot: Int, powered: Boolean) {
+        val info = drones.getOrNull(slot) ?: return
+        info.powered = powered
+        if (!powered)
+            info.deploymentPending = false
+    }
+
     // The drone instances are all serialised separate, but we store the blueprints here.
     override fun saveSystem(elem: Element, refs: ObjectRefs) {
         for (drone in drones) {
@@ -309,6 +359,9 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     }
 
     class DroneInfo(val type: DroneBlueprint, instance: AbstractDrone? = null) {
+        var powered = instance?.isPowered == true
+        var deploymentPending = false
+
         /**
          * Its drones: one for each copy (see [DroneBlueprint.combinedCount],
          * one for a normal drone), or null for each that isn't out, either
@@ -334,12 +387,15 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             val index = copies.indexOfFirst { it === drone }
             if (index != -1)
                 copies[index] = null
+            if (liveCopies.isEmpty() && !deploymentPending)
+                powered = false
         }
 
         /** Put [drone] in as its copy [index], as it's loaded. */
         fun place(drone: AbstractDrone, index: Int) {
             require(copies[index] == null)
             copies[index] = drone
+            powered = powered || drone.isPowered
         }
 
         /** Remove all its drones (see [AbstractDrone.removeInstance]). */
@@ -371,7 +427,7 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         }
 
         override fun isItemPowered(slot: Int): Boolean {
-            return drones.getOrNull(slot)?.instance?.isPowered ?: false
+            return drones.getOrNull(slot)?.powered ?: false
         }
 
         override fun setItemPowered(slot: Int, powered: Boolean) {

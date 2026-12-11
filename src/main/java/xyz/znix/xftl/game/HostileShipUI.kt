@@ -277,8 +277,9 @@ class HostileShipUI @JvmOverloads constructor(
             }
         }
 
-        val powerVisible = game.player.sensorsFor(enemy)?.showsEnemyPowerLevels == true
-                || game.debugFlags.showEverything.set
+        val powerVisible = enemy.coopObservedBySensorPower?.let { it >= 4 }
+            ?: (game.player.sensorsFor(enemy)?.showsEnemyPowerLevels == true ||
+                    game.debugFlags.showEverything.set)
 
         // Draw the enemy's systems, closer together if a bigger ship has too
         // many to fit in its window, in the same order as the player's: the

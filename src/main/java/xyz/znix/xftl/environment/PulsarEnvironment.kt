@@ -45,6 +45,22 @@ class PulsarEnvironment(game: InGameState, beacon: Beacon) : AbstractEnvironment
     val showWarning: Boolean
         get() = timeToPulse < 5f
 
+    val coopAnimationTime: Float get() = animationTimer
+    val coopTimeToPulse: Float get() = timeToPulse
+    val coopPulseTimer: Float? get() = pulseTimer
+
+    fun applyCoopVisualState(animationTime: Float, timeToPulse: Float, pulseTimer: Float?) {
+        this.animationTimer = animationTime
+        this.timeToPulse = timeToPulse
+        this.pulseTimer = pulseTimer
+    }
+
+    fun advanceCoopVisualTime(dt: Float) {
+        animationTimer += dt
+        timeToPulse -= dt
+        pulseTimer = pulseTimer?.plus(dt)?.takeIf { it <= 1f }
+    }
+
     init {
         prepareNextFlare()
     }

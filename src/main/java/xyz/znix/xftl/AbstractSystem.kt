@@ -109,10 +109,17 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
     val isHackActive: Boolean get() = hackedBy?.active == true
 
     /**
+     * The server-authoritative power limit in a co-op projection ship.
+     */
+    private var coopPowerLimitOverride: Int? = null
+
+    /**
      * The number of intact energy bars in the system. Ion damage is subtracted from this.
      */
     open val undamagedEnergy: Int
         get() {
+            coopPowerLimitOverride?.let { return it.coerceIn(0, energyLevels) }
+
             var available = energyLevels
 
             // Subtract of normal damage *before* applying the power limit,
@@ -245,6 +252,28 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
             (room.offsetY + (room.pixelHeight / 2f - img.height / 2f).toInt()).f,
             colour
         )
+    }
+
+    /** Install the server-authoritative usable-power limit in a co-op projection ship. */
+    fun setCoopProjectionPowerLimit(level: Int) {
+        coopPowerLimitOverride = level.coerceAtLeast(0)
+    }
+
+    /** Install server-authoritative damage state in a co-op projection ship. */
+    fun setCoopProjectionDamageState(
+        levels: Int,
+        damagedLevels: Int,
+        repair: Float,
+        sabotage: Float,
+        ionTime: Float,
+        ionLimit: Int?,
+    ) {
+        energyLevels = levels.coerceAtLeast(1)
+        damagedEnergyLevels = damagedLevels.coerceIn(0, energyLevels)
+        repairProgress = repair.coerceIn(0f, 1f)
+        damageProgress = sabotage.coerceIn(0f, 1f)
+        ionTimer = ionTime
+        ionPowerLimit = ionLimit
     }
 
     open fun dealDamage(damage: Int, ionDamage: Int) {

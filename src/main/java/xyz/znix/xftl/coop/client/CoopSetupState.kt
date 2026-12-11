@@ -38,7 +38,8 @@ class CoopSetupState(
     private val hostField = Field("Server", main.profile.coopServerAddress)
     private val portField = Field("Port", main.profile.coopServerPort.toString())
     private val inviteField = Field("Invite", "")
-    private val fields = listOf(nameField, hostField, portField, inviteField)
+    private val continuationField = Field("Save ID", main.profile.coopContinuationGameId ?: "")
+    private val fields = listOf(nameField, hostField, portField, inviteField, continuationField)
     private var focused = 0
 
     override fun shutdown() {
@@ -74,7 +75,7 @@ class CoopSetupState(
     override fun render(container: GameContainer, g: Graphics) {
         g.clear(Colour.black)
         val width = 620
-        val height = 430
+        val height = 480
         val x = (container.width - width) / 2
         val y = (container.height - height) / 2
         scene.windowRenderer.render(x, y, width, height)
@@ -83,12 +84,13 @@ class CoopSetupState(
         smallFont.drawString(x + 34f, y + 84f, "There is no public matchmaking.", Colour.lightGray)
         fields.forEachIndexed { index, field -> field.draw(g, x + 50, y + 105 + index * 48, index == focused) }
         val busy = client?.phase == CoopClient.Phase.CONNECTING || connectActionInFlight
-        drawButton(g, x + 50, y + 310, 150, "CREATE FLEET", !busy)
-        drawButton(g, x + 220, y + 310, 150, "JOIN BY INVITE", !busy)
+        drawButton(g, x + 50, y + 360, 150, "CREATE FLEET", !busy)
+        drawButton(g, x + 220, y + 360, 150, "JOIN BY INVITE", !busy)
+        drawButton(g, x + 390, y + 360, 150, "CONTINUE SAVE", continuationField.text.isNotBlank() && !busy)
         val canReconnect = main.profile.coopReconnectGameId != null && main.profile.coopReconnectCredential != null
-        drawButton(g, x + 390, y + 310, 150, "RECONNECT", canReconnect && !busy)
-        drawButton(g, x + 50, y + 365, 100, "BACK", true)
-        drawButton(g, x + 390, y + 365, 170, "VIEW: ${main.profile.coopFleetPlacement}/${main.profile.coopFleetFacing}", true)
+        drawButton(g, x + 220, y + 415, 150, "RECONNECT", canReconnect && !busy)
+        drawButton(g, x + 50, y + 415, 100, "BACK", true)
+        drawButton(g, x + 390, y + 415, 170, "VIEW: ${main.profile.coopFleetPlacement}/${main.profile.coopFleetFacing}", true)
         val phaseText = when {
             activeSessionError() != null -> status
             client?.phase == CoopClient.Phase.CONNECTING -> "Connecting / checking game version..."
@@ -97,9 +99,9 @@ class CoopSetupState(
         }
         val colour = if (client?.phase == CoopClient.Phase.FAILED) Colour.red else Colour.white
         if (font.getWidth(phaseText) > width - 60) {
-            smallFont.drawStringCentred(x.toFloat(), y + 292f, width.toFloat(), phaseText.take(95), colour)
+            smallFont.drawStringCentred(x.toFloat(), y + 340f, width.toFloat(), phaseText.take(95), colour)
         } else {
-            font.drawStringCentred(x.toFloat(), y + 292f, width.toFloat(), phaseText, colour)
+            font.drawStringCentred(x.toFloat(), y + 340f, width.toFloat(), phaseText, colour)
         }
     }
 
@@ -118,17 +120,18 @@ class CoopSetupState(
     override fun mousePressed(button: Int, x: Int, y: Int) {
         if (button != Input.MOUSE_LEFT_BUTTON) return
         val bx = (main.gameContainer.width - 620) / 2
-        val by = (main.gameContainer.height - 430) / 2
+        val by = (main.gameContainer.height - 480) / 2
         val clickedField = fields.withIndex().firstOrNull { (index, field) ->
             field.contains(x, y, bx + 50, by + 105 + index * 48)
         }?.index
         if (clickedField != null) focused = clickedField
         val busy = client?.phase == CoopClient.Phase.CONNECTING || connectActionInFlight
-        if (hit(x, y, bx + 50, by + 310, 150) && !busy) connect(true)
-        else if (hit(x, y, bx + 220, by + 310, 150) && !busy) connect(false)
-        else if (hit(x, y, bx + 390, by + 310, 150) && !busy) reconnect()
-        else if (hit(x, y, bx + 50, by + 365, 100)) main.switchToMainMenu()
-        else if (hit(x, y, bx + 390, by + 365, 170)) cycleLayout()
+        if (hit(x, y, bx + 50, by + 360, 150) && !busy) connect(true)
+        else if (hit(x, y, bx + 220, by + 360, 150) && !busy) connect(false)
+        else if (hit(x, y, bx + 390, by + 360, 150) && !busy) continueSaved()
+        else if (hit(x, y, bx + 220, by + 415, 150) && !busy) reconnect()
+        else if (hit(x, y, bx + 50, by + 415, 100)) main.switchToMainMenu()
+        else if (hit(x, y, bx + 390, by + 415, 170)) cycleLayout()
     }
 
     private fun hit(mx: Int, my: Int, x: Int, y: Int, w: Int, h: Int = 30) = mx in x until x + w && my in y until y + h
@@ -150,6 +153,21 @@ class CoopSetupState(
             if (create) session!!.send(CoopMessage.CreateLobby(name))
             else session!!.send(CoopMessage.JoinLobby(invite!!, name))
             status = if (create) "Creating fleet..." else "Joining fleet..."
+        }
+    }
+
+    private fun continueSaved() {
+        val gameId = continuationField.text.trim()
+        if (!gameId.matches(Regex("[A-Za-z0-9-]{1,64}"))) {
+            status = "The save ID may contain letters, digits and dashes"
+            return
+        }
+        startConnection()
+        connectActionInFlight = true
+        val name = nameField.text.trim().ifBlank { "Captain" }
+        pendingConnectAction = {
+            session!!.send(CoopMessage.RestoreSeatClaim(gameId, name))
+            status = "Restoring saved fleet..."
         }
     }
 
@@ -199,10 +217,27 @@ class CoopSetupState(
         }
     }
 
+    private fun pasteContinuationId() {
+        try {
+            val clipboard = Toolkit.getDefaultToolkit().systemClipboard
+            val text = clipboard.getData(DataFlavor.stringFlavor) as? String ?: return
+            val id = Regex("[A-Za-z0-9-]{1,64}").find(text)?.value
+            if (id != null) {
+                continuationField.text = id
+                status = "Save ID pasted"
+            } else {
+                status = "Clipboard does not contain a save ID"
+            }
+        } catch (_: Exception) {
+            status = "Clipboard is unavailable"
+        }
+    }
+
     private fun saveFields() {
         main.profile.coopPlayerName = nameField.text.trim()
         main.profile.coopServerAddress = hostField.text.trim()
         main.profile.coopServerPort = portField.text.toIntOrNull() ?: 3035
+        main.profile.coopContinuationGameId = continuationField.text.trim().ifEmpty { null }
     }
 
     private fun cycleLayout() {
@@ -222,7 +257,7 @@ class CoopSetupState(
             return
         }
         if (key == Input.KEY_V && (main.gameContainer.input.isKeyDown(Input.KEY_LCTRL) || main.gameContainer.input.isKeyDown(Input.KEY_RCTRL))) {
-            pasteInvite()
+            if (fields[focused] === continuationField) pasteContinuationId() else pasteInvite()
             return
         }
         fields[focused].key(key, c)

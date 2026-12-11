@@ -102,6 +102,9 @@ public class InGameState extends MainGame.GameState {
     private final List<Ship> coopTargetingShips = new ArrayList<>();
     private final Set<Ship> coopRemoteTargetingShips = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    @Nullable
+    private Ship coopFocusedProjection;
+
     /**
      * The enemy ship we last spawned wingmen for, so they're only spawned
      * once per enemy ship.
@@ -844,18 +847,20 @@ public class InGameState extends MainGame.GameState {
 
         currentBeacon.getEnvironment(this).renderBackground(container, g);
 
-        // Set the position of the player's ship, based on whether or not
+        Ship primaryShip = coopFocusedProjection == null ? player : coopFocusedProjection;
+
+        // Set the position of the primary ship, based on whether or not
         // there's also an enemy ship. With no other ship around, it's in the
         // middle of the screen.
         if (getEnemy() == null && getWingmen().isEmpty()) {
-            int hullCentre = player.getHullOffset().getX() + player.getHullImage().getWidth() / 2;
+            int hullCentre = primaryShip.getHullOffset().getX() + primaryShip.getHullImage().getWidth() / 2;
             playerShipOffset.setX(container.getWidth() / 2 - hullCentre);
-        } else if (player.getType().getShipSize() > 1) {
+        } else if (primaryShip.getType().getShipSize() > 1) {
             // Ships bigger than vanilla can fight several enemy ships at
             // once, so they stay in the same place to leave room for their
             // windows, and so they don't jump around between fights.
             // Further left if there's three enemy windows to fit in
-            boolean threeEnemies = Opponent.maxEnemyShipCount(player.getType()) >= 3;
+            boolean threeEnemies = Opponent.maxEnemyShipCount(primaryShip.getType()) >= 3;
             playerShipOffset.setX(threeEnemies ? THREE_ENEMIES_PLAYER_X : SEVERAL_ENEMIES_PLAYER_X);
         } else if (getEnemy() != null && getEnemy().isUsingBossUI()) {
             playerShipOffset.setX(150);
@@ -864,11 +869,11 @@ public class InGameState extends MainGame.GameState {
         }
         playerShipOffset.setY(170);
 
-        // Get the player's ship away from the top UI
+        // Get the primary ship away from the top UI
         g.pushTransform();
         g.translate(playerShipOffset.getX(), playerShipOffset.getY());
-        player.render(g, true, hoveredRoom);
-        renderWeaponTargeting(g, player);
+        primaryShip.render(g, true, hoveredRoom);
+        renderWeaponTargeting(g, primaryShip);
         g.popTransform();
 
         shipUI.render(container, g);
@@ -1367,7 +1372,7 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
-     * Install the focused projection hull as the ship represented by the desktop UI.
+     * Install the local captain's projection hull as the ship represented by the desktop UI.
      * Co-op clients remain server-authoritative; this only selects which hull the
      * stock player UI presents.
      */
@@ -1376,6 +1381,15 @@ public class InGameState extends MainGame.GameState {
         startingShipBlueprint = projection.getType();
         shipUI = new PlayerShipUI(player, this);
         updatePlayerCrew();
+    }
+
+    public void setCoopFocusedProjection(@Nullable Ship projection) {
+        coopFocusedProjection = projection;
+    }
+
+    @Nullable
+    public Ship getCoopFocusedProjection() {
+        return coopFocusedProjection;
     }
 
     /** Remove all projection opponent windows before rebuilding the fleet composition. */
@@ -2372,7 +2386,7 @@ public class InGameState extends MainGame.GameState {
             if (shipUI != null)
                 shipUI.showSyntheticDialogue(salvage);
             else
-                givePlayerResources(salvage.getResources());
+                giveHeadlessCoopPlainResources(salvage.getResources());
         }
     }
 
@@ -2524,10 +2538,7 @@ public class InGameState extends MainGame.GameState {
                 // (The got-away event's only for the main ship, as it's
                 // about "the enemy": a wingman just goes)
                 IEvent jumpEvent = !isMain || ship.getSpec() == null ? null : ship.getSpec().getGotaway();
-                IPoint shipPos = opponent.getUi().getShipPos();
-                jumpAwayEffects.add(new JumpAwayEffect(ship.getHullImage(), new ConstPoint(
-                        shipPos.getX() + ship.getHullOffset().getX(), shipPos.getY() + ship.getHullOffset().getY())));
-                getSounds().getSample("jumpLeave").play();
+                addJumpAwayEffect(ship, opponent.getUi().getShipPos());
                 removeOpponent(opponent);
                 if (jumpEvent != null)
                     showEventDialogue(jumpEvent.resolve(), Random.Default.nextInt());
@@ -2617,12 +2628,23 @@ public class InGameState extends MainGame.GameState {
             if (!opponent.getAlly() || opponent.getCoopSeatId() != null)
                 continue;
             Ship ship = opponent.getShip();
-            IPoint shipPos = opponent.getUi().getShipPos();
-            jumpAwayEffects.add(new JumpAwayEffect(ship.getHullImage(), new ConstPoint(
-                    shipPos.getX() + ship.getHullOffset().getX(), shipPos.getY() + ship.getHullOffset().getY())));
-            getSounds().getSample("jumpLeave").play();
+            addJumpAwayEffect(ship, opponent.getUi().getShipPos());
             removeOpponent(opponent);
         }
+    }
+
+    private void addJumpAwayEffect(Ship ship, IPoint shipPos) {
+        jumpAwayEffects.add(new JumpAwayEffect(ship.getHullImage(), new ConstPoint(
+                shipPos.getX() + ship.getHullOffset().getX(), shipPos.getY() + ship.getHullOffset().getY())));
+        getSounds().getSample("jumpLeave").play();
+    }
+
+    /** Show a server-projected opponent's jump-away effect in a co-op client's scene. */
+    public void showCoopJumpAwayEffect(Ship ship) {
+        Opponent opponent = opponentFor(ship);
+        if (opponent == null)
+            return;
+        addJumpAwayEffect(ship, opponent.getUi().getShipPos());
     }
 
     /**
@@ -3742,6 +3764,27 @@ public class InGameState extends MainGame.GameState {
         applyPlayerResources(resources, player, true, null, null);
     }
 
+    /**
+     * Give plain resource and item rewards to every hull in a headless co-op
+     * fleet, as the event window's rewards are copied. This is only for
+     * rewards without crew, damage, upgrades, intruders or pursuit changes.
+     */
+    public void giveHeadlessCoopPlainResources(@NotNull ResourceSet resources) {
+        List<Ship> ships = getHeadlessCoopPlayerShips();
+        if (ships.size() < 2) {
+            givePlayerResources(resources);
+            return;
+        }
+
+        for (Ship ship : ships) {
+            ResourceSet copy = new ResourceSet();
+            for (Resource resource : Resource.values())
+                copy.set(resource, resources.get(resource) == null ? 0 : resources.get(resource));
+            copy.getItems().addAll(resources.getItems());
+            applyPlayerResources(copy, ship, false, null, null);
+        }
+    }
+
     public void giveHeadlessCoopEventResources(@NotNull ResourceSet resources, @NotNull Event event) {
         List<Ship> ships = getHeadlessCoopPlayerShips();
         if (ships.size() < 2) {
@@ -4296,6 +4339,11 @@ public class InGameState extends MainGame.GameState {
         // (and boarders on the ships the player's facing, so they're listed and can be picked)
         for (Opponent opponent : opponents)
             addPlayerCrew(opponent.getShip().getCrew());
+        for (Ship remoteAlly : coopRemoteTargetingShips) {
+            addPlayerCrew(remoteAlly.getCrew());
+            if (remoteAlly.getClonebay() != null)
+                addPlayerCrew(remoteAlly.getClonebay().getQueue());
+        }
 
         // List them in the order they joined, wherever they are, so a new
         // crewmember goes at the end, and boarders don't move about as
@@ -4319,7 +4367,9 @@ public class InGameState extends MainGame.GameState {
                 continue;
 
             // Filter out intruders, not including mind-controlled crew.
-            if (living.getOwnerShip() != player)
+            Ship owner = living.getOwnerShip();
+            boolean fleetGuest = owner != null && owner.getCoopFleetMember() && living.getRoom().getShip() == player;
+            if (owner != player && !fleetGuest)
                 continue;
 
             playerCrew.add(living);
@@ -4406,7 +4456,7 @@ public class InGameState extends MainGame.GameState {
         }
     }
 
-    void showEventDialogue(Event event, int seed) {
+    public void showEventDialogue(Event event, int seed) {
         event = insteadOf(event);
         // The UI is null for automated tests
         if (shipUI != null) {
@@ -4429,6 +4479,25 @@ public class InGameState extends MainGame.GameState {
             pendingHeadlessEvent = null;
             eventHandler.accept(event, seed);
         }
+    }
+
+    @Nullable
+    public Event getPendingHeadlessEvent() {
+        return pendingHeadlessEvent;
+    }
+
+    public int getPendingHeadlessEventSeed() {
+        return pendingHeadlessEventSeed;
+    }
+
+    /**
+     * Reopen the current beacon's event in a headless game restored from a
+     * checkpoint taken just before that event started.
+     */
+    public void replayCurrentBeaconEventHeadless(int seed) {
+        if (headlessEventHandler == null)
+            throw new IllegalStateException("A headless event handler is required");
+        showEventDialogue(currentBeacon.getEvent(), seed);
     }
 
     public boolean isPlayerCrewFull() {

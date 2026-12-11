@@ -14,38 +14,71 @@ Run it with an explicit private bind address:
 
 Stable campaign boundaries are atomically checkpointed under
 `coop-checkpoints/`; override the directory with `--checkpoint-dir <path>`.
-On startup, up to `--max-sessions` `.coop.xml` files in that directory are
-restored automatically; each restored campaign reclaims seats independently.
-When captains end a campaign, a matching `.ended` marker prevents its last
-checkpoint from being restored on the next server start.
+A new or restarted campaign also writes a pre-opening-event checkpoint, so the
+host can leave safely even before that first event is resolved. Checkpoint files
+are not loaded at startup and do not consume session capacity while they sit on
+disk. When a captain claims a saved seat, the matching checkpoint is loaded and
+the session becomes live; when the host saves and leaves, the session becomes
+disk-only again. Each restored campaign reclaims seats independently. When
+captains end a campaign, a matching `.ended` marker prevents its last
+checkpoint from being restored.
 
 The optional `--edition` is `standard` or `ae` (default `ae`). A legacy
 `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 17 and the same build and gameplay fingerprint.
+Clients must use protocol version 36 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 256 KiB.
 
 `--max-sessions` and `--max-connections` are positive finite integers, defaulting
-to 4 and 12. They bound admitted lobbies and connected peers separately. For
+to 4 and 12. They bound live sessions and connected peers separately. A live
+session that loses every connection still counts until its reconnect grace ends
+or the session is otherwise closed. For
 four fully occupied lobbies, use at least twelve connections; larger values
-allow more lobbies/peers but do not imply tested capacity. Each session has its
+allow more live sessions/peers but do not imply tested capacity. Each session has its
 own bounded state writer, runtime, campaign holds, and checkpoint namespace;
 the listener and admission queue are shared. The creator gets a five-minute invite,
 controls lobby start, sets difficulty, and occupies seat 1. Each guest must
 send Ready; the host's Start action is the host's commit. Changing a guest's
 hull or the difficulty clears guest readiness.
 Before start, a disconnected guest's seat expires immediately; a disconnected
-host closes the lobby. After start, new joins are rejected. A disconnected
+host closes the lobby. Explicit pre-start leaves use the same rules: guests are
+removed and the host closes the lobby for everyone. After start, new joins are
+rejected. An explicit non-host leave is permanent: the server removes that
+seat, hull, and crew and broadcasts the departure to the remaining captains.
+When the host explicitly leaves, the server writes the current stable state if
+possible, otherwise uses the last committed checkpoint, ends the live session
+for everyone, and returns the campaign ID as the continuation ID. Combat,
+event, and other uncommitted progress after that checkpoint is rolled back;
+the saved lobby is immediately available for captains to reclaim by name. If
+no committed checkpoint can be written or found, the host leave is rejected.
+The host may instead restart the campaign while every captain is connected;
+restart creates a fresh runtime for the same seats and broadcasts a restart
+notice before resetting to the new pre-event checkpoint.
+
+A transient disconnect is different from an explicit leave. A disconnected
 captain can reclaim their seat for 30 seconds using its separate, rotating
 credential. At reconnect timeout, connected captains vote to resume or end the
 session. Resuming removes every still-absent seat and its hull/crew; if the
 primary hull's owner is removed, a remaining allied hull becomes primary.
 Tactical pause ownership and majority release votes are server-coordinated.
-Battle snapshots are sent at 15 Hz through a replaceable per-peer slot, so a
-slow client cannot accumulate stale snapshots. Crew snapshots carry complete
-authoritative skill progress, letting clients render accurate progression and
-manning effects without simulating progression themselves. Each seat can select a
-compatible stock player-ship blueprint before start. Hull selection, readiness,
+Weapon target orders and system, weapon, and drone power orders apply
+immediately during tactical and reconnect holds, with their resulting battle
+snapshots broadcast while the simulation remains held; a newly enabled drone is
+deployed and consumes its drone part when the simulation resumes. Battle
+snapshots are sent at 15 Hz through a replaceable per-peer slot, so a slow
+client cannot accumulate stale snapshots. Room snapshots carry authoritative
+system level, damage, repair progress, sabotage progress, ion timer, and ion
+power limit for both systems and subsystems. Ship snapshots carry each system's
+usable power and the exact ship power reserve. Crew snapshots carry complete
+authoritative skill progress and animation action/playback state, letting
+clients render accurate progression, manning effects, and locally looping
+crew animations without simulating progression or exact animation frames
+themselves. Battle snapshots
+also carry the beacon's resolved backdrop images, fleet-background placement,
+environment types, nebula cloud layout, flare/pulse/asteroid animation timers,
+and Anti-Ship Battery target timing so clients render the same authoritative
+hazards without running their gameplay effects locally. Each seat can select
+a compatible stock player-ship blueprint before start. Hull selection, readiness,
 difficulty, and seat ownership appear in revisioned lobby/battle state.
 All stock player hulls and variants are selectable by every captain; the
 headless server does not perform profile unlock checks.
@@ -81,9 +114,10 @@ This describes the backend contract only. The client hangar/setup screen and
 Ready/difficulty controls are not implemented here.
 
 Player names are unique case-insensitively within a campaign and remain fixed
-after start. After restart, a captain reclaims a saved seat by sending the
-campaign id and their player name; the server issues a fresh reconnect
-credential and sends the committed-revision rollback notice. This is intended
+after start. To continue a saved campaign, a captain sends the continuation
+ID (the campaign ID) and their player name; the server issues a fresh reconnect
+credential and sends the committed-revision rollback notice. Seats permanently
+removed before the host save cannot be reclaimed. This is intended
 for trusted LAN/VPN use: a reachable peer who knows a captain's name can claim
 that seat, so do not expose the listener to an untrusted network.
 
@@ -118,12 +152,19 @@ balance, inventory, or crew-ownership change is committed. Gifts are blocked
 during reconnect holds; after resume, still-absent seats are removed under the
 current lobby rule, so those seats cannot receive a post-resume rescue gift.
 The runtime validates room
-targeting, crew movement, weapon autofire, system power, and order cancellation
-against the issuing seat's own hull. Powered teleporters can send owned crew to
-allied hulls, and owners can recall those guests instantly when the session is
-safe; ordinary guest movement does not change crew ownership. Versioned
-checkpoint recovery has loopback coverage, including independent restores and
-fresh credentials. Checkpoint persistence is enabled only when
+targeting, crew movement, weapon autofire, and order cancellation
+against the issuing seat's own hull. System-power orders carry a whole-ship
+redistribution plan, which the server validates against usable power, locked
+systems, forced power, and the ship's global power budget before applying it
+atomically. Powered teleporters accept room-targeted send and retrieval
+orders for hostile ships, and can send owned crew to allied fleet hulls at any
+time; allied fleet super-shields do not block either direction. Captains can
+move their own crew within the allied hull those crew currently occupy.
+Owners can also recall those guests instantly when the session is safe;
+ordinary guest movement does not change crew ownership. Versioned
+checkpoint recovery has loopback coverage, including independent restores,
+fresh credentials, host-save continuation, permanent guest departure, restart,
+and opening-event rollback. Checkpoint persistence is enabled only when
 `--checkpoint-dir` is configured. Client event/store rendering is not included.
 
 The listener has no public discovery, encryption, NAT traversal, or remote

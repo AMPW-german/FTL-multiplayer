@@ -19,6 +19,19 @@ import xyz.znix.xftl.sys.GameContainer
 import kotlin.random.nextInt
 import xyz.znix.xftl.augments.AugmentBlueprint
 
+data class NebulaCloudVisualState(
+    val x: Int,
+    val y: Int,
+    val alpha: Float,
+    val scale: Float,
+    val fadingIn: Boolean,
+    val replaced: Boolean,
+    val nextLightning: Float,
+    val lightningTimer: Float,
+    val lightningRotation: Float,
+    val replaceThreshold: Float,
+)
+
 /**
  * A nebula, and the kinds of nebula based on it: ion storms from vanilla,
  * and XFTL's own (see doc/game/nebulas.md):
@@ -64,6 +77,41 @@ class NebulaEnvironment(game: InGameState, beacon: Beacon, override val type: Be
         for (i in 0 until 50) {
             updateClouds(0.5f)
         }
+    }
+
+    fun coopCloudVisualStates(): List<NebulaCloudVisualState> =
+        clouds.map {
+            NebulaCloudVisualState(
+                it.centre.x,
+                it.centre.y,
+                it.alpha,
+                it.scale,
+                it.isFadingIn,
+                it.isReplaced,
+                it.nextLightning,
+                it.lightingTimer,
+                it.lightningRotation,
+                it.replaceThreshold,
+            )
+        }
+
+    fun applyCoopVisualState(cloudStates: List<NebulaCloudVisualState>) {
+        clouds.clear()
+        cloudStates.mapTo(clouds) { state ->
+            Cloud(ConstPoint(state.x, state.y), state.replaceThreshold).apply {
+                alpha = state.alpha
+                scale = state.scale
+                isFadingIn = state.fadingIn
+                isReplaced = state.replaced
+                nextLightning = state.nextLightning
+                lightingTimer = state.lightningTimer
+                lightningRotation = state.lightningRotation
+            }
+        }
+    }
+
+    fun advanceCoopVisualTime(dt: Float) {
+        updateClouds(dt)
     }
 
     // A nebula has no background picture, only its clouds
@@ -178,7 +226,8 @@ class NebulaEnvironment(game: InGameState, beacon: Beacon, override val type: Be
     }
 
     private class Cloud(
-        val centre: IPoint
+        val centre: IPoint,
+        replaceThresholdOverride: Float? = null,
     ) {
         var alpha = 0f
         var scale = (3f..4f).random(VisualRandom)
@@ -190,7 +239,7 @@ class NebulaEnvironment(game: InGameState, beacon: Beacon, override val type: Be
         var lightingTimer = 0f
         var lightningRotation = 0f
 
-        val replaceThreshold = (0.60f..0.90f).random(VisualRandom)
+        val replaceThreshold = replaceThresholdOverride ?: (0.60f..0.90f).random(VisualRandom)
 
         fun update(dt: Float) {
             scale += 0.048f * dt

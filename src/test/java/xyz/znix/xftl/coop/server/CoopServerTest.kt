@@ -5,7 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import xyz.znix.xftl.coop.protocol.COOP_PROTOCOL_VERSION
 import xyz.znix.xftl.coop.protocol.CoopDifficulty
 import xyz.znix.xftl.coop.protocol.MAX_FRAME_BYTES
@@ -19,9 +21,13 @@ import java.net.InetAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 
 class CoopServerTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
     @Test
     fun lobbyInviteCodesAreEightUppercaseHexDigits() {
         withServer { server ->
@@ -133,6 +139,35 @@ class CoopServerTest {
             hostB.send(CoopMessage.ReleasePause)
             assertFalse(hostB.receive<CoopMessage.PauseState>().tacticalPaused)
             assertFalse(guestB.receive<CoopMessage.PauseState>().tacticalPaused)
+        }
+    }
+
+    @Test
+    fun checkpointFilesDoNotCountTowardActiveSessionCapacity() {
+        val checkpointDirectory = temporary.root.toPath().resolve("checkpoints")
+        Files.createDirectories(checkpointDirectory)
+        repeat(5) { index ->
+            Files.writeString(checkpointDirectory.resolve("campaign-$index.coop.xml"), "")
+        }
+
+        CoopServer(
+            InetAddress.getLoopbackAddress(),
+            0,
+            "build",
+            "fingerprint",
+            maxSessions = 4,
+            checkpointDirectory = checkpointDirectory,
+        ).use { server ->
+            server.start()
+            val hosts = List(4) { connect(server) }
+            try {
+                hosts.forEach { assertTrue(create(it).gameId.isNotBlank()) }
+                val overflow = connect(server)
+                overflow.send(CoopMessage.CreateLobby("overflow"))
+                assertEquals("SERVER_FULL", overflow.receive<CoopMessage.Error>().code)
+            } finally {
+                hosts.forEach(TestPeer::close)
+            }
         }
     }
 
@@ -333,6 +368,97 @@ class CoopServerTest {
     }
 
     @Test
+    fun voluntaryGuestLeaveRemovesTheSeatAndFreesItsConnection() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            guest.send(CoopMessage.LeaveGame)
+            val result = guest.receive<CoopMessage.LeaveGameResult>()
+            assertTrue(result.accepted)
+            assertFalse(result.hostSaved)
+            assertEquals("", result.continuationGameId)
+            assertEquals("LEFT_FLEET", result.reason)
+
+            val departed = host.receive<CoopMessage.SeatDeparted>()
+            assertEquals(2, departed.seatId)
+            assertEquals("guest", departed.playerName)
+            host.receive<CoopMessage.PauseState>()
+            val updated = host.receive<CoopMessage.LobbyState>()
+            assertEquals(listOf(1), updated.seats.map { it.seatId })
+            assertEquals(listOf(1), updated.connectedSeats)
+
+            guest.send(CoopMessage.CreateLobby("next-captain"))
+            assertTrue(guest.receive<CoopMessage.LobbyCreated>().gameId.isNotBlank())
+        }
+    }
+
+    @Test
+    fun explicitPreStartLeavesReleaseGuestsAndCloseOwnerLobbies() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            guest.send(CoopMessage.LeaveGame)
+            val guestResult = guest.receive<CoopMessage.LeaveGameResult>()
+            assertTrue(guestResult.accepted)
+            assertEquals("LEFT_LOBBY", guestResult.reason)
+            assertEquals(2, host.receive<CoopMessage.SeatDeparted>().seatId)
+            assertEquals(listOf(1), host.receive<CoopMessage.LobbyState>().seats.map { it.seatId })
+
+            host.send(CoopMessage.LeaveGame)
+            val hostResult = host.receive<CoopMessage.LeaveGameResult>()
+            assertTrue(hostResult.accepted)
+            assertEquals("LEFT_LOBBY", hostResult.reason)
+
+            guest.send(CoopMessage.CreateLobby("new-host"))
+            assertNotEquals(lobby.gameId, guest.receive<CoopMessage.LobbyCreated>().gameId)
+        }
+
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            host.send(CoopMessage.LeaveGame)
+            val result = host.receive<CoopMessage.LeaveGameResult>()
+            assertTrue(result.accepted)
+            assertEquals("LEFT_LOBBY", result.reason)
+            val ended = guest.receive<CoopMessage.SessionEnded>()
+            assertEquals("HOST_LEFT_LOBBY", ended.reason)
+
+            guest.send(CoopMessage.CreateLobby("new-host"))
+            assertNotEquals(lobby.gameId, guest.receive<CoopMessage.LobbyCreated>().gameId)
+        }
+    }
+
+    @Test
+    fun restartRequiresTheOwnerAndAnAttachedRuntime() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            guest.send(CoopMessage.RestartGame)
+            assertEquals("NOT_LOBBY_OWNER", guest.receive<CoopMessage.Error>().code)
+            host.send(CoopMessage.RestartGame)
+            assertEquals("RUNTIME_UNAVAILABLE", host.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
     fun duplicateCommandsReturnOneAuthoritativeResultAndOldIdsAreRejected() {
         val handled = AtomicInteger()
         withServer(commandHandler = { _, _, command ->
@@ -400,7 +526,7 @@ class CoopServerTest {
     }
 
     @Test
-    fun pausedOrdersAreReplacedCancelledAndAppliedAfterResume() {
+    fun pausedTargetingAndPowerOrdersApplyImmediatelyWhileOtherOrdersWaitForResume() {
         val handled = AtomicInteger()
         withServer(commandHandler = { _, _, command ->
             handled.incrementAndGet()
@@ -418,43 +544,68 @@ class CoopServerTest {
             host.send(CoopMessage.RequestPause)
             val paused = host.receive<CoopMessage.PauseState>()
             guest.receive<CoopMessage.PauseState>()
-            val targetOrder = CoopMessage.Command(
-                1, 1, 17, paused.revision, CoopCommandKind.TARGET_ENEMY, 5
-            )
-            host.send(targetOrder)
-            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
-            assertEquals(0, handled.get())
+            host.send(CoopMessage.Command(1, 1, 17, paused.revision, CoopCommandKind.TARGET_ENEMY, 5))
+            val targetResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(targetResult.accepted)
+            assertEquals("applied", targetResult.reason)
+            assertEquals(paused.revision + 1, targetResult.revision)
+            assertEquals(1, handled.get())
 
-            host.send(targetOrder.copy(commandId = 2, value = 7))
+            val move = CoopMessage.Command(2, 1, 9, targetResult.revision, CoopCommandKind.MOVE_CREW, 3)
+            host.send(move)
+            val moveResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(moveResult.accepted)
+            assertEquals("applied", moveResult.reason)
+            assertEquals(targetResult.revision + 1, moveResult.revision)
+            assertEquals(2, handled.get())
+
+            val queued = CoopMessage.Command(3, 1, 9, moveResult.revision, CoopCommandKind.SET_DOOR_OPEN, 1)
+            host.send(queued)
+            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+            assertEquals(2, handled.get())
+
+            host.send(queued.copy(commandId = 4, value = 0))
             assertEquals("REPLACED", host.receive<CoopMessage.CommandResult>().reason)
             assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
 
             host.send(
                 CoopMessage.Command(
-                    3, 1, 17, paused.revision, CoopCommandKind.CANCEL_ORDER,
-                    CoopCommandKind.TARGET_ENEMY.ordinal.toLong(),
+                    5, 1, 9, moveResult.revision, CoopCommandKind.CANCEL_ORDER,
+                    CoopCommandKind.SET_DOOR_OPEN.ordinal.toLong(),
                 )
             )
             assertEquals("CANCELLED", host.receive<CoopMessage.CommandResult>().reason)
             assertEquals("CANCELLED", host.receive<CoopMessage.CommandResult>().reason)
 
-            val move = CoopMessage.Command(4, 1, 9, paused.revision, CoopCommandKind.MOVE_CREW, 3)
-            host.send(move)
+            val drainQueued = CoopMessage.Command(6, 1, 9, moveResult.revision, CoopCommandKind.SET_DOOR_OPEN, 1)
+            host.send(drainQueued)
             assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
-            host.send(CoopMessage.Command(5, 1, 7, paused.revision, CoopCommandKind.SET_SYSTEM_POWER, 2))
-            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
-            host.send(CoopMessage.Command(6, 1, 0, paused.revision, CoopCommandKind.SET_WEAPON_POWER, 1))
-            assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
+            host.send(CoopMessage.Command(7, 1, 7, moveResult.revision, CoopCommandKind.SET_SYSTEM_POWER, 2))
+            val powerResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(powerResult.accepted)
+            assertEquals("applied", powerResult.reason)
+            assertEquals(moveResult.revision + 1, powerResult.revision)
+            assertEquals(3, handled.get())
+            host.send(CoopMessage.Command(8, 1, 0, powerResult.revision, CoopCommandKind.SET_WEAPON_POWER, 1))
+            val weaponResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(weaponResult.accepted)
+            assertEquals("applied", weaponResult.reason)
+            assertEquals(powerResult.revision + 1, weaponResult.revision)
+            assertEquals(4, handled.get())
+            host.send(CoopMessage.Command(9, 1, 0, weaponResult.revision, CoopCommandKind.SET_DRONE_POWER, 1))
+            val droneResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(droneResult.accepted)
+            assertEquals("applied", droneResult.reason)
+            assertEquals(weaponResult.revision + 1, droneResult.revision)
+            assertEquals(5, handled.get())
             host.send(CoopMessage.ReleasePause)
             val resumed = host.receive<CoopMessage.PauseState>()
-            assertEquals(revision + 2, resumed.revision)
-            repeat(3) { index ->
-                val applied = host.receive<CoopMessage.CommandResult>()
-                assertEquals(index + 4L, applied.commandId)
-                assertTrue(applied.accepted)
-                assertEquals("applied", applied.reason)
-            }
-            assertEquals(3, handled.get())
+            assertEquals(revision + 7, resumed.revision)
+            val applied = host.receive<CoopMessage.CommandResult>()
+            assertEquals(6L, applied.commandId)
+            assertTrue(applied.accepted)
+            assertEquals("applied", applied.reason)
+            assertEquals(6, handled.get())
         }
     }
 

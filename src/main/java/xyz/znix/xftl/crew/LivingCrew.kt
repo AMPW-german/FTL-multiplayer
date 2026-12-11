@@ -94,8 +94,9 @@ abstract class LivingCrew(blueprint: CrewBlueprint, anims: Animations, room: Roo
 
     override val mode: SlotType
         get() {
-            var side = when (room.ship) {
-                ownerShip -> SlotType.CREW
+            var side = when {
+                room.ship == ownerShip -> SlotType.CREW
+                ownerShip?.coopFleetMember == true && room.ship.coopFleetMember -> SlotType.CREW
                 else -> SlotType.INTRUDER
             }
 

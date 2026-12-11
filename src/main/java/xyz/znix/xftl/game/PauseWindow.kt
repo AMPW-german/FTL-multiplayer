@@ -17,7 +17,7 @@ import xyz.znix.xftl.ui.Label
 import xyz.znix.xftl.ui.Widget
 import xyz.znix.xftl.ui.WidgetContainer
 
-class PauseWindow(val game: InGameState, val close: () -> Unit) : Window() {
+open class PauseWindow(val game: InGameState, val close: () -> Unit) : Window() {
     // There's no controls window yet, so the statistics button is in its
     // place (the display options are in the options window). The hangar button is only there with
     // XFTL_SHOW_HANGAR, and XFTL_SKIP_MENU also hides the main menu button,
@@ -285,17 +285,17 @@ class PauseWindow(val game: InGameState, val close: () -> Unit) : Window() {
     }
 
     // Button handlers
-    private fun continueClicked() {
+    protected open fun continueClicked() {
         close()
     }
 
-    private fun mainMenuClicked() {
+    protected open fun mainMenuClicked() {
         // The game's saved first, to continue it from there
         game.mainGame.switchToMainMenu()
     }
 
     // Going to the hangar loses this game, so ask first, as restarting does
-    private fun hangarClicked() {
+    protected open fun hangarClicked() {
         val ui = game.shipUI
         ui.showMenuWindow(ConfirmWindow(game, game.translator["confirm_end_game"], {
             game.mainGame.switchToShipSelect()
@@ -304,26 +304,26 @@ class PauseWindow(val game: InGameState, val close: () -> Unit) : Window() {
 
     // Starting again loses this game, so ask first (vanilla's question),
     // and back to this menu if not
-    private fun restartClicked() {
+    protected open fun restartClicked() {
         val ui = game.shipUI
         ui.showMenuWindow(ConfirmWindow(game, game.translator["confirm_end_game"], {
             game.mainGame.restartGame()
         }) { ui.showPauseWindow() })
     }
 
-    private fun optionsClicked() {
+    protected open fun optionsClicked() {
         game.shipUI.showOptionsWindow()
     }
 
     // The statistics screen, as the main menu's, which comes back here
-    private fun statisticsClicked() {
+    protected open fun statisticsClicked() {
         val ui = game.shipUI
         ui.showMenuWindow(StatisticsWindow(game, game.mainGame.profile.shownTopGames) { ui.showPauseWindow() })
     }
 
     // TODO a controls window, and show its button again (see widgetTree)
 
-    private fun quitClicked() {
+    protected open fun quitClicked() {
         game.mainGame.quitGame()
     }
 

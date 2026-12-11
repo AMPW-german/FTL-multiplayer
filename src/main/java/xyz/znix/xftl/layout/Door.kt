@@ -275,6 +275,10 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
     val isControllable: Boolean
         get() = !isBroken && !isHacked && !isSealed && ship.doorsSystem.let { it == null || (!it.broken && it.effectivePower > 0) }
 
+    fun clearMouseHover() {
+        hovered = false
+    }
+
     fun updateMouseHover(x: Int, y: Int) {
         // Broken and hacked doors can't be controlled by the player.
         if (!isControllable) {

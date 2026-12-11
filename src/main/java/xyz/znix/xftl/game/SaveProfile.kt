@@ -148,6 +148,13 @@ class SaveProfile private constructor() {
             dirty = true
         }
 
+    /** The last co-op campaign saved when its host left, for manual restoration. */
+    var coopContinuationGameId: String? = null
+        set(value) {
+            field = value
+            dirty = true
+        }
+
     /**
      * Set to true if this profile needs saving.
      */
@@ -354,6 +361,7 @@ class SaveProfile private constructor() {
         if (coopReconnectSeatId != 0)
             coop.setAttribute("reconnectSeatId", coopReconnectSeatId.toString())
         coopReconnectCredential?.let { coop.setAttribute("reconnectCredential", it) }
+        coopContinuationGameId?.let { coop.setAttribute("continuationGameId", it) }
 
         if (topGames.isNotEmpty()) {
             val games = Element("topGames")
@@ -441,6 +449,7 @@ class SaveProfile private constructor() {
             coopReconnectGameId = coop.getAttributeValue("reconnectGameId")
             coopReconnectSeatId = coop.getAttributeValue("reconnectSeatId")?.toIntOrNull() ?: 0
             coopReconnectCredential = coop.getAttributeValue("reconnectCredential")
+            coopContinuationGameId = coop.getAttributeValue("continuationGameId")
         }
 
         topGames = root.getChild("topGames")?.getChildren("game")?.mapNotNull { GameRecord.loadFromXML(it) }

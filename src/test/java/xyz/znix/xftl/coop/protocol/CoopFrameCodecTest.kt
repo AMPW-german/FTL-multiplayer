@@ -38,6 +38,8 @@ class CoopFrameCodecTest {
             CoopMessage.StartLobby,
             CoopMessage.Reconnect("game", 2, "credential"),
             CoopMessage.RestoreSeatClaim("game", "guest"),
+            CoopMessage.LeaveGame,
+            CoopMessage.RestartGame,
             CoopMessage.RequestPause,
             CoopMessage.ReleasePause,
             CoopMessage.PauseVote(true),
@@ -46,6 +48,22 @@ class CoopFrameCodecTest {
             CoopMessage.Command(10, 4, 23, 7, CoopCommandKind.SET_DOOR_OPEN, 1),
             CoopMessage.Command(11, 4, 0, 7, CoopCommandKind.SAVE_CREW_POSITIONS, 0),
             CoopMessage.Command(12, 4, 0, 7, CoopCommandKind.RETURN_CREW_POSITIONS, 0),
+            CoopMessage.Command(14, 4, 1, 7, CoopCommandKind.SET_DRONE_POWER, 1),
+            CoopMessage.Command(18, 4, 33, 7, CoopCommandKind.UPGRADE_SYSTEM, 1),
+            CoopMessage.Command(19, 4, 33, 7, CoopCommandKind.UNDO_SYSTEM_UPGRADE, 1),
+            CoopMessage.Command(20, 4, 0, 7, CoopCommandKind.UPGRADE_REACTOR, 1),
+            CoopMessage.Command(21, 4, 0, 7, CoopCommandKind.UNDO_REACTOR_UPGRADE, 1),
+            CoopMessage.Command(22, 4, 0, 7, CoopCommandKind.COMMIT_UPGRADES, 0),
+            CoopMessage.Command(16, 4, 31, 7, CoopCommandKind.TELEPORT_SEND, 0),
+            CoopMessage.Command(17, 4, 32, 7, CoopCommandKind.TELEPORT_RETRIEVE, 0),
+            CoopMessage.Command(
+                15, 4, 2, 7, CoopCommandKind.TARGET_BEAM, 3,
+                beamTarget = BeamTarget(17, 23, 0.25f, 60),
+            ),
+            CoopMessage.Command(
+                13, 4, 24, 7, CoopCommandKind.SET_SYSTEM_POWER, 0,
+                listOf(SnapshotPowerLevel(24, 2), SnapshotPowerLevel(25, 0)),
+            ),
             CoopMessage.HelloAccepted("server", "fingerprint"),
             CoopMessage.LobbyCreated("game", 1, "invite", "credential"),
             CoopMessage.LobbyJoined("game", 2, "credential"),
@@ -80,21 +98,35 @@ class CoopFrameCodecTest {
                                 2, 0, 3, 0.42f,
                                 listOf(SnapshotCellEffect(3, 0.75f)),
                                 listOf(SnapshotCellEffect(4, 0.5f)),
+                                SnapshotSystemDamage(4, 2, 0.25f, 0.5f, 7.5f, 1),
+                                visible = true,
+                            ),
+                            SnapshotRoom(7, 1, null, 0.9f),
+                            SnapshotRoom(
+                                8, 2, null, 1f,
+                                systemDamage = SnapshotSystemDamage(2, 0, 0f, 0f, 3f, null),
                             ),
                         ),
                         listOf(SnapshotDoor(6, 3, 2, true, 0, null, true)),
                         listOf(
-                            SnapshotSystem(3, "weapons", 2, 4),
-                            SnapshotSystem(5, "shields", 2, 4, 1, 1.25f),
+                            SnapshotSystem(3, "weapons", 2, 4, 3),
+                            SnapshotSystem(5, "shields", 2, 4, 3, 1, 1.25f),
+                            SnapshotSystem(6, "artillery", 2, 4, 3, artilleryChargeProgress = 0.625f),
+                            SnapshotSystem(9, "mind", 1, 3, 1, mindControlTimeRemaining = 12.5f),
                         ),
                         listOf(
                             SnapshotCrew(
                                 4, 1, 0, "Crew", "human", 100f, false, 31.5f, 42.25f, 0, 1, 0,
                                 listOf(0f, 0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 0.99f, 1f),
+                                crewAnimation(),
+                                mindControlledBySystemId = 9,
                             ),
                         ),
                         reactorPower = 8,
-                        weapons = listOf(SnapshotWeapon(0, true, 0.5f, 2, true, true, 0.25f)),
+                        powerReserve = listOf(SnapshotPowerSource("reactor", 3), SnapshotPowerSource("battery", 1)),
+                        blockedReactorPower = 2,
+                        weapons = listOf(SnapshotWeapon(0, "LASER_BURST_1", true, 0.5f, 2, true, true, 0.25f)),
+                        dronePower = listOf(SnapshotDronePower(0, true), SnapshotDronePower(1, false)),
                         ownerSeatId = 1,
                         ftlChargeProgress = 0.45f,
                         ftlReady = false,
@@ -129,6 +161,7 @@ class CoopFrameCodecTest {
                             SnapshotInteriorDrone(
                                 23, 1, "DRONE_BATTLE_1", "battle", 0, 125f, false,
                                 24f, 25f, 0, 1, 1, true, true, 2, 0, 90f,
+                                crewAnimation(),
                             ),
                         ),
                         floatingAnimations = listOf(SnapshotFloatingAnimation(24, "explosion1", 30, 31, 0.2f, 1.5f)),
@@ -141,6 +174,17 @@ class CoopFrameCodecTest {
                         ),
                         superShield = 3,
                         maxSuperShield = 5,
+                        escapeTimer = 6.25f,
+                        sensorPower = 2,
+                        lifeformScanned = true,
+                        systemUpgradeUndo = listOf(SnapshotUpgradeUndo(3, 2)),
+                        reactorUpgradeUndo = 1,
+                        clonebayQueue = listOf(
+                            SnapshotCloningCrew(27, "Queued One", "human", 1),
+                            SnapshotCloningCrew(28, "Queued Two", "engi", 2),
+                        ),
+                        clonebayProgress = 0.35f,
+                        clonebayDyingProgress = 0.65f,
                     ),
                 ),
                 campaignMap = CampaignMapSnapshot(
@@ -149,11 +193,33 @@ class CoopFrameCodecTest {
                     0,
                     listOf(
                         CampaignMapBeacon(0, 20, 40, CampaignBeaconState.VISITED_CLEAR, false, listOf(1), null),
-                        CampaignMapBeacon(1, 60, 70, CampaignBeaconState.UNVISITED, true, listOf(0), "beacon:0:0:1"),
+                        CampaignMapBeacon(1, 60, 70, CampaignBeaconState.UNVISITED, true, listOf(0), "beacon:0:0:1", hasQuest = true, nebulaType = SnapshotEnvironmentType.NEBULA),
                     ),
                     nextFleetZoneX = 220,
                     fleetCenterY = 140,
                     futureFleetCentersX = listOf(240, 260, 280),
+                    currentFleetZoneX = 200,
+                ),
+                environment = SnapshotEnvironment(
+                    types = listOf(
+                        SnapshotEnvironmentType.NEBULA,
+                        SnapshotEnvironmentType.ASTEROID,
+                        SnapshotEnvironmentType.SUN,
+                        SnapshotEnvironmentType.PULSAR,
+                    ),
+                    backgroundPath = "img/stars/bg_dullstars.png",
+                    planetPath = "img/stars/planet1.png",
+                    columnBackdropPath = "img/backdrops/colony_1_0.png",
+                    fleetShips = listOf(
+                        SnapshotEnvironmentShip("img/ship/fleet/fleet_1_small.png", 1, 2, 0.25f, 0.75f),
+                    ),
+                    asteroid = SnapshotAsteroidEnvironment(12.5f),
+                    sun = SnapshotSunEnvironment(30f, 32f, 1f),
+                    pulsar = SnapshotPulsarEnvironment(9f, 4f, 0.25f),
+                    nebulaClouds = listOf(
+                        SnapshotEnvironmentCloud(10, 20, 0.5f, 3.5f, true, false, 7f, 0.1f, 1.5f, 0.8f),
+                    ),
+                    antiShipBattery = SnapshotAntiShipBattery(SnapshotAntiShipBatteryTarget.ALL, 20f, true),
                 ),
             ),
             CoopMessage.CampaignBallotState(
@@ -214,8 +280,13 @@ class CoopFrameCodecTest {
                 listOf(SeatResources(1, 12, 8, 4, 67), SeatResources(2, 6, 2, 0, 12)),
             ),
             CoopMessage.SeatReserved(2, 1234),
-            CoopMessage.SeatReclaimed(2, "new-credential"),
+            CoopMessage.SeatReclaimed("game", 2, "new-credential"),
             CoopMessage.CheckpointNotice(17, "Restored committed checkpoint; later progress may be rolled back."),
+            CoopMessage.LeaveGameResult(true, true, "game", "FLEET_SAVED"),
+            CoopMessage.SessionEnded("HOST_LEFT", "game"),
+            CoopMessage.SeatDeparted(2, "guest"),
+            CoopMessage.GameRestarted("game", 8, 19),
+            CoopMessage.ShipJumpedAway(8, 42),
             CoopMessage.PauseState(true, 1, false, 5),
             CoopMessage.ReconnectVoteState(listOf(1, 3), 1, 0, false, false, 5),
             CoopMessage.CommandResult(9, true, 8, 11, "accepted"),
@@ -223,10 +294,32 @@ class CoopFrameCodecTest {
         )
 
         for (message in messages) {
-            val bytes = ByteArrayOutputStream()
-            CoopFrameCodec.write(DataOutputStream(bytes), message)
-            assertEquals(message, CoopFrameCodec.read(DataInputStream(ByteArrayInputStream(bytes.toByteArray()))))
+            assertRoundTrips(message)
         }
+
+        val snapshot = messages.filterIsInstance<CoopMessage.BattleSnapshot>().single()
+        assertRoundTrips(snapshot.copy(ships = snapshot.ships.map { it.copy(escapeTimer = null) }))
+    }
+
+    private fun crewAnimation() = SnapshotCrewAnimation(
+        SnapshotCrewAction.FIGHTING,
+        "human_punch_right",
+        loop = false,
+        backwards = true,
+        paused = true,
+        speed = 1.25f,
+        duration = 1.1f,
+        revision = 17,
+        punching = true,
+        sharesHostileCell = true,
+        fireSlot = 3,
+        stunTime = 1.5f,
+    )
+
+    private fun assertRoundTrips(message: CoopMessage) {
+        val bytes = ByteArrayOutputStream()
+        CoopFrameCodec.write(DataOutputStream(bytes), message)
+        assertEquals(message, CoopFrameCodec.read(DataInputStream(ByteArrayInputStream(bytes.toByteArray()))))
     }
 
     @Test

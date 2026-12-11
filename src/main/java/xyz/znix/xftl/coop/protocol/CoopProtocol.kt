@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 17
+const val COOP_PROTOCOL_VERSION = 38
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val MAX_FRAME_BYTES = 256 * 1024
 private const val MAX_STRING_BYTES = 4096
@@ -19,6 +19,7 @@ private const val MAX_SNAPSHOT_SHIPS = 6
 private const val MAX_SNAPSHOT_ROOMS = 64
 private const val MAX_SNAPSHOT_DOORS = 128
 private const val MAX_SNAPSHOT_SYSTEMS = 64
+private const val MAX_SNAPSHOT_POWER_SOURCES = 8
 private const val MAX_SNAPSHOT_CREW = 128
 private const val MAX_SNAPSHOT_WEAPONS = 16
 private const val MAX_SNAPSHOT_PROJECTILES = 192
@@ -33,6 +34,9 @@ private const val MAX_EVENT_CHOICES = 32
 private const val MAX_EVENT_REWARDS = 128
 private const val MAX_STORE_SLOTS = 24
 private const val MAX_GIFT_ITEMS = 24
+private const val MAX_ENVIRONMENT_TYPES = 4
+private const val MAX_ENVIRONMENT_SHIPS = 9
+private const val MAX_ENVIRONMENT_CLOUDS = 64
 
 enum class CampaignBallotKind {
     NAVIGATION,
@@ -59,9 +63,16 @@ enum class CoopCommandKind {
     SET_WEAPON_POWER,
     UPGRADE_SYSTEM,
     UPGRADE_REACTOR,
+    UNDO_SYSTEM_UPGRADE,
+    UNDO_REACTOR_UPGRADE,
+    COMMIT_UPGRADES,
     SET_DOOR_OPEN,
     SAVE_CREW_POSITIONS,
     RETURN_CREW_POSITIONS,
+    SET_DRONE_POWER,
+    TELEPORT_SEND,
+    TELEPORT_RETRIEVE,
+    TARGET_BEAM,
 }
 
 enum class CoopDifficulty {
@@ -79,6 +90,14 @@ data class LobbySeat(
     val ready: Boolean = false,
 )
 data class SnapshotCellEffect(val slot: Int, val health: Float)
+data class SnapshotSystemDamage(
+    val energyLevels: Int,
+    val damagedEnergyLevels: Int,
+    val repairProgress: Float,
+    val damageProgress: Float,
+    val ionTimer: Float,
+    val ionPowerLimit: Int?,
+)
 data class SnapshotRoom(
     val id: Long,
     val localRoomId: Int,
@@ -86,6 +105,8 @@ data class SnapshotRoom(
     val oxygen: Float = 1f,
     val fires: List<SnapshotCellEffect> = emptyList(),
     val breaches: List<SnapshotCellEffect> = emptyList(),
+    val systemDamage: SnapshotSystemDamage? = null,
+    val visible: Boolean = false,
 )
 data class SnapshotDoor(
     val id: Long,
@@ -96,14 +117,57 @@ data class SnapshotDoor(
     val rightLocalRoomId: Int?,
     val open: Boolean,
 )
+data class SnapshotPowerSource(val type: String, val amount: Int)
+data class SnapshotPowerLevel(val systemId: Long, val level: Int)
+data class SnapshotUpgradeUndo(val systemId: Long, val count: Int)
+
+data class BeamTarget(
+    val startX: Int,
+    val startY: Int,
+    val angle: Float,
+    val length: Int,
+)
 data class SnapshotSystem(
     val id: Long,
     val name: String,
     val selectedPower: Int,
     val maximumPower: Int,
+    val usablePower: Int,
     val activeShieldLayers: Int? = null,
     val shieldRechargeTimer: Float? = null,
+    val artilleryChargeProgress: Float? = null,
+    val mindControlTimeRemaining: Float? = null,
 )
+enum class SnapshotCrewAction {
+    IDLE,
+    MOVING,
+    ATTACKING_DOOR,
+    MANNING,
+    REPAIRING,
+    REPAIRING_BREACH,
+    FIRE_FIGHTING,
+    FIGHTING,
+    SABOTAGE,
+    TELEPORTING,
+    DYING,
+    CLONING,
+}
+
+data class SnapshotCrewAnimation(
+    val action: SnapshotCrewAction,
+    val animationId: String,
+    val loop: Boolean,
+    val backwards: Boolean,
+    val paused: Boolean,
+    val speed: Float,
+    val duration: Float,
+    val revision: Int,
+    val punching: Boolean,
+    val sharesHostileCell: Boolean,
+    val fireSlot: Int,
+    val stunTime: Float,
+)
+
 data class SnapshotCrew(
     val id: Long,
     val ownerShipId: Long?,
@@ -118,9 +182,20 @@ data class SnapshotCrew(
     val targetX: Int = 0,
     val targetY: Int = 0,
     val skillProgress: List<Float> = List(Skill.entries.size) { 0f },
+    val animation: SnapshotCrewAnimation,
+    val mindControlledBySystemId: Long? = null,
 )
+
+data class SnapshotCloningCrew(
+    val id: Long,
+    val name: String,
+    val race: String,
+    val colour: Int,
+)
+
 data class SnapshotWeapon(
     val slot: Int,
+    val blueprintId: String,
     val powered: Boolean,
     val chargeProgress: Float,
     val targetRoomId: Long?,
@@ -128,6 +203,8 @@ data class SnapshotWeapon(
     val firing: Boolean = false,
     val firingProgress: Float = 0f,
 )
+
+data class SnapshotDronePower(val slot: Int, val powered: Boolean)
 
 
 data class SnapshotInteriorDrone(
@@ -148,6 +225,7 @@ data class SnapshotInteriorDrone(
     val scale: Int,
     val copyIndex: Int,
     val movementSpeed: Float = 80f,
+    val animation: SnapshotCrewAnimation,
 )
 
 enum class SnapshotProjectileVisual {
@@ -232,6 +310,70 @@ data class SnapshotDamageText(
     val colourB: Int,
 )
 
+enum class SnapshotEnvironmentType {
+    NORMAL,
+    ASTEROID,
+    SUN,
+    PULSAR,
+    NEBULA,
+    ION_STORM,
+    RADIATION,
+    MIRAGE,
+    DARK;
+
+    val isNebula: Boolean get() = this == NEBULA || this == ION_STORM || this == RADIATION || this == MIRAGE || this == DARK
+}
+
+data class SnapshotEnvironmentShip(
+    val imagePath: String,
+    val gridX: Int,
+    val gridY: Int,
+    val offsetX: Float,
+    val offsetY: Float,
+)
+
+data class SnapshotEnvironmentCloud(
+    val x: Int,
+    val y: Int,
+    val alpha: Float,
+    val scale: Float,
+    val fadingIn: Boolean,
+    val replaced: Boolean,
+    val nextLightning: Float,
+    val lightningTimer: Float,
+    val lightningRotation: Float,
+    val replaceThreshold: Float,
+)
+
+data class SnapshotAsteroidEnvironment(val animationTime: Float)
+data class SnapshotSunEnvironment(val time: Float, val nextFlareTime: Float, val lastFlareTime: Float)
+data class SnapshotPulsarEnvironment(val animationTime: Float, val timeToPulse: Float, val pulseTimer: Float?)
+
+enum class SnapshotAntiShipBatteryTarget {
+    PLAYER,
+    ENEMY,
+    ALL,
+}
+
+data class SnapshotAntiShipBattery(
+    val target: SnapshotAntiShipBatteryTarget,
+    val timeToShot: Float,
+    val nextAtPlayer: Boolean,
+)
+
+data class SnapshotEnvironment(
+    val types: List<SnapshotEnvironmentType>,
+    val backgroundPath: String?,
+    val planetPath: String?,
+    val columnBackdropPath: String?,
+    val fleetShips: List<SnapshotEnvironmentShip>,
+    val asteroid: SnapshotAsteroidEnvironment?,
+    val sun: SnapshotSunEnvironment?,
+    val pulsar: SnapshotPulsarEnvironment?,
+    val nebulaClouds: List<SnapshotEnvironmentCloud>,
+    val antiShipBattery: SnapshotAntiShipBattery?,
+)
+
 data class SnapshotBeam(
     val id: Long,
     val blueprintId: String,
@@ -262,6 +404,8 @@ data class SnapshotShip(
     val systems: List<SnapshotSystem>,
     val crew: List<SnapshotCrew>,
     val reactorPower: Int,
+    val powerReserve: List<SnapshotPowerSource>,
+    val blockedReactorPower: Int,
     val weapons: List<SnapshotWeapon>,
     val ownerSeatId: Int? = null,
     val ftlChargeProgress: Float = 0f,
@@ -276,6 +420,15 @@ data class SnapshotShip(
     val superShield: Int = 0,
     val maxSuperShield: Int = 0,
     val shieldFlash: Float = 0f,
+    val dronePower: List<SnapshotDronePower> = emptyList(),
+    val escapeTimer: Float? = null,
+    val sensorPower: Int = 0,
+    val lifeformScanned: Boolean = false,
+    val systemUpgradeUndo: List<SnapshotUpgradeUndo> = emptyList(),
+    val reactorUpgradeUndo: Int = 0,
+    val clonebayQueue: List<SnapshotCloningCrew> = emptyList(),
+    val clonebayProgress: Float = 0f,
+    val clonebayDyingProgress: Float = 0f,
 )
 data class SeatResources(
     val seatId: Int,
@@ -308,6 +461,8 @@ data class CampaignMapBeacon(
     val isExit: Boolean,
     val neighbours: List<Int>,
     val choiceId: String?,
+    val hasQuest: Boolean = false,
+    val nebulaType: SnapshotEnvironmentType? = null,
 )
 
 data class CampaignMapSnapshot(
@@ -318,6 +473,7 @@ data class CampaignMapSnapshot(
     val nextFleetZoneX: Int? = null,
     val fleetCenterY: Int = 0,
     val futureFleetCentersX: List<Int> = emptyList(),
+    val currentFleetZoneX: Int? = null,
 )
 
 data class EventCrewReward(val raceBlueprintId: String, val name: String)
@@ -387,6 +543,8 @@ sealed interface CoopMessage {
     data object StartLobby : CoopMessage
     data class Reconnect(val gameId: String, val seatId: Int, val credential: String) : CoopMessage
     data class RestoreSeatClaim(val gameId: String, val playerName: String) : CoopMessage
+    data object LeaveGame : CoopMessage
+    data object RestartGame : CoopMessage
     data object RequestPause : CoopMessage
     data object ReleasePause : CoopMessage
     data class PauseVote(val release: Boolean) : CoopMessage
@@ -398,6 +556,8 @@ sealed interface CoopMessage {
         val expectedRevision: Long,
         val kind: CoopCommandKind,
         val value: Long,
+        val powerLevels: List<SnapshotPowerLevel> = emptyList(),
+        val beamTarget: BeamTarget? = null,
     ) : CoopMessage
 
     data class HelloAccepted(val serverBuild: String, val gameplayFingerprint: String) : CoopMessage
@@ -429,7 +589,9 @@ sealed interface CoopMessage {
         val phase: String,
         val ships: List<SnapshotShip>,
         val campaignMap: CampaignMapSnapshot? = null,
+        val environment: SnapshotEnvironment? = null,
     ) : CoopMessage
+    data class ShipJumpedAway(val encounterId: Long, val shipId: Long) : CoopMessage
     data class CampaignBallotState(
         val ballotId: Long,
         val kind: CampaignBallotKind,
@@ -464,8 +626,17 @@ sealed interface CoopMessage {
         val resolvedChoiceId: String?,
     ) : CoopMessage
     data class SeatReserved(val seatId: Int, val reconnectDeadlineMillis: Long) : CoopMessage
-    data class SeatReclaimed(val seatId: Int, val reconnectCredential: String) : CoopMessage
+    data class SeatReclaimed(val gameId: String, val seatId: Int, val reconnectCredential: String) : CoopMessage
     data class CheckpointNotice(val committedRevision: Long, val notice: String) : CoopMessage
+    data class LeaveGameResult(
+        val accepted: Boolean,
+        val hostSaved: Boolean,
+        val continuationGameId: String,
+        val reason: String,
+    ) : CoopMessage
+    data class SessionEnded(val reason: String, val continuationGameId: String) : CoopMessage
+    data class SeatDeparted(val seatId: Int, val playerName: String) : CoopMessage
+    data class GameRestarted(val gameId: String, val encounterId: Long, val revision: Long) : CoopMessage
     data class PauseState(
         val tacticalPaused: Boolean,
         val ownerSeatId: Int?,
@@ -571,6 +742,21 @@ object CoopFrameCodec {
                     out.writeLong(message.expectedRevision)
                     out.writeByte(message.kind.ordinal)
                     out.writeLong(message.value)
+                    require(message.powerLevels.size <= MAX_SNAPSHOT_SYSTEMS)
+                    out.writeByte(message.powerLevels.size)
+                    message.powerLevels.forEach { powerLevel ->
+                        out.writeLong(powerLevel.systemId)
+                        out.writeInt(powerLevel.level)
+                    }
+                    val beamTarget = message.beamTarget
+                    out.writeBoolean(beamTarget != null)
+                    if (beamTarget != null) {
+                        require(beamTarget.angle.isFinite())
+                        out.writeInt(beamTarget.startX)
+                        out.writeInt(beamTarget.startY)
+                        out.writeFloat(beamTarget.angle)
+                        out.writeInt(beamTarget.length)
+                    }
                 }
                 is CoopMessage.HelloAccepted -> {
                     out.writeByte(32)
@@ -626,12 +812,16 @@ object CoopFrameCodec {
                         require(ship.systems.size <= MAX_SNAPSHOT_SYSTEMS)
                         require(ship.crew.size <= MAX_SNAPSHOT_CREW)
                         require(ship.weapons.size <= MAX_SNAPSHOT_WEAPONS)
+                        require(ship.dronePower.size <= MAX_SNAPSHOT_DRONES)
                         require(ship.projectiles.size <= MAX_SNAPSHOT_PROJECTILES)
                         require(ship.drones.size <= MAX_SNAPSHOT_DRONES)
                         require(ship.interiorDrones.size <= MAX_SNAPSHOT_DRONES)
                         require(ship.floatingAnimations.size <= MAX_SNAPSHOT_ANIMATIONS)
                         require(ship.damageTexts.size <= MAX_SNAPSHOT_DAMAGE_TEXTS)
                         require(ship.beams.size <= MAX_SNAPSHOT_BEAMS)
+                        require(ship.clonebayQueue.size <= MAX_SNAPSHOT_CREW)
+                        require(ship.clonebayProgress.isFinite() && ship.clonebayProgress in 0f..1f)
+                        require(ship.clonebayDyingProgress.isFinite() && ship.clonebayDyingProgress in 0f..1f)
                         out.writeLong(ship.id)
                         out.writeString(ship.blueprintId)
                         out.writeFloat(ship.hull)
@@ -642,6 +832,19 @@ object CoopFrameCodec {
                         out.writeFloat(ship.ftlChargeProgress)
                         out.writeBoolean(ship.ftlReady)
                         out.writeBoolean(ship.canChargeFtl)
+                        out.writeBoolean(ship.escapeTimer != null)
+                        ship.escapeTimer?.let(out::writeFloat)
+                        out.writeInt(ship.sensorPower)
+                        out.writeBoolean(ship.lifeformScanned)
+                        require(ship.systemUpgradeUndo.size <= MAX_SNAPSHOT_SYSTEMS)
+                        require(ship.systemUpgradeUndo.all { it.count in 0..127 })
+                        out.writeByte(ship.systemUpgradeUndo.size)
+                        ship.systemUpgradeUndo.forEach {
+                            out.writeLong(it.systemId)
+                            out.writeByte(it.count)
+                        }
+                        require(ship.reactorUpgradeUndo in 0..127)
+                        out.writeByte(ship.reactorUpgradeUndo)
                         out.writeShort(ship.rooms.size)
                         ship.rooms.forEach { room ->
                             require(room.fires.size <= MAX_SNAPSHOT_CELL_EFFECTS)
@@ -650,6 +853,17 @@ object CoopFrameCodec {
                             out.writeInt(room.localRoomId)
                             out.writeLong(room.systemId ?: 0L)
                             out.writeFloat(room.oxygen)
+                            out.writeBoolean(room.visible)
+                            out.writeBoolean(room.systemDamage != null)
+                            room.systemDamage?.let { damage ->
+                                out.writeInt(damage.energyLevels)
+                                out.writeInt(damage.damagedEnergyLevels)
+                                out.writeFloat(damage.repairProgress)
+                                out.writeFloat(damage.damageProgress)
+                                out.writeFloat(damage.ionTimer)
+                                out.writeBoolean(damage.ionPowerLimit != null)
+                                damage.ionPowerLimit?.let(out::writeInt)
+                            }
                             out.writeByte(room.fires.size)
                             room.fires.forEach {
                                 out.writeInt(it.slot)
@@ -677,21 +891,40 @@ object CoopFrameCodec {
                             out.writeString(system.name)
                             out.writeInt(system.selectedPower)
                             out.writeInt(system.maximumPower)
+                            out.writeInt(system.usablePower)
                             out.writeBoolean(system.activeShieldLayers != null)
                             system.activeShieldLayers?.let(out::writeInt)
                             out.writeBoolean(system.shieldRechargeTimer != null)
                             system.shieldRechargeTimer?.let(out::writeFloat)
+                            out.writeBoolean(system.artilleryChargeProgress != null)
+                            system.artilleryChargeProgress?.let(out::writeFloat)
+                            require(system.mindControlTimeRemaining?.let { it.isFinite() && it >= 0f } != false)
+                            out.writeBoolean(system.mindControlTimeRemaining != null)
+                            system.mindControlTimeRemaining?.let(out::writeFloat)
                         }
                         out.writeInt(ship.reactorPower)
+                        require(ship.powerReserve.size <= MAX_SNAPSHOT_POWER_SOURCES)
+                        out.writeByte(ship.powerReserve.size)
+                        ship.powerReserve.forEach { source ->
+                            out.writeString(source.type)
+                            out.writeInt(source.amount)
+                        }
+                        out.writeInt(ship.blockedReactorPower)
                         out.writeByte(ship.weapons.size)
                         ship.weapons.forEach { weapon ->
                             out.writeInt(weapon.slot)
+                            out.writeString(weapon.blueprintId)
                             out.writeBoolean(weapon.powered)
                             out.writeFloat(weapon.chargeProgress)
                             out.writeLong(weapon.targetRoomId ?: 0L)
                             out.writeBoolean(weapon.autofire)
                             out.writeBoolean(weapon.firing)
                             out.writeFloat(weapon.firingProgress)
+                        }
+                        out.writeByte(ship.dronePower.size)
+                        ship.dronePower.forEach { drone ->
+                            out.writeInt(drone.slot)
+                            out.writeBoolean(drone.powered)
                         }
                         out.writeShort(ship.crew.size)
                         ship.crew.forEach { crew ->
@@ -710,6 +943,8 @@ object CoopFrameCodec {
                             require(crew.skillProgress.size == Skill.entries.size)
                             require(crew.skillProgress.all { it.isFinite() && it in 0f..1f })
                             crew.skillProgress.forEach(out::writeFloat)
+                            out.writeCrewAnimation(crew.animation)
+                            out.writeLong(crew.mindControlledBySystemId ?: 0L)
                         }
                         out.writeShort(ship.projectiles.size)
                         ship.projectiles.forEach { projectile ->
@@ -775,6 +1010,7 @@ object CoopFrameCodec {
                             out.writeInt(drone.scale)
                             out.writeInt(drone.copyIndex)
                             out.writeFloat(drone.movementSpeed)
+                            out.writeCrewAnimation(drone.animation)
                         }
                         out.writeByte(ship.floatingAnimations.size)
                         ship.floatingAnimations.forEach { animation ->
@@ -817,6 +1053,15 @@ object CoopFrameCodec {
                         out.writeInt(ship.superShield)
                         out.writeInt(ship.maxSuperShield)
                         out.writeFloat(ship.shieldFlash)
+                        out.writeByte(ship.clonebayQueue.size)
+                        ship.clonebayQueue.forEach { crew ->
+                            out.writeLong(crew.id)
+                            out.writeString(crew.name)
+                            out.writeString(crew.race)
+                            out.writeInt(crew.colour)
+                        }
+                        out.writeFloat(ship.clonebayProgress)
+                        out.writeFloat(ship.clonebayDyingProgress)
                     }
                     out.writeBoolean(message.campaignMap != null)
                     message.campaignMap?.let { map ->
@@ -830,6 +1075,8 @@ object CoopFrameCodec {
                         require(map.futureFleetCentersX.size <= 60)
                         out.writeByte(map.futureFleetCentersX.size)
                         map.futureFleetCentersX.forEach(out::writeInt)
+                        out.writeBoolean(map.currentFleetZoneX != null)
+                        map.currentFleetZoneX?.let(out::writeInt)
                         out.writeByte(map.beacons.size)
                         map.beacons.forEach { beacon ->
                             require(beacon.neighbours.size <= MAX_CAMPAIGN_MAP_BEACONS)
@@ -841,8 +1088,13 @@ object CoopFrameCodec {
                             out.writeByte(beacon.neighbours.size)
                             beacon.neighbours.forEach(out::writeInt)
                             out.writeString(beacon.choiceId ?: "")
+                            out.writeBoolean(beacon.hasQuest)
+                            require(beacon.nebulaType?.isNebula != false)
+                            out.writeBoolean(beacon.nebulaType != null)
+                            beacon.nebulaType?.let { out.writeByte(it.ordinal) }
                         }
                     }
+                    out.writeEnvironment(message.environment)
                 }
                 is CoopMessage.SeatReserved -> {
                     out.writeByte(37)
@@ -851,6 +1103,7 @@ object CoopFrameCodec {
                 }
                 is CoopMessage.SeatReclaimed -> {
                     out.writeByte(38)
+                    out.writeString(message.gameId)
                     out.writeInt(message.seatId)
                     out.writeString(message.reconnectCredential)
                 }
@@ -918,6 +1171,8 @@ object CoopFrameCodec {
                     out.writeString(message.gameId)
                     out.writeString(message.playerName)
                 }
+                CoopMessage.LeaveGame -> out.writeByte(19)
+                CoopMessage.RestartGame -> out.writeByte(20)
                 is CoopMessage.FleetGift -> {
                     require(message.blueprints.size <= MAX_GIFT_ITEMS)
                     require(message.crewEntityIds.size <= MAX_GIFT_ITEMS)
@@ -1015,6 +1270,34 @@ object CoopFrameCodec {
                     out.writeLong(message.committedRevision)
                     out.writeString(message.notice)
                 }
+                is CoopMessage.LeaveGameResult -> {
+                    out.writeByte(51)
+                    out.writeBoolean(message.accepted)
+                    out.writeBoolean(message.hostSaved)
+                    out.writeString(message.continuationGameId)
+                    out.writeString(message.reason)
+                }
+                is CoopMessage.SessionEnded -> {
+                    out.writeByte(52)
+                    out.writeString(message.reason)
+                    out.writeString(message.continuationGameId)
+                }
+                is CoopMessage.SeatDeparted -> {
+                    out.writeByte(53)
+                    out.writeInt(message.seatId)
+                    out.writeString(message.playerName)
+                }
+                is CoopMessage.GameRestarted -> {
+                    out.writeByte(54)
+                    out.writeString(message.gameId)
+                    out.writeLong(message.encounterId)
+                    out.writeLong(message.revision)
+                }
+                is CoopMessage.ShipJumpedAway -> {
+                    out.writeByte(55)
+                    out.writeLong(message.encounterId)
+                    out.writeLong(message.shipId)
+                }
                 is CoopMessage.FleetResourcesState -> {
                     require(message.seats.size <= MAX_SEATS)
                     out.writeByte(49)
@@ -1087,18 +1370,39 @@ object CoopFrameCodec {
                 )
             }
             18 -> CoopMessage.RestoreSeatClaim(input.readString(), input.readString())
+            19 -> CoopMessage.LeaveGame
+            20 -> CoopMessage.RestartGame
             4 -> CoopMessage.StartLobby
             5 -> CoopMessage.Reconnect(input.readString(), input.readInt(), input.readString())
             6 -> CoopMessage.RequestPause
             7 -> CoopMessage.ReleasePause
             8 -> CoopMessage.PauseVote(input.readBoolean())
             10 -> CoopMessage.ReconnectVote(input.readBoolean())
-            9 -> CoopMessage.Command(
-                input.readLong(), input.readLong(), input.readLong(), input.readLong(),
-                CoopCommandKind.entries.getOrNull(input.readUnsignedByte())
-                    ?: throw IOException("Unknown command kind"),
-                input.readLong()
-            )
+            9 -> {
+                val commandId = input.readLong()
+                val encounterId = input.readLong()
+                val entityId = input.readLong()
+                val expectedRevision = input.readLong()
+                val kind = CoopCommandKind.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown command kind")
+                val value = input.readLong()
+                val powerLevelCount = input.readUnsignedByte()
+                if (powerLevelCount > MAX_SNAPSHOT_SYSTEMS)
+                    throw IOException("Too many power levels in command")
+                val powerLevels = List(powerLevelCount) {
+                    SnapshotPowerLevel(input.readLong(), input.readInt())
+                }
+                val beamTarget = if (input.readBoolean()) {
+                    val startX = input.readInt()
+                    val startY = input.readInt()
+                    val angle = input.readFloat()
+                    val length = input.readInt()
+                    if (!angle.isFinite())
+                        throw IOException("Invalid beam target angle")
+                    BeamTarget(startX, startY, angle, length)
+                } else null
+                CoopMessage.Command(commandId, encounterId, entityId, expectedRevision, kind, value, powerLevels, beamTarget)
+            }
             32 -> CoopMessage.HelloAccepted(input.readString(), input.readString())
             33 -> CoopMessage.LobbyCreated(input.readString(), input.readInt(), input.readString(), input.readString())
             34 -> CoopMessage.LobbyJoined(input.readString(), input.readInt(), input.readString())
@@ -1150,6 +1454,18 @@ object CoopFrameCodec {
                     val ftlChargeProgress = input.readFloat()
                     val ftlReady = input.readBoolean()
                     val canChargeFtl = input.readBoolean()
+                    val escapeTimer = if (input.readBoolean()) input.readFloat() else null
+                    val sensorPower = input.readInt()
+                    val lifeformScanned = input.readBoolean()
+                    val upgradeUndoCount = input.readUnsignedByte()
+                    if (upgradeUndoCount > MAX_SNAPSHOT_SYSTEMS)
+                        throw IOException("Too many upgrade undo entries in ship snapshot")
+                    val systemUpgradeUndo = List(upgradeUndoCount) {
+                        SnapshotUpgradeUndo(input.readLong(), input.readUnsignedByte())
+                    }
+                    if (systemUpgradeUndo.map { it.systemId }.distinct().size != systemUpgradeUndo.size)
+                        throw IOException("Duplicate upgrade undo system")
+                    val reactorUpgradeUndo = input.readUnsignedByte()
                     val roomCount = input.readUnsignedShort()
                     if (roomCount > MAX_SNAPSHOT_ROOMS)
                         throw IOException("Too many rooms in ship snapshot")
@@ -1158,6 +1474,17 @@ object CoopFrameCodec {
                         val localRoomId = input.readInt()
                         val systemId = input.readLong().takeIf { it != 0L }
                         val oxygen = input.readFloat()
+                        val visible = input.readBoolean()
+                        val systemDamage = if (input.readBoolean()) {
+                            SnapshotSystemDamage(
+                                input.readInt(),
+                                input.readInt(),
+                                input.readFloat(),
+                                input.readFloat(),
+                                input.readFloat(),
+                                if (input.readBoolean()) input.readInt() else null,
+                            )
+                        } else null
                         val fireCount = input.readUnsignedByte()
                         if (fireCount > MAX_SNAPSHOT_CELL_EFFECTS)
                             throw IOException("Too many fires in room snapshot")
@@ -1166,7 +1493,7 @@ object CoopFrameCodec {
                         if (breachCount > MAX_SNAPSHOT_CELL_EFFECTS)
                             throw IOException("Too many breaches in room snapshot")
                         val breaches = List(breachCount) { SnapshotCellEffect(input.readInt(), input.readFloat()) }
-                        SnapshotRoom(roomId, localRoomId, systemId, oxygen, fires, breaches)
+                        SnapshotRoom(roomId, localRoomId, systemId, oxygen, fires, breaches, systemDamage, visible)
                     }
                     val doorCount = input.readUnsignedShort()
                     if (doorCount > MAX_SNAPSHOT_DOORS)
@@ -1190,17 +1517,33 @@ object CoopFrameCodec {
                         val name = input.readString()
                         val selectedPower = input.readInt()
                         val maximumPower = input.readInt()
+                        val usablePower = input.readInt()
                         val activeShieldLayers = if (input.readBoolean()) input.readInt() else null
                         val shieldRechargeTimer = if (input.readBoolean()) input.readFloat() else null
-                        SnapshotSystem(systemId, name, selectedPower, maximumPower, activeShieldLayers, shieldRechargeTimer)
+                        val artilleryChargeProgress = if (input.readBoolean()) input.readFloat() else null
+                        val mindControlTimeRemaining = if (input.readBoolean()) input.readFloat() else null
+                        if (mindControlTimeRemaining?.let { !it.isFinite() || it < 0f } == true)
+                            throw IOException("Invalid mind control time remaining")
+                        SnapshotSystem(
+                            systemId, name, selectedPower, maximumPower, usablePower,
+                            activeShieldLayers, shieldRechargeTimer, artilleryChargeProgress, mindControlTimeRemaining,
+                        )
                     }
                     val reactorPower = input.readInt()
+                    val powerSourceCount = input.readUnsignedByte()
+                    if (powerSourceCount > MAX_SNAPSHOT_POWER_SOURCES)
+                        throw IOException("Too many power sources in ship snapshot")
+                    val powerReserve = List(powerSourceCount) {
+                        SnapshotPowerSource(input.readString(), input.readInt())
+                    }
+                    val blockedReactorPower = input.readInt()
                     val weaponCount = input.readUnsignedByte()
                     if (weaponCount > MAX_SNAPSHOT_WEAPONS)
                         throw IOException("Too many weapons in ship snapshot")
                     val weapons = List(weaponCount) {
                         SnapshotWeapon(
                             input.readInt(),
+                            input.readString(),
                             input.readBoolean(),
                             input.readFloat(),
                             input.readLong().takeIf { it != 0L },
@@ -1208,6 +1551,12 @@ object CoopFrameCodec {
                             input.readBoolean(),
                             input.readFloat(),
                         )
+                    }
+                    val dronePowerCount = input.readUnsignedByte()
+                    if (dronePowerCount > MAX_SNAPSHOT_DRONES)
+                        throw IOException("Too many drone power states in ship snapshot")
+                    val dronePower = List(dronePowerCount) {
+                        SnapshotDronePower(input.readInt(), input.readBoolean())
                     }
                     val crewCount = input.readUnsignedShort()
                     if (crewCount > MAX_SNAPSHOT_CREW)
@@ -1231,6 +1580,8 @@ object CoopFrameCodec {
                                 throw IOException("Invalid crew skill progress")
                             progress
                         }
+                        val animation = input.readCrewAnimation()
+                        val mindControlledBySystemId = input.readLong().takeIf { it != 0L }
                         SnapshotCrew(
                             crewId,
                             ownerShipId,
@@ -1245,6 +1596,8 @@ object CoopFrameCodec {
                             targetX,
                             targetY,
                             skillProgress,
+                            animation,
+                            mindControlledBySystemId,
                         )
                     }
                     val projectileCount = input.readUnsignedShort()
@@ -1324,6 +1677,7 @@ object CoopFrameCodec {
                             input.readInt(),
                             input.readInt(),
                             input.readFloat(),
+                            input.readCrewAnimation(),
                         )
                     }
                     val animationCount = input.readUnsignedByte()
@@ -1376,13 +1730,46 @@ object CoopFrameCodec {
                             input.readBoolean(),
                         )
                     }
+                    val superShield = input.readInt()
+                    val maxSuperShield = input.readInt()
+                    val shieldFlash = input.readFloat()
+                    val cloningCrewCount = input.readUnsignedByte()
+                    if (cloningCrewCount > MAX_SNAPSHOT_CREW)
+                        throw IOException("Too much cloning crew in ship snapshot")
+                    val clonebayQueue = List(cloningCrewCount) {
+                        SnapshotCloningCrew(
+                            input.readLong(),
+                            input.readString(),
+                            input.readString(),
+                            input.readInt(),
+                        )
+                    }
+                    if (clonebayQueue.map { it.id }.distinct().size != clonebayQueue.size)
+                        throw IOException("Duplicate cloning crew entity")
+                    if (clonebayQueue.any { it.colour < 0 })
+                        throw IOException("Invalid cloning crew colour")
+                    val clonebayProgress = input.readFloat()
+                    val clonebayDyingProgress = input.readFloat()
+                    if (!clonebayProgress.isFinite() || clonebayProgress !in 0f..1f ||
+                        !clonebayDyingProgress.isFinite() || clonebayDyingProgress !in 0f..1f)
+                        throw IOException("Invalid clonebay progress")
                     SnapshotShip(
                         id, blueprintId, hull, maxHull, hostile, ally, rooms, doors, systems, crew,
-                        reactorPower, weapons, ownerSeatId, ftlChargeProgress, ftlReady, canChargeFtl,
+                        reactorPower, powerReserve, blockedReactorPower, weapons, ownerSeatId,
+                        ftlChargeProgress, ftlReady, canChargeFtl,
                         projectiles, drones, interiorDrones, floatingAnimations, damageTexts, beams,
-                        input.readInt(),
-                        input.readInt(),
-                        input.readFloat(),
+                        superShield,
+                        maxSuperShield,
+                        shieldFlash,
+                        dronePower = dronePower,
+                        escapeTimer = escapeTimer,
+                        sensorPower = sensorPower,
+                        lifeformScanned = lifeformScanned,
+                        systemUpgradeUndo = systemUpgradeUndo,
+                        reactorUpgradeUndo = reactorUpgradeUndo,
+                        clonebayQueue = clonebayQueue,
+                        clonebayProgress = clonebayProgress,
+                        clonebayDyingProgress = clonebayDyingProgress,
                     )
                 }
                 val campaignMap = if (input.readBoolean()) {
@@ -1395,6 +1782,7 @@ object CoopFrameCodec {
                     if (forecastCount > 60)
                         throw IOException("Too many rebel fleet forecast points")
                     val futureFleetCentersX = List(forecastCount) { input.readInt() }
+                    val currentFleetZoneX = if (input.readBoolean()) input.readInt() else null
                     val beaconCount = input.readUnsignedByte()
                     if (beaconCount > MAX_CAMPAIGN_MAP_BEACONS)
                         throw IOException("Too many beacons in campaign map")
@@ -1409,14 +1797,29 @@ object CoopFrameCodec {
                         if (neighbourCount > MAX_CAMPAIGN_MAP_BEACONS)
                             throw IOException("Too many campaign map connections")
                         val neighbours = List(neighbourCount) { input.readInt() }
+                        val choiceId = input.readString().ifEmpty { null }
+                        val hasQuest = input.readBoolean()
+                        val nebulaType = if (input.readBoolean()) {
+                            val type = SnapshotEnvironmentType.entries.getOrNull(input.readUnsignedByte())
+                                ?: throw IOException("Unknown campaign beacon nebula type")
+                            if (!type.isNebula)
+                                throw IOException("Invalid campaign beacon nebula type")
+                            type
+                        } else null
                         CampaignMapBeacon(
                             index, x, y, state, isExit, neighbours,
-                            input.readString().ifEmpty { null },
+                            choiceId,
+                            hasQuest,
+                            nebulaType,
                         )
                     }
-                    CampaignMapSnapshot(sectorNumber, sectorType, currentBeaconIndex, beacons, nextFleetZoneX, fleetCenterY, futureFleetCentersX)
+                    CampaignMapSnapshot(sectorNumber, sectorType, currentBeaconIndex, beacons, nextFleetZoneX, fleetCenterY, futureFleetCentersX, currentFleetZoneX)
                 } else null
-                CoopMessage.BattleSnapshot(gameId, encounterId, tick, revision, phase, ships, campaignMap)
+                val environment = input.readEnvironment()
+                CoopMessage.BattleSnapshot(
+                    gameId, encounterId, tick, revision, phase, ships, campaignMap,
+                    environment = environment,
+                )
             }
             44 -> {
                 val ballotId = input.readLong()
@@ -1541,8 +1944,18 @@ object CoopFrameCodec {
                 CoopMessage.FleetResourcesState(revision, seats)
             }
             50 -> CoopMessage.CheckpointNotice(input.readLong(), input.readString())
+            51 -> CoopMessage.LeaveGameResult(
+                input.readBoolean(),
+                input.readBoolean(),
+                input.readString(),
+                input.readString(),
+            )
+            52 -> CoopMessage.SessionEnded(input.readString(), input.readString())
+            53 -> CoopMessage.SeatDeparted(input.readInt(), input.readString())
+            54 -> CoopMessage.GameRestarted(input.readString(), input.readLong(), input.readLong())
+            55 -> CoopMessage.ShipJumpedAway(input.readLong(), input.readLong())
             37 -> CoopMessage.SeatReserved(input.readInt(), input.readLong())
-            38 -> CoopMessage.SeatReclaimed(input.readInt(), input.readString())
+            38 -> CoopMessage.SeatReclaimed(input.readString(), input.readInt(), input.readString())
             39 -> {
                 val paused = input.readBoolean()
                 val owner = input.readInt()
@@ -1572,6 +1985,201 @@ object CoopFrameCodec {
             throw IOException("Trailing bytes in message")
         return message
     }
+
+    private fun DataOutputStream.writeCrewAnimation(animation: SnapshotCrewAnimation) {
+        require(animation.speed.isFinite() && animation.speed > 0f)
+        require(animation.duration.isFinite() && animation.duration > 0f)
+        require(animation.revision >= 0)
+        require(animation.fireSlot >= -1)
+        require(animation.stunTime.isFinite() && animation.stunTime >= 0f)
+        writeByte(animation.action.ordinal)
+        writeString(animation.animationId)
+        writeBoolean(animation.loop)
+        writeBoolean(animation.backwards)
+        writeBoolean(animation.paused)
+        writeBoolean(animation.punching)
+        writeBoolean(animation.sharesHostileCell)
+        writeFloat(animation.speed)
+        writeFloat(animation.duration)
+        writeInt(animation.revision)
+        writeInt(animation.fireSlot)
+        writeFloat(animation.stunTime)
+    }
+
+    private fun DataInputStream.readCrewAnimation(): SnapshotCrewAnimation {
+        val action = SnapshotCrewAction.entries.getOrNull(readUnsignedByte())
+            ?: throw IOException("Unknown crew animation action")
+        val animationId = readString()
+        val loop = readBoolean()
+        val backwards = readBoolean()
+        val paused = readBoolean()
+        val punching = readBoolean()
+        val sharesHostileCell = readBoolean()
+        val speed = readFloat()
+        val duration = readFloat()
+        val revision = readInt()
+        val fireSlot = readInt()
+        val stunTime = readFloat()
+        if (!speed.isFinite() || speed <= 0f || !duration.isFinite() || duration <= 0f)
+            throw IOException("Invalid crew animation playback")
+        if (revision < 0 || fireSlot < -1 || !stunTime.isFinite() || stunTime < 0f)
+            throw IOException("Invalid crew animation state")
+        return SnapshotCrewAnimation(
+            action,
+            animationId,
+            loop,
+            backwards,
+            paused,
+            speed,
+            duration,
+            revision,
+            punching,
+            sharesHostileCell,
+            fireSlot,
+            stunTime,
+        )
+    }
+
+    private fun DataOutputStream.writeEnvironment(environment: SnapshotEnvironment?) {
+        writeBoolean(environment != null)
+        if (environment == null)
+            return
+        require(environment.types.size in 1..MAX_ENVIRONMENT_TYPES)
+        require(environment.fleetShips.size <= MAX_ENVIRONMENT_SHIPS)
+        require(environment.nebulaClouds.size <= MAX_ENVIRONMENT_CLOUDS)
+
+        writeByte(environment.types.size)
+        environment.types.forEach { writeByte(it.ordinal) }
+        writeOptionalString(environment.backgroundPath)
+        writeOptionalString(environment.planetPath)
+        writeOptionalString(environment.columnBackdropPath)
+        writeByte(environment.fleetShips.size)
+        environment.fleetShips.forEach { ship ->
+            writeString(ship.imagePath)
+            writeInt(ship.gridX)
+            writeInt(ship.gridY)
+            writeFloat(ship.offsetX)
+            writeFloat(ship.offsetY)
+        }
+
+        writeBoolean(environment.asteroid != null)
+        environment.asteroid?.let { writeFloat(it.animationTime) }
+        writeBoolean(environment.sun != null)
+        environment.sun?.let {
+            writeFloat(it.time)
+            writeFloat(it.nextFlareTime)
+            writeFloat(it.lastFlareTime)
+        }
+        writeBoolean(environment.pulsar != null)
+        environment.pulsar?.let {
+            writeFloat(it.animationTime)
+            writeFloat(it.timeToPulse)
+            writeBoolean(it.pulseTimer != null)
+            it.pulseTimer?.let { pulseTimer -> writeFloat(pulseTimer) }
+        }
+
+        writeByte(environment.nebulaClouds.size)
+        environment.nebulaClouds.forEach { cloud ->
+            writeInt(cloud.x)
+            writeInt(cloud.y)
+            writeFloat(cloud.alpha)
+            writeFloat(cloud.scale)
+            writeBoolean(cloud.fadingIn)
+            writeBoolean(cloud.replaced)
+            writeFloat(cloud.nextLightning)
+            writeFloat(cloud.lightningTimer)
+            writeFloat(cloud.lightningRotation)
+            writeFloat(cloud.replaceThreshold)
+        }
+
+        writeBoolean(environment.antiShipBattery != null)
+        environment.antiShipBattery?.let {
+            writeByte(it.target.ordinal)
+            writeFloat(it.timeToShot)
+            writeBoolean(it.nextAtPlayer)
+        }
+    }
+
+    private fun DataInputStream.readEnvironment(): SnapshotEnvironment? {
+        if (!readBoolean())
+            return null
+        val typeCount = readUnsignedByte()
+        if (typeCount !in 1..MAX_ENVIRONMENT_TYPES)
+            throw IOException("Invalid environment type count")
+        val types = List(typeCount) {
+            SnapshotEnvironmentType.entries.getOrNull(readUnsignedByte())
+                ?: throw IOException("Unknown environment type")
+        }
+        val backgroundPath = readOptionalString()
+        val planetPath = readOptionalString()
+        val columnBackdropPath = readOptionalString()
+        val fleetShipCount = readUnsignedByte()
+        if (fleetShipCount > MAX_ENVIRONMENT_SHIPS)
+            throw IOException("Too many environment ships")
+        val fleetShips = List(fleetShipCount) {
+            SnapshotEnvironmentShip(readString(), readInt(), readInt(), readFloat(), readFloat())
+        }
+
+        val asteroid = if (readBoolean()) SnapshotAsteroidEnvironment(readFloat()) else null
+        val sun = if (readBoolean()) {
+            SnapshotSunEnvironment(readFloat(), readFloat(), readFloat())
+        } else null
+        val pulsar = if (readBoolean()) {
+            SnapshotPulsarEnvironment(
+                readFloat(),
+                readFloat(),
+                if (readBoolean()) readFloat() else null,
+            )
+        } else null
+
+        val cloudCount = readUnsignedByte()
+        if (cloudCount > MAX_ENVIRONMENT_CLOUDS)
+            throw IOException("Too many nebula clouds")
+        val clouds = List(cloudCount) {
+            SnapshotEnvironmentCloud(
+                readInt(),
+                readInt(),
+                readFloat(),
+                readFloat(),
+                readBoolean(),
+                readBoolean(),
+                readFloat(),
+                readFloat(),
+                readFloat(),
+                readFloat(),
+            )
+        }
+
+        val antiShipBattery = if (readBoolean()) {
+            SnapshotAntiShipBattery(
+                SnapshotAntiShipBatteryTarget.entries.getOrNull(readUnsignedByte())
+                    ?: throw IOException("Unknown anti-ship battery target"),
+                readFloat(),
+                readBoolean(),
+            )
+        } else null
+
+        return SnapshotEnvironment(
+            types,
+            backgroundPath,
+            planetPath,
+            columnBackdropPath,
+            fleetShips,
+            asteroid,
+            sun,
+            pulsar,
+            clouds,
+            antiShipBattery,
+        )
+    }
+
+    private fun DataOutputStream.writeOptionalString(value: String?) {
+        writeBoolean(value != null)
+        value?.let { writeString(it) }
+    }
+
+    private fun DataInputStream.readOptionalString(): String? =
+        if (readBoolean()) readString() else null
 
     private fun DataOutputStream.writeEventReward(reward: EventRewardSummary) {
         require(

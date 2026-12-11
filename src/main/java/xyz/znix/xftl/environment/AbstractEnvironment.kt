@@ -17,6 +17,14 @@ import xyz.znix.xftl.sys.GameContainer
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
+data class EnvironmentBackdropShipVisual(
+    val imagePath: String,
+    val gridX: Int,
+    val gridY: Int,
+    val offsetX: Float,
+    val offsetY: Float,
+)
+
 abstract class AbstractEnvironment(val game: InGameState, val beacon: Beacon) {
     abstract val type: Beacon.EnvironmentType
 
@@ -67,27 +75,50 @@ abstract class AbstractEnvironment(val game: InGameState, val beacon: Beacon) {
         }
     }
 
+    val visualBackgroundPath: String? get() = backgroundImage?.path
+    val visualPlanetPath: String? get() = planetImage?.path
+
+    fun visualFleetShips(): List<EnvironmentBackdropShipVisual> =
+        backgroundShips.map {
+            EnvironmentBackdropShipVisual(it.imagePath, it.gridX, it.gridY, it.offsetX, it.offsetY)
+        }
+
+    fun applyVisualBackdrop(
+        backgroundPath: String?,
+        planetPath: String?,
+        fleetShips: List<EnvironmentBackdropShipVisual>,
+    ) {
+        backgroundImage = backgroundPath?.let(::EnvironmentImage)
+        planetImage = planetPath?.let(::EnvironmentImage)
+        backgroundShips.clear()
+        fleetShips.mapTo(backgroundShips) {
+            BackgroundShip(game.getImg(it.imagePath), it.imagePath, it.gridX, it.gridY, it.offsetX, it.offsetY)
+        }
+    }
+
     private fun initFleet(fleet: FleetBackground, rand: Random) {
         val rebelShips = listOf(
-            game.getImg("img/ship/fleet/fleet_1_small.png"),
-            game.getImg("img/ship/fleet/fleet_2_small.png"),
-            game.getImg("img/ship/fleet/fleet_1_med.png"),
-            game.getImg("img/ship/fleet/fleet_2_med.png")
+            "img/ship/fleet/fleet_1_small.png",
+            "img/ship/fleet/fleet_2_small.png",
+            "img/ship/fleet/fleet_1_med.png",
+            "img/ship/fleet/fleet_2_med.png"
         )
         val federationShips = listOf(
-            game.getImg("img/ship/fleet/fleetfed_1_small.png"),
-            game.getImg("img/ship/fleet/fleetfed_2_small.png"),
-            game.getImg("img/ship/fleet/fleetfed_1_med.png"),
-            game.getImg("img/ship/fleet/fleetfed_2_med.png")
+            "img/ship/fleet/fleetfed_1_small.png",
+            "img/ship/fleet/fleetfed_2_small.png",
+            "img/ship/fleet/fleetfed_1_med.png",
+            "img/ship/fleet/fleetfed_2_med.png"
         )
 
         fun addShip(row: Int, column: Int, fed: Boolean) {
-            val image = when (fed) {
+            val imagePath = when (fed) {
                 true -> federationShips.random(rand)
                 else -> rebelShips.random(rand)
             }
 
-            backgroundShips.add(BackgroundShip(image, column, row, rand.nextFloat(), rand.nextFloat()))
+            backgroundShips.add(
+                BackgroundShip(game.getImg(imagePath), imagePath, column, row, rand.nextFloat(), rand.nextFloat())
+            )
         }
 
         for (x in 0 until 3) {
@@ -244,6 +275,7 @@ abstract class AbstractEnvironment(val game: InGameState, val beacon: Beacon) {
 
     private class BackgroundShip(
         val image: Image,
+        val imagePath: String,
         val gridX: Int,
         val gridY: Int,
         val offsetX: Float,

@@ -279,6 +279,9 @@ class Ship(
     var ftlChargeProgress: Float = 0f
     var coopFtlReadyOverride: Boolean? = null
     var coopCanChargeFtlOverride: Boolean? = null
+    var coopFleetMember = false
+    var coopObservedBySensorPower: Int? = null
+    var coopLifeformScanned: Boolean? = null
     val isFtlCharged get() = ftlChargeProgress >= 1f
     val isFtlReady get() = coopFtlReadyOverride ?: (isFtlCharged && engineSystems.any { it.powerSelected > 0 })
 
@@ -313,6 +316,16 @@ class Ship(
      */
     var blockedReactorPower: Int = 0
         private set
+
+    /** Install server-authoritative unused power in a co-op projection ship. */
+    fun setCoopProjectionPowerReserve(power: Map<EnergySource, Int>, blockedPower: Int) {
+        powerAvailableTypes.clear()
+        power.forEach { (type, amount) ->
+            if (amount > 0)
+                powerAvailableTypes[type] = amount
+        }
+        blockedReactorPower = blockedPower.coerceAtLeast(0)
+    }
 
     var health = maxHealth
         set(value) {
@@ -1455,7 +1468,7 @@ class Ship(
     // The player's Lifeform Scanner (or Slugs) show where everyone is, even
     // without sensors (though not what's going on in the rooms)
     private val lifeformScanned: Boolean
-        get() = sys.player?.sensesLifeforms == true
+        get() = coopLifeformScanned ?: (sys.player?.sensesLifeforms == true)
 
     /**
      * True if this ship can sense the crew in every room, as with the Lifeform

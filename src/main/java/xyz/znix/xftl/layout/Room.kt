@@ -250,14 +250,22 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
 
         // The player may have several sensors systems, each for a different ship
         val player = ship.sys.player
-        val playerSensors = player?.sensorsFor(ship)
-        if (playerSensors != null && ship != player && playerSensors.providesEnemyVision) {
-            // View the enemy ship via L2 sensors
-            playerHasVision = true
-        }
-        if (playerSensors != null && ship == player && playerSensors.providesPlayerVision) {
-            // View the player's own ship via L1 sensors
-            playerHasVision = true
+        val coopSensorPower = ship.coopObservedBySensorPower
+        if (coopSensorPower != null) {
+            if (ship != player && coopSensorPower >= 2)
+                playerHasVision = true
+            if (ship == player && coopSensorPower >= 1)
+                playerHasVision = true
+        } else {
+            val playerSensors = player?.sensorsFor(ship)
+            if (playerSensors != null && ship != player && playerSensors.providesEnemyVision) {
+                // View the enemy ship via L2 sensors
+                playerHasVision = true
+            }
+            if (playerSensors != null && ship == player && playerSensors.providesPlayerVision) {
+                // View the player's own ship via L1 sensors
+                playerHasVision = true
+            }
         }
 
         if (ship.sys.debugFlags.showEverything.set || XftlDebug.showEnemyCrew) {
@@ -334,7 +342,7 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
         // Draw the pathing-to boxes, if required: for the player's own
         // ship's crew, and the player's boarders on other ships (which are
         // intruders there)
-        val isPlayers = ship == ship.sys.player
+        val isPlayers = ship == ship.sys.player || ship.coopFleetMember
         for (i in 0 until cellCount) {
             val crew = reservedPlayerSlots[i]?.takeIf { isPlayers }
                 ?: reservedEnemySlots[i]?.takeIf { it.playerControllable }
