@@ -24,6 +24,8 @@ class CoopFrameCodecTest {
             CoopMessage.CampaignVote(12, 3, "beacon:1:0:4"),
             CoopMessage.RequestStoreInventory,
             CoopMessage.StorePurchase(4, 8, StoreOfferKind.WEAPON, 2, "LASER_BURST_1"),
+            CoopMessage.StoreSell(5, 8, StoreSaleSlot.CARGO, 1, "LASER_BURST_1"),
+            CoopMessage.StoreRepair(6, 8, true),
             CoopMessage.FleetGift(
                 5,
                 9,
@@ -32,7 +34,12 @@ class CoopFrameCodecTest {
                 2,
                 0,
                 10,
-                listOf(GiftedBlueprint(3, "LASER_BURST_1")),
+                listOf(
+                    GiftedBlueprint(StoreSaleSlot.WEAPON, 1, "LASER_BURST_1"),
+                    GiftedBlueprint(StoreSaleSlot.DRONE, 0, "DRONE_COMBAT"),
+                    GiftedBlueprint(StoreSaleSlot.CARGO, 3, "MISSILE_LETO"),
+                    GiftedBlueprint(StoreSaleSlot.AUGMENT, 2, "AUTO_RELOAD"),
+                ),
                 listOf(27),
             ),
             CoopMessage.StartLobby,
@@ -56,6 +63,11 @@ class CoopFrameCodecTest {
             CoopMessage.Command(22, 4, 0, 7, CoopCommandKind.COMMIT_UPGRADES, 0),
             CoopMessage.Command(16, 4, 31, 7, CoopCommandKind.TELEPORT_SEND, 0),
             CoopMessage.Command(17, 4, 32, 7, CoopCommandKind.TELEPORT_RETRIEVE, 0),
+            CoopMessage.Command(23, 4, 9, 7, CoopCommandKind.TARGET_MIND_CONTROL, 7),
+            CoopMessage.Command(24, 4, 11, 7, CoopCommandKind.TARGET_HACKING, 7),
+            CoopMessage.Command(25, 4, 11, 7, CoopCommandKind.ACTIVATE_HACKING, 0),
+            CoopMessage.Command(26, 4, 12, 7, CoopCommandKind.ACTIVATE_LOCKDOWN, 0),
+            CoopMessage.Command(27, 4, 13, 7, CoopCommandKind.ACTIVATE_CLOAKING, 0),
             CoopMessage.Command(
                 15, 4, 2, 7, CoopCommandKind.TARGET_BEAM, 3,
                 beamTarget = BeamTarget(17, 23, 0.25f, 60),
@@ -100,6 +112,8 @@ class CoopFrameCodecTest {
                                 listOf(SnapshotCellEffect(4, 0.5f)),
                                 SnapshotSystemDamage(4, 2, 0.25f, 0.5f, 7.5f, 1),
                                 visible = true,
+                                lockdownTime = 12.5f,
+                                lockdownDuration = 15f,
                             ),
                             SnapshotRoom(7, 1, null, 0.9f),
                             SnapshotRoom(
@@ -113,6 +127,24 @@ class CoopFrameCodecTest {
                             SnapshotSystem(5, "shields", 2, 4, 3, 1, 1.25f),
                             SnapshotSystem(6, "artillery", 2, 4, 3, artilleryChargeProgress = 0.625f),
                             SnapshotSystem(9, "mind", 1, 3, 1, mindControlTimeRemaining = 12.5f),
+                            SnapshotSystem(10, "mind", 1, 3, 1, mindControlPendingRoomId = 7),
+                            SnapshotSystem(
+                                11, "hacking", 1, 3, 1,
+                                hackingProbeLaunched = true,
+                                hackingProbeLanded = false,
+                                hackingPendingRoomId = 7,
+                                hackingPulseTimeRemaining = 4.5f,
+                            ),
+                            SnapshotSystem(
+                                12, "weapons", 1, 3, 1,
+                                hackedPoweredUp = true,
+                                hackedActive = true,
+                            ),
+                            SnapshotSystem(
+                                13, "cloaking", 1, 3, 1,
+                                cloakTimeRemaining = 4.75f,
+                                cloakAnimationTimer = 0.25f,
+                            ),
                         ),
                         listOf(
                             SnapshotCrew(
@@ -120,6 +152,7 @@ class CoopFrameCodecTest {
                                 listOf(0f, 0.1f, 0.2f, 0.4f, 0.6f, 0.8f, 0.99f, 1f),
                                 crewAnimation(),
                                 mindControlledBySystemId = 9,
+                                lockdownCooldown = 37.5f,
                             ),
                         ),
                         reactorPower = 8,
@@ -185,6 +218,11 @@ class CoopFrameCodecTest {
                         ),
                         clonebayProgress = 0.35f,
                         clonebayDyingProgress = 0.65f,
+                        augmentBlueprintIds = listOf("ENERGY_SHIELD", "AUTO_COOLDOWN", "AUTO_COOLDOWN"),
+                        overflowAugmentBlueprintIds = listOf("REPAIR_ARM"),
+                        cargoBlueprintIds = listOf("LASER_BURST_1", "", "DRONE_COMBAT_1"),
+                        droneBlueprintIds = listOf("DRONE_COMBAT_1", ""),
+                        overflowItemBlueprintIds = listOf("ION_1"),
                     ),
                 ),
                 campaignMap = CampaignMapSnapshot(
@@ -193,12 +231,18 @@ class CoopFrameCodecTest {
                     0,
                     listOf(
                         CampaignMapBeacon(0, 20, 40, CampaignBeaconState.VISITED_CLEAR, false, listOf(1), null),
-                        CampaignMapBeacon(1, 60, 70, CampaignBeaconState.UNVISITED, true, listOf(0), "beacon:0:0:1", hasQuest = true, nebulaType = SnapshotEnvironmentType.NEBULA),
+                        CampaignMapBeacon(1, 60, 70, CampaignBeaconState.UNVISITED, true, listOf(0), "beacon:0:0:1", hasQuest = true, hasStore = true, nebulaType = SnapshotEnvironmentType.NEBULA),
                     ),
                     nextFleetZoneX = 220,
                     fleetCenterY = 140,
                     futureFleetCentersX = listOf(240, 260, 280),
                     currentFleetZoneX = 200,
+                    sectorMap = listOf(
+                        CampaignMapSector(0, 0, "NORMAL", CampaignSectorClass.CIVILIAN, listOf(1, 2), visited = true),
+                        CampaignMapSector(1, 0, "HOSTILE", CampaignSectorClass.HOSTILE, listOf(2), visited = false),
+                        CampaignMapSector(1, 1, "NEBULA", CampaignSectorClass.NEBULA, emptyList(), visited = false),
+                    ),
+                    currentSectorIndex = 0,
                 ),
                 environment = SnapshotEnvironment(
                     types = listOf(
@@ -271,8 +315,17 @@ class CoopFrameCodecTest {
                 "1:0:2",
                 9,
                 mapOf("FUEL" to 12, "MISSILES" to 8),
-                mapOf(StoreOfferKind.WEAPON to listOf("LASER_BURST_1", "", "ION_1")),
+                mapOf(
+                    StoreOfferKind.WEAPON to listOf("LASER_BURST_1", "", "ION_1"),
+                    StoreOfferKind.CREW to listOf("human", ""),
+                ),
                 "DRONE_DEFENSE_1",
+                listOf(
+                    StoreCrewOffer("human", "Ada", 2, List(xyz.znix.xftl.crew.Skill.entries.size) { 0.5f }),
+                    null,
+                ),
+                listOf(StoreOfferKind.WEAPON, StoreOfferKind.CREW),
+                2,
             ),
             CoopMessage.StoreTransactionResult(4, true, "PURCHASED", 9, 50),
             CoopMessage.FleetResourcesState(

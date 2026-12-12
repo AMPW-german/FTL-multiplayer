@@ -1,0 +1,8 @@
+# Co-op hacking
+
+Co-op renders hacking probes but never sends launch or pulse orders to the host. The shared simulation also stores only one landed probe per target system, so a second probe can overwrite the first.
+
+- [x] Route launch and pulse orders from the stock hacking button and room picker to the host, identifying the exact source system. Validate seat ownership, hostile target, and readiness. Use the shared simulation for part consumption, probe flight and landing, pulse effects, and cooldown. Allow pending launches to be selected while paused, as in single-player.
+- [x] Track all landed probes per system in the shared simulation. Passive effects apply if any attached probe is powered; pulse effects apply if any is pulsing. Each source system retains its own probe, pulse, and cooldown. One probe expiring or leaving must not clear another; simultaneous pulses do not multiply the target's existing pulse effect. Keep the existing save format by rebuilding attachments from the saved probes.
+- [x] Extend battle snapshots with authoritative probe readiness, pending target, pulse/cooldown state, and target hacking flags. Reuse the existing hacking button, target marker, projectile projection, and hacked-room visuals. Bump the existing co-op protocol version so mismatched builds fail at connection rather than misreading battle frames.
+- [x] Run Gradle protocol and headless battle tests covering launch, pulse, cooldown, seat ownership, and two seats hacking the same module. Verify the target stays hacked when only one probe leaves, and run the existing single-player hacking tests. A live two-client smoke test was not available in this environment.

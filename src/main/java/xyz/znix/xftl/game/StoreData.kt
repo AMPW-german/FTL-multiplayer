@@ -60,10 +60,6 @@ class StoreData {
      */
     val crew = ArrayList<LivingCrewInfo?>()
 
-    // How many things are on each section's shelf, when it's filled: up to
-    // ITEMS_PER_SECTION (the rest are shown empty), see StoreProfile
-    private var itemsPerSection = ITEMS_PER_SECTION
-
     /**
      * Fill the store, as a store in a sector with [profile] is (see
      * doc/game/stores.md), [progress] through the game (0 to 1), in a
@@ -90,7 +86,7 @@ class StoreData {
         // Generate the section types: the systems one (if there is one)
         // counts towards the store's sections
         val numSections = profile.sections.random(rand)
-        itemsPerSection = profile.itemsPerSection.random(rand) * fleetSize
+        val itemsPerSection = profile.itemsPerSection.random(rand) * fleetSize
 
         val ship = game.player
         val numSystems = ship.systems.size
@@ -130,44 +126,70 @@ class StoreData {
             sections += possibleSections.removeAt(possibleSections.indices.random(rand))
         }
 
-        systems += generateSystems(game, rand)
+        systems += fillOffersForFleet(generateSystems(game, rand, itemsPerSection), itemsPerSection, fleetSize)
         if (systems.any { it?.info == Drones.INFO })
             freeDrone = pickFreeDrone(game, rand)
 
         // The weapons, double and triple ones more often in the more
         // dangerous sectors, and further into the game (see WeaponSizes)
         if (sections.contains(Section.WEAPONS)) {
-            weapons += game.lootPool.getManyRandom(
-                AbstractWeaponBlueprint::class.java, rand, itemsPerSection,
-                sector?.storeDoubleChance ?: profile.doubleChance(progress),
-                sector?.storeTripleChance ?: profile.tripleChance, profile.rareBias
+            weapons += fillOffersForFleet(
+                game.lootPool.getManyRandom(
+                    AbstractWeaponBlueprint::class.java, rand, itemsPerSection,
+                    sector?.storeDoubleChance ?: profile.doubleChance(progress),
+                    sector?.storeTripleChance ?: profile.tripleChance, profile.rareBias
+                ),
+                itemsPerSection, fleetSize,
             )
         }
         // The drones, double and triple as often as the weapons (see
         // DroneSizes)
         if (sections.contains(Section.DRONES)) {
-            drones += game.lootPool.getManyRandom(
-                DroneBlueprint::class.java, rand, itemsPerSection,
-                sector?.storeDoubleChance ?: profile.doubleChance(progress),
-                sector?.storeTripleChance ?: profile.tripleChance, profile.rareBias
+            drones += fillOffersForFleet(
+                game.lootPool.getManyRandom(
+                    DroneBlueprint::class.java, rand, itemsPerSection,
+                    sector?.storeDoubleChance ?: profile.doubleChance(progress),
+                    sector?.storeTripleChance ?: profile.tripleChance, profile.rareBias
+                ),
+                itemsPerSection, fleetSize,
             )
         }
         // (not those the player can't buy: one they have that doesn't stack,
         // or a Zoltan Shield once they have as many as stack)
         if (sections.contains(Section.AUGMENTS)) {
-            augments += game.lootPool.getManyRandom(
+            val augmentOffers = game.lootPool.getManyRandom(
                 AugmentBlueprint::class.java, rand, itemsPerSection, rareBias = profile.rareBias,
                 allowed = { canBuy(game.player, it) }
-            )
+            ).toMutableList()
+            addZoltanShield(game, rand, progress, augmentOffers)
+            augments += fillOffersForFleet(augmentOffers, itemsPerSection, fleetSize)
         }
-        addZoltanShield(game, rand, progress)
 
         // The crew for hire, with more of their skills learnt further into
-        // the game, and in the more dangerous sectors
+        // the game, and in the more dangerous sectors. Repeated races are
+        // generated separately, so their names, colours and skills differ.
         if (sections.contains(Section.CREW)) {
-            crew += game.lootPool.getManyRandom(CrewBlueprint::class.java, rand, itemsPerSection, rareBias = profile.rareBias)
+            val races = game.lootPool.getManyRandom(
+                CrewBlueprint::class.java,
+                rand,
+                itemsPerSection,
+                rareBias = profile.rareBias,
+            )
+            crew += fillOffersForFleet(races, itemsPerSection, fleetSize)
                 .map { LivingCrewInfo.generateRandom(it, game).also { info -> trainCrew(info, profile, progress, rand) } }
         }
+    }
+
+    /**
+     * Fill the rest of a fleet store's enlarged section after the usual
+     * selection has found as many different offers as it can. There aren't
+     * enough distinct crew races or systems to fill several shelves without
+     * repeats; leaving those places empty creates blank pages instead.
+     */
+    private fun <T> fillOffersForFleet(offers: List<T>, targetCount: Int, fleetSize: Int): List<T> {
+        if (fleetSize == 1 || offers.isEmpty() || offers.size >= targetCount)
+            return offers
+        return List(targetCount) { offers[it % offers.size] }
     }
 
     /**
@@ -200,8 +222,13 @@ class StoreData {
      * [ZOLTAN_SHIELD_CHANCE_START] to [ZOLTAN_SHIELD_CHANCE_END]. Not once
      * the ship has as many as stack.
      */
-    private fun addZoltanShield(game: InGameState, rand: Random, progress: Float) {
-        if (!sections.contains(Section.AUGMENTS) || augments.isEmpty())
+    private fun addZoltanShield(
+        game: InGameState,
+        rand: Random,
+        progress: Float,
+        augments: MutableList<AugmentBlueprint>,
+    ) {
+        if (augments.isEmpty())
             return
         val shield = game.blueprintManager.getOrNull(AugZoltanShield.NAME) as? AugmentBlueprint ?: return
         if (shield in augments || game.player.augments.count { it == shield } >= AugZoltanShield.MAX_STACKED)
@@ -226,7 +253,7 @@ class StoreData {
         return common.filter { it.name !in owned }.ifEmpty { common }.randomOrNull(rand)
     }
 
-    private fun generateSystems(game: InGameState, rand: Random): List<SystemBlueprint?> {
+    private fun generateSystems(game: InGameState, rand: Random, itemCount: Int): List<SystemBlueprint?> {
         val ship = game.player
         val systems = ArrayList<SystemBlueprint?>()
 
@@ -291,7 +318,7 @@ class StoreData {
         // the store has a section). With fewer to offer, the rest of the
         // section's empty.
         // See the original XFTL's doc/stores for more information.
-        val numSystems = min(itemsPerSection, forcedSystems.size + possibleSystems.size)
+        val numSystems = min(itemCount, forcedSystems.size + possibleSystems.size)
         systems += (forcedSystems + possibleSystems.shuffled(rand)).take(numSystems)
 
         return systems

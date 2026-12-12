@@ -52,18 +52,28 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
      */
     val pendingRoom: Room?
         get() {
+            if (useCoopProjectionState)
+                return coopPendingRoom
             selectedTarget?.let { return it }
             val probe = projectile ?: return null
             return probe.target.takeIf { !probe.hasLanded && it.ship.isCloakActive }
         }
 
-    val droneLaunched: Boolean get() = projectile != null
-    val droneLanded: Boolean get() = projectile?.hasLanded == true
-    val droneInFlight: Boolean get() = projectile?.hasLanded == false
+    private var useCoopProjectionState = false
+    private var coopProbeLaunched = false
+    private var coopProbeLanded = false
+    private var coopPendingRoom: Room? = null
+
+    val droneLaunched: Boolean get() = if (useCoopProjectionState) coopProbeLaunched else projectile != null
+    val droneLanded: Boolean get() = if (useCoopProjectionState) coopProbeLanded else projectile?.hasLanded == true
+    val droneInFlight: Boolean get() = if (useCoopProjectionState) coopProbeLaunched && !coopProbeLanded else projectile?.hasLanded == false
 
     private var buttonHeight: Int = 1
 
     private var timeRemaining: Float? = null
+
+    /** The remaining pulse time, for the server-authoritative co-op snapshot. */
+    internal val pulseTimeRemaining: Float? get() = timeRemaining
 
     private val duration get() = durationFor(powerSelected.coerceAtLeast(1))
 
@@ -94,8 +104,8 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     private fun updateButton() {
         // If the probe hasn't landed, only show one power.
         // Otherwise use the selected power, clamped to at least one.
-        val height = when (projectile) {
-            null -> 1
+        val height = when {
+            !droneLaunched -> 1
             else -> powerSelected.coerceAtLeast(1)
         }
 
@@ -198,6 +208,25 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         // deployProbe will be called when next unpaused.
     }
 
+    /** Show a target order before the first authoritative co-op snapshot arrives. */
+    fun setCoopProjectionPendingTarget(target: Room?) {
+        useCoopProjectionState = true
+        coopPendingRoom = target
+    }
+
+    /** Install the server-authoritative state in a co-op projection ship. */
+    fun setCoopProjectionState(
+        probeLaunched: Boolean,
+        probeLanded: Boolean,
+        pulseRemaining: Float?,
+    ) {
+        useCoopProjectionState = true
+        coopProbeLaunched = probeLaunched
+        coopProbeLanded = probeLanded
+        timeRemaining = pulseRemaining
+        updateButton()
+    }
+
     private fun deployProbe(target: Room) {
         if (projectile != null)
             return
@@ -212,8 +241,8 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         if (target.system == null)
             return
 
-        // Ships can have several hacking systems, but they can't hack the
-        // same room, as a system can only be hacked by one at a time.
+        // Ships can have several hacking systems, but one ship can't hack
+        // the same room with two of them. Independent ships may overlap.
         if (isTargetedByOtherHacking(target))
             return
 
@@ -368,7 +397,7 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             if (powerSelected == 0)
                 return
 
-            if (projectile == null) {
+            if (!droneLaunched) {
                 // If the player previously selected a target but hasn't
                 // unpaused, clear it out.
                 selectedTarget = null
@@ -384,6 +413,12 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
                 }
 
                 ship.sys.shipUI.hackSelected(this@Hacking)
+                return
+            }
+
+            val handler = game.shipUI.coopHackingActivationHandler
+            if (handler != null) {
+                handler(this@Hacking)
                 return
             }
 
@@ -536,7 +571,7 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             hasLanded = true
 
             // Tell the system it's being hacked
-            target.system?.hackedBy = hacking
+            target.system?.addHackingAttacker(hacking)
 
             // Update the start button size
             hacking.updateButton()
@@ -735,7 +770,7 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
             // Systems don't store who they're being hacked by, so we have to set it up again.
             if (hasLanded) {
-                target.system!!.hackedBy = hacking
+                target.system!!.addHackingAttacker(hacking)
             }
         }
     }

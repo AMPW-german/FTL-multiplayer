@@ -384,7 +384,7 @@ class ShipAI(val ship: Ship, private val playerShip: Ship) {
         // With several hacking systems, they go for different systems, as
         // they can't hack the same one.
         if (!hacking.droneLaunched) {
-            val targets = player.systems.filter { it.hackedBy == null }.ifEmpty { return }
+            val targets = player.systems.filter { it.hackingAttackers.isEmpty() }.ifEmpty { return }
             hacking.selectTarget(targets.random().room!!)
             return
         }

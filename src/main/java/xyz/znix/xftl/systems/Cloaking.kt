@@ -57,6 +57,19 @@ class Cloaking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             }
         }
 
+    internal val coopAnimationTimer: Float get() = animationTimer
+
+    fun setCoopProjectionState(timeRemaining: Float?, animationTimer: Float?) {
+        this.timeRemaining = timeRemaining
+        if (animationTimer != null)
+            this.animationTimer = animationTimer.coerceIn(0f, FADE_TIMER)
+    }
+
+    fun updateCoopProjection(dt: Float) {
+        animationTimer = max(0f, animationTimer - dt)
+        timeRemaining?.let { timeRemaining = max(0f, it - dt) }
+    }
+
     override fun makeExtraButtons(powerPos: IPoint): List<Button> {
         // If the system is unpowered, it shows the disabled level-1 image
         val power = max(powerSelected, 1)
@@ -92,6 +105,12 @@ class Cloaking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         // Hacking blocks the cloak
         if (isHackActive)
             return
+
+        val coopHandler = ship.sys.shipUI?.coopCloakingActivationHandler
+        if (coopHandler != null) {
+            coopHandler(this)
+            return
+        }
 
         this@Cloaking.timeRemaining = duration
         animationTimer = FADE_TIMER

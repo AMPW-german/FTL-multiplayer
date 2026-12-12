@@ -10,16 +10,25 @@ import xyz.znix.xftl.math.Rectangle
 import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.rendering.StandardTooltip
+import xyz.znix.xftl.coop.protocol.CampaignBallotKind
+import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.sector.GameMap
+import xyz.znix.xftl.sector.SectorMapNode
 import xyz.znix.xftl.sector.SectorType
 
-class SectorMapWindow(private val game: InGameState, private val selectedCallback: (GameMap.SectorInfo?) -> Unit) :
-    Window() {
+class SectorMapWindow<T : SectorMapNode<T>>(
+    private val game: InGameState,
+    private val sectors: List<List<T>>,
+    private val currentSector: T,
+    private val visitedSectors: Collection<T>,
+    private val coopVoting: Boolean = false,
+    private val selectedCallback: (T?) -> Unit,
+) : Window() {
 
     // Widened to fit the sectors in games longer than vanilla, and made
     // taller to fit maps with more than four sectors in a column.
-    private val extraWidth = (game.gameMap.sectorCount - GameMap.VANILLA_SECTOR_COUNT).coerceAtLeast(0) * SECTOR_X_SPACING
-    private val rows = game.gameMap.maxColumnSize.coerceAtLeast(VANILLA_ROWS)
+    private val extraWidth = (sectors.size - GameMap.VANILLA_SECTOR_COUNT).coerceAtLeast(0) * SECTOR_X_SPACING
+    private val rows = (sectors.maxOfOrNull { it.size } ?: VANILLA_ROWS).coerceAtLeast(VANILLA_ROWS)
     private val extraHeight = (rows - VANILLA_ROWS) * SECTOR_Y_SPACING
 
     override val size = ConstPoint(567 + extraWidth, 327 + extraHeight)
@@ -27,6 +36,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
     private val titleFont = game.getFont("HL2", 3f)
     private val sectorColourFont = game.getFont("HL1", 2f)
     private val sectorNameFont = game.getFont("JustinFont8")
+    private val beaconLabelFont = game.getFont("HL1")
 
     private val backgroundImage = game.getImg("img/map/sector_box.png")
     private val closeButtonOutline = game.getImg("img/storeUI/store_close_base.png")
@@ -42,34 +52,57 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         this::escapePressed
     )
 
-    private val currentSector = game.currentBeacon.sector.info
-    private val visitedSectors = game.visitedSectors
+    private var coopBallot: CoopMessage.CampaignBallotState? = null
+    private var onCoopVote: ((String) -> Unit)? = null
 
     // All the sectors we can reach from our current position (or from
     // the currently-hovered beacon, if there is one).
-    private val accessible = HashSet<GameMap.SectorInfo>()
+    private val accessible = HashSet<T>()
 
     // The potential beacons we can jump to, ordered by Y coordinate
     private val nextSectors = currentSector.nextSectors.sortedBy { it.columnIndex }
 
     // In debug mode, or with the 'aj' (anyjump) debug flag, the player can
     // jump to any sector, including the last stand.
-    private val anyJump: Boolean get() = XftlDebug.enabled || game.debugFlags.anyJump.set
+    private val anyJump: Boolean get() = !coopVoting && (XftlDebug.enabled || game.debugFlags.anyJump.set)
 
-    private var hoveredSector: GameMap.SectorInfo? = null
+    private var hoveredSector: T? = null
 
     private val startingNanos = System.nanoTime()
 
     private val nextSectorNameBoxes = ArrayList<Rectangle>()
 
     // The sector under the mouse, whether or not it can be jumped to, for its tooltip
-    private var tooltipSector: GameMap.SectorInfo? = null
+    private var tooltipSector: T? = null
 
     init {
         buttons += closeButton
 
         // Figure out which sectors are possible to access
         updateAccessibleSectors(null)
+    }
+
+    fun updateCoopBallot(
+        ballot: CoopMessage.CampaignBallotState?,
+        onVote: ((String) -> Unit)?,
+    ) {
+        coopBallot = ballot
+        onCoopVote = onVote
+    }
+
+    private fun activeCoopBallot(): CoopMessage.CampaignBallotState? {
+        if (!coopVoting)
+            return null
+        return coopBallot?.takeIf {
+            it.kind == CampaignBallotKind.NAVIGATION && it.resolvedChoiceId == null
+        }
+    }
+
+    private fun coopChoiceFor(
+        sector: T,
+        ballot: CoopMessage.CampaignBallotState,
+    ) = ballot.choices.firstOrNull {
+        it.choiceId == "sector:${sector.columnNumber}:${sector.columnIndex}"
     }
 
     override fun draw(g: Graphics) {
@@ -92,8 +125,6 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         // of the window, plus 6 pixels of glow on the button outline.
         closeButtonOutline.draw(position.x + size.x - 149 - 6, position.y + size.y)
         closeButton.draw(g)
-
-        val sectors = game.gameMap.sectors
 
         for (column in sectors) {
             for (sector in column) {
@@ -153,7 +184,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
      * Sector"). In debug mode, every sector's name is shown, along with its
      * sector type.
      */
-    private fun sectorDescription(sector: GameMap.SectorInfo): String {
+    private fun sectorDescription(sector: T): String {
         val name = game.translator[sector.type.nameTextId]
         if (XftlDebug.enabled)
             return "$name\n(${sector.type.name})"
@@ -175,16 +206,16 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
      * True for XFTL's hazardous sectors, where every beacon has hazards
      * (see [SectorType.hazards]): they have their own colour on the map.
      */
-    private fun isHazardous(sector: GameMap.SectorInfo): Boolean =
+    private fun isHazardous(sector: T): Boolean =
         sector.type.hazards != SectorType.HazardLevel.NORMAL
 
-    private fun getSectorPos(info: GameMap.SectorInfo, out: Point) {
+    private fun getSectorPos(info: T, out: Point) {
         // Find the x,y of the top-left corner (if you filled the corner in)
         // of the sector icon.
         out.x = position.x + 43
         out.y = position.y + 75
 
-        val sectorsInColumn = game.gameMap.sectors[info.columnNumber].size
+        val sectorsInColumn = sectors[info.columnNumber].size
 
         // Offset the first sector so they're all centred
         out.y += (rows - sectorsInColumn) * SECTOR_Y_SPACING / 2
@@ -194,7 +225,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         out.y += info.columnIndex * SECTOR_Y_SPACING
     }
 
-    private fun drawSector(g: Graphics, info: GameMap.SectorInfo) {
+    private fun drawSector(g: Graphics, info: T) {
         val pos = Point(0, 0)
         val other = Point(0, 0)
 
@@ -244,6 +275,16 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
 
         drawSectorCircle(g, pos.x, pos.y, branchColour, colour)
 
+        val ballot = activeCoopBallot()
+        val choice = ballot?.let { coopChoiceFor(info, it) }
+        if (ballot != null && choice != null) {
+            val voters = ballot.votes.filterValues { it == choice.choiceId }.keys
+                .mapNotNull { seat -> ballot.eligibleSeatIds.firstOrNull { it == seat }?.let { "P$it" } }
+            val voteText = "${voters.size}/${ballot.eligibleSeatIds.size}" +
+                if (voters.isEmpty()) "" else " ${voters.joinToString(",")}"
+            beaconLabelFont.drawString(pos.x + 18f, pos.y + 11f, voteText, Colour.white)
+        }
+
         // Draw the player ship. Note this is duplicated from JumpWindow, though
         // the player ship offset was changed to move it closer in.
         if (info == currentSector) {
@@ -286,7 +327,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         g.fillOval(x + 1f, y + 1f, innerDiameter, innerDiameter)
     }
 
-    private fun drawSectorLabel(g: Graphics, sector: GameMap.SectorInfo, updateBoxes: Boolean) {
+    private fun drawSectorLabel(g: Graphics, sector: T, updateBoxes: Boolean) {
         val pos = Point(0, 0)
         getSectorPos(sector, pos)
 
@@ -346,7 +387,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         hoveredSector = null
 
         // Any sector can show its tooltip
-        tooltipSector = game.gameMap.sectors.flatten().lastOrNull { sector ->
+        tooltipSector = sectors.flatten().lastOrNull { sector ->
             getSectorPos(sector, pos)
             val margin = 5
             x in pos.x - margin..pos.x + SECTOR_RADIUS * 2 + margin
@@ -354,7 +395,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         }
 
         val clickable = when {
-            anyJump -> game.gameMap.sectors.flatten() - currentSector
+            anyJump -> sectors.flatten() - currentSector
             else -> nextSectors
         }
 
@@ -390,14 +431,22 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
     override fun mouseClick(button: Int, x: Int, y: Int) {
         super.mouseClick(button, x, y)
 
+        val hovered = hoveredSector ?: return
+        if (coopVoting) {
+            val ballot = activeCoopBallot() ?: return
+            val choice = coopChoiceFor(hovered, ballot) ?: return
+            onCoopVote?.invoke(choice.choiceId)
+            return
+        }
+
         // If a sector is hovered, jump to it.
-        hoveredSector?.let(selectedCallback)
+        selectedCallback(hovered)
     }
 
-    private fun updateAccessibleSectors(hovered: GameMap.SectorInfo?) {
+    private fun updateAccessibleSectors(hovered: T?) {
         accessible.clear()
 
-        val next = ArrayList<GameMap.SectorInfo>()
+        val next = ArrayList<T>()
 
         // If we're hovering over a sector, grey out all the sectors
         // we couldn't reach after jumping to it. Don't grey out
@@ -412,7 +461,7 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         // Perform a simple wavefront-style walk through all the accessible sectors
         while (next.isNotEmpty()) {
             accessible.addAll(next)
-            val newNext = next.flatMap { it.nextSectors }
+            val newNext = next.flatMap { it.nextSectors }.filter { it !in accessible }.distinct()
             next.clear()
             next.addAll(newNext)
         }
@@ -490,4 +539,13 @@ class SectorMapWindow(private val game: InGameState, private val selectedCallbac
         // each of the sector colours mean.
         const val TYPE_WINDOW_HEIGHT = 23
     }
+}
+
+class CoopSectorMapNode(
+    override val columnNumber: Int,
+    override val columnIndex: Int,
+    override val type: SectorType,
+    override val sectorClass: GameMap.SectorClass,
+) : SectorMapNode<CoopSectorMapNode> {
+    override val nextSectors = ArrayList<CoopSectorMapNode>()
 }

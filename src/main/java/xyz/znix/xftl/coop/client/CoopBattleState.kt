@@ -3,6 +3,7 @@ package xyz.znix.xftl.coop.client
 import xyz.znix.xftl.AbstractSystem
 import xyz.znix.xftl.Constants
 import xyz.znix.xftl.Ship
+import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.BeamTarget
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
@@ -30,6 +31,7 @@ import xyz.znix.xftl.coop.protocol.SnapshotPowerLevel
 import xyz.znix.xftl.coop.protocol.SnapshotPowerSource
 import xyz.znix.xftl.coop.protocol.SnapshotSystemDamage
 import xyz.znix.xftl.crew.CrewBlueprint
+import xyz.znix.xftl.crew.CrewCrystal
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.crew.LivingCrewInfo
 import xyz.znix.xftl.crew.AbstractCrew
@@ -41,6 +43,7 @@ import xyz.znix.xftl.game.EnergySource
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.MainGame
 import xyz.znix.xftl.game.ShipUpgradeHandler
+import xyz.znix.xftl.game.StoreWindow
 import xyz.znix.xftl.game.VanillaHotkeys
 import xyz.znix.xftl.layout.Door
 import xyz.znix.xftl.layout.Room
@@ -49,6 +52,9 @@ import xyz.znix.xftl.math.RoomPoint
 import xyz.znix.xftl.math.FPoint
 import xyz.znix.xftl.math.MutFPoint
 import xyz.znix.xftl.systems.Artillery
+import xyz.znix.xftl.systems.Cloaking
+import xyz.znix.xftl.systems.Drones
+import xyz.znix.xftl.systems.Hacking
 import xyz.znix.xftl.systems.MindControl
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.Shields
@@ -88,6 +94,86 @@ internal fun syncCoopProjectionDamageState(system: AbstractSystem?, damage: Snap
     )
 }
 
+internal fun syncCoopProjectionAugments(
+    ship: Ship,
+    augmentBlueprintIds: List<String>,
+    overflowAugmentBlueprintIds: List<String>,
+) {
+    if (ship.augments.map { it.name } == augmentBlueprintIds &&
+        ship.overflowAugments.map { it.name } == overflowAugmentBlueprintIds
+    )
+        return
+    val blueprints = augmentBlueprintIds.map {
+        ship.sys.blueprintManager.getOrNull(it) as? AugmentBlueprint ?: return
+    }
+    val overflowBlueprints = overflowAugmentBlueprintIds.map {
+        ship.sys.blueprintManager.getOrNull(it) as? AugmentBlueprint ?: return
+    }
+    ship.augments.clear()
+    ship.augments.addAll(blueprints)
+    ship.overflowAugments.clear()
+    ship.overflowAugments.addAll(overflowBlueprints)
+    ship.cargoUpdated()
+}
+
+internal fun syncCoopProjectionEquipment(
+    ship: Ship,
+    cargoBlueprintIds: List<String>,
+    droneBlueprintIds: List<String>,
+    overflowItemBlueprintIds: List<String>,
+) {
+    if (cargoBlueprintIds.size != ship.cargoBlueprints.size)
+        return
+    val cargo = cargoBlueprintIds.map { id ->
+        if (id.isEmpty()) null
+        else ship.sys.blueprintManager.getOrNull(id) as? xyz.znix.xftl.Blueprint ?: return
+    }
+    val overflowItems = overflowItemBlueprintIds.map {
+        ship.sys.blueprintManager.getOrNull(it) as? xyz.znix.xftl.Blueprint ?: return
+    }
+    val droneBlueprints = droneBlueprintIds.map { id ->
+        if (id.isEmpty()) null
+        else ship.sys.blueprintManager.getOrNull(id) as? DroneBlueprint ?: return
+    }
+    val droneSlotCount = ship.droneSystems.sumOf { it.drones.size }
+    if (droneBlueprints.size != droneSlotCount)
+        return
+
+    var changed = false
+    for (index in cargo.indices) {
+        if (ship.cargoBlueprints[index] != cargo[index]) {
+            ship.cargoBlueprints[index] = cargo[index]
+            changed = true
+        }
+    }
+    if (ship.overflowItems != overflowItems) {
+        ship.overflowItems.clear()
+        ship.overflowItems.addAll(overflowItems)
+        changed = true
+    }
+
+    var flatSlot = 0
+    for (system in ship.droneSystems) {
+        for (slot in system.drones.indices) {
+            val wanted = droneBlueprints[flatSlot++]
+            val current = system.drones[slot]
+            if (wanted == null) {
+                if (current != null) {
+                    current.removeAll()
+                    system.drones[slot] = null
+                    changed = true
+                }
+            } else if (current?.type != wanted) {
+                current?.removeAll()
+                system.drones[slot] = Drones.DroneInfo(wanted, null)
+                changed = true
+            }
+        }
+    }
+    if (changed)
+        ship.sys.shipUI?.shipModified()
+}
+
 internal fun SnapshotCrewAnimation.toProjectionState(): AbstractCrew.CoopAnimationState =
     AbstractCrew.CoopAnimationState(
         AbstractCrew.Action.valueOf(action.name),
@@ -108,40 +194,75 @@ internal fun syncCoopProjectionPowerState(
     ship: Ship,
     systemSnapshots: List<SnapshotSystem>,
     weaponSnapshots: List<SnapshotWeapon>,
+    roomSnapshots: List<SnapshotRoom>,
 ) {
-    val systems = ship.systems.filterIsInstance<MainSystem>()
-    systemSnapshots.forEachIndexed { index, systemSnapshot ->
-        val system = systems.getOrNull(index) ?: return@forEachIndexed
-        if (system.codename == systemSnapshot.name) {
-            system.energyLevels = systemSnapshot.maximumPower
-            system.setCoopProjectionPowerLimit(systemSnapshot.usablePower)
-            system.setCoopProjectionPower(systemSnapshot.selectedPower)
-            (system as? Shields)?.setCoopProjectionState(
-                systemSnapshot.activeShieldLayers ?: 0,
-                systemSnapshot.shieldRechargeTimer ?: 0f,
-            )
-            (system as? Artillery)?.setCoopProjectionChargeProgress(systemSnapshot.artilleryChargeProgress ?: 0f)
-            (system as? MindControl)?.timeRemaining = systemSnapshot.mindControlTimeRemaining
-        }
+    val systemLocalRoomIds = roomSnapshots.mapNotNull { room ->
+        room.systemId?.let { it to room.localRoomId }
+    }.toMap()
+    var systemLayoutChanged = false
+    for (systemSnapshot in systemSnapshots) {
+        val roomId = systemLocalRoomIds[systemSnapshot.id] ?: continue
+        val room = ship.rooms.firstOrNull { it.id == roomId } ?: continue
+        val existing = room.system
+        val system = when {
+            existing?.codename == systemSnapshot.name -> existing
+            else -> {
+                val configuration = room.systemSlots.firstOrNull { it.system.type == systemSnapshot.name } ?: continue
+                room.setSystem(configuration)
+                systemLayoutChanged = true
+                room.system
+            }
+        } as? MainSystem ?: continue
+
+        system.energyLevels = systemSnapshot.maximumPower
+        system.setCoopProjectionPowerLimit(systemSnapshot.usablePower)
+        system.setCoopProjectionPower(systemSnapshot.selectedPower)
+        (system as? Shields)?.setCoopProjectionState(
+            systemSnapshot.activeShieldLayers ?: 0,
+            systemSnapshot.shieldRechargeTimer ?: 0f,
+        )
+        (system as? Artillery)?.setCoopProjectionChargeProgress(systemSnapshot.artilleryChargeProgress ?: 0f)
+        (system as? MindControl)?.timeRemaining = systemSnapshot.mindControlTimeRemaining
+        (system as? Hacking)?.setCoopProjectionState(
+            systemSnapshot.hackingProbeLaunched == true,
+            systemSnapshot.hackingProbeLanded == true,
+            systemSnapshot.hackingPulseTimeRemaining,
+        )
+        (system as? Cloaking)?.setCoopProjectionState(
+            systemSnapshot.cloakTimeRemaining,
+            systemSnapshot.cloakAnimationTimer,
+        )
+        system.setCoopProjectionHackedState(systemSnapshot.hackedPoweredUp, systemSnapshot.hackedActive)
     }
     val weaponSnapshotsBySlot = weaponSnapshots.associateBy { it.slot }
+    var equipmentChanged = false
     for ((slot, hardpoint) in ship.hardpoints.withIndex()) {
         val weaponSnapshot = weaponSnapshotsBySlot[slot]
         if (weaponSnapshot == null) {
-            hardpoint.weapon = null
+            if (hardpoint.weapon != null) {
+                hardpoint.weapon = null
+                equipmentChanged = true
+            }
             continue
         }
         val type = ship.sys.blueprintManager.getOrNull(weaponSnapshot.blueprintId) as? AbstractWeaponBlueprint
         if (type == null) {
-            hardpoint.weapon = null
+            if (hardpoint.weapon != null) {
+                hardpoint.weapon = null
+                equipmentChanged = true
+            }
             continue
         }
-        if (hardpoint.weapon?.type != type)
+        if (hardpoint.weapon?.type != type) {
             hardpoint.weapon = type.buildInstance(ship)
+            equipmentChanged = true
+        }
         val weapon = hardpoint.weapon ?: continue
         weapon.setCoopProjectionState(weaponSnapshot.powered, weaponSnapshot.chargeProgress)
         weapon.setCoopProjectionFiringState(weaponSnapshot.firing, weaponSnapshot.firingProgress)
     }
+    if (equipmentChanged || systemLayoutChanged)
+        ship.sys.shipUI?.shipModified()
     // Recalculate the reserve after installing the authoritative distribution;
     // the ship snapshot then replaces it with the server's exact reserve.
     ship.updateAvailablePower()
@@ -255,9 +376,6 @@ class CoopBattleState(
     private var focusedShipId: Long? = null
     private var installedFleetSignature = ""
     private var selectedWeapon = 0
-    private var tradeOpen = false
-    private var tradeRecipient = 0
-    private var tradeScrap = 0
     private var status = ""
     private var upgradeSessionDirty = false
 
@@ -357,17 +475,26 @@ class CoopBattleState(
     private val pendingCommands = ArrayDeque<PendingCommand>()
     private var commandInFlight = false
     private var inFlightCommand: PendingCommand? = null
+    private val acknowledgedMindControlTargets = HashMap<Long, Pair<PendingCommand, Long>>()
+    private val acknowledgedHackingTargets = HashMap<Long, Pair<PendingCommand, Long>>()
     private var commandRevision: Long? = null
     private var mouseX = 0
     private var mouseY = 0
     private var alliedViewRotation = 0
     private var leaveInProgress = false
     private var quitAfterLeave = false
+    private var lastStoreBeaconKey: String? = null
+    private var lastStoreButtonVisible: Boolean? = null
 
     init {
         scene.shipUI.coopCrewStationHandler = ::handleCrewStationsClicked
         scene.shipUI.coopBeamTargetHandler = ::handleBeamTargeted
+        scene.shipUI.coopCloakingActivationHandler = ::handleCloakingActivated
+        scene.shipUI.coopLockdownHandler = ::handleLockdownActivated
         scene.shipUI.coopShipUpgradeHandler = shipUpgradeHandler
+        scene.shipUI.setCoopStoreOpener(::openCoopStore)
+        scene.shipUI.setCoopGiftOpener(::openCoopGift)
+        scene.shipUI.setCoopStoreVisibilityProvider(::coopStoreVisible)
         scene.shipUI.pauseWindowFactory = { game, close ->
             CoopPauseWindow(game, close, session, ::requestLeave, ::requestRestart) { status = it }
         }
@@ -390,6 +517,7 @@ class CoopBattleState(
             return
         handleShipJumpedAwayMessages()
         val snapshot = session.snapshot ?: return
+        syncStoreState(snapshot)
         val navigationBallot = session.ballot?.takeIf {
             it.kind == xyz.znix.xftl.coop.protocol.CampaignBallotKind.NAVIGATION && it.resolvedChoiceId == null
         }
@@ -428,7 +556,14 @@ class CoopBattleState(
         }
         projections.keys.removeIf { it !in seen }
         updateTargetingShips(snapshot)
-        resolveCrewOwnership()
+        acknowledgedMindControlTargets.values.removeIf { (command, revision) ->
+            command.encounterId != snapshot.encounterId || snapshot.revision >= revision
+        }
+        acknowledgedHackingTargets.values.removeIf { (command, revision) ->
+            command.encounterId != snapshot.encounterId || snapshot.revision >= revision
+        }
+        resolveCrewOwnership(snapshot.encounterId)
+        syncHackingTargets(snapshot.encounterId)
         applyFleetResources()
         applyWeaponSnapshots()
 
@@ -452,6 +587,16 @@ class CoopBattleState(
                 pendingCommands.addFirst(completed.copy(retries = 1))
                 status = "Resyncing order"
             } else {
+                if (it.accepted && completed?.kind == CoopCommandKind.TARGET_MIND_CONTROL &&
+                    completed.encounterId == snapshot.encounterId && it.revision > snapshot.revision
+                ) {
+                    acknowledgedMindControlTargets[completed.entityId] = completed to it.revision
+                }
+                if (it.accepted && completed?.kind == CoopCommandKind.TARGET_HACKING &&
+                    completed.encounterId == snapshot.encounterId && it.revision > snapshot.revision
+                ) {
+                    acknowledgedHackingTargets[completed.entityId] = completed to it.revision
+                }
                 status = if (it.accepted) "Order ${it.reason.lowercase()}" else "Order rejected: ${it.reason}"
             }
         }
@@ -500,6 +645,10 @@ class CoopBattleState(
         }
         session.lastError?.let {
             status = "${it.code}: ${it.detail}"
+            if ((it.code == "NO_STORE" || it.code == "UNSAFE_BEACON") &&
+                scene.shipUI.openWindow is StoreWindow
+            )
+                scene.shipUI.closeCoopStoreWindow()
             session.lastError = null
         }
         session.gameRestarted?.let {
@@ -553,9 +702,14 @@ class CoopBattleState(
         pendingCommands.clear()
         commandInFlight = false
         inFlightCommand = null
+        acknowledgedMindControlTargets.clear()
+        acknowledgedHackingTargets.clear()
         commandRevision = null
         upgradeSessionDirty = false
-        tradeOpen = false
+        session.store = null
+        session.storeResults.clear()
+        lastStoreBeaconKey = null
+        lastStoreButtonVisible = null
         scene.shipUI.closeMenuWindow()
         scene.shipUI.debugCloseWindow()
         scene.clearCoopProjectionOpponents()
@@ -650,14 +804,53 @@ class CoopBattleState(
         scene.setCoopTargetingShips(allied, remote)
     }
 
-    private fun resolveCrewOwnership() {
+    private fun syncHackingTargets(encounterId: Long) {
+        for (projection in projections.values) {
+            val systemLocalRoomIds = projection.snapshot.rooms.mapNotNull { room ->
+                room.systemId?.let { it to room.localRoomId }
+            }.toMap()
+            for (systemSnapshot in projection.snapshot.systems) {
+                val roomId = systemLocalRoomIds[systemSnapshot.id] ?: continue
+                val room = projection.ship.rooms.firstOrNull { it.id == roomId } ?: continue
+                val system = room.system as? Hacking ?: continue
+                if (system.codename != systemSnapshot.name)
+                    continue
+                val systemId = systemSnapshot.id
+                fun isTargetOrder(command: PendingCommand): Boolean =
+                    command.encounterId == encounterId && command.kind == CoopCommandKind.TARGET_HACKING &&
+                        command.entityId == systemId
+
+                // Preview the newest local click until a snapshot contains the server's answer.
+                val preview = pendingCommands.lastOrNull(::isTargetOrder)
+                    ?: inFlightCommand?.takeIf(::isTargetOrder)
+                    ?: acknowledgedHackingTargets[systemId]?.first
+                system.setCoopProjectionPendingTarget(
+                    (preview?.value ?: systemSnapshot.hackingPendingRoomId)?.let(::findRoomByEntity),
+                )
+            }
+        }
+    }
+
+    private fun resolveCrewOwnership(encounterId: Long) {
         val mindControlsById = HashMap<Long, MindControl>()
         for (projection in projections.values) {
             val systems = projection.ship.systems.filterIsInstance<MainSystem>()
             for ((index, systemSnapshot) in projection.snapshot.systems.withIndex()) {
                 val system = systems.getOrNull(index) as? MindControl ?: continue
-                if (system.codename == systemSnapshot.name)
-                    mindControlsById[systemSnapshot.id] = system
+                if (system.codename != systemSnapshot.name)
+                    continue
+                val systemId = systemSnapshot.id
+                mindControlsById[systemId] = system
+                fun isTargetOrder(command: PendingCommand): Boolean =
+                    command.encounterId == encounterId && command.kind == CoopCommandKind.TARGET_MIND_CONTROL &&
+                        command.entityId == systemId
+
+                // Preview the newest local click until a snapshot contains the server's answer.
+                val preview = pendingCommands.lastOrNull(::isTargetOrder)
+                    ?: inFlightCommand?.takeIf(::isTargetOrder)
+                    ?: acknowledgedMindControlTargets[systemId]?.first
+                system.pendingRoom = (preview?.value ?: systemSnapshot.mindControlPendingRoomId)
+                    ?.let(::findRoomByEntity)
             }
         }
 
@@ -681,8 +874,15 @@ class CoopBattleState(
         if (scene.player != uiProjection.ship) {
             scene.installCoopProjectionPlayer(uiProjection.ship)
             scene.shipUI.setCoopJumpMapOpener(::openCoopNavigationMap)
+            scene.shipUI.setCoopStoreOpener(::openCoopStore)
+            scene.shipUI.setCoopGiftOpener(::openCoopGift)
+            scene.shipUI.setCoopStoreVisibilityProvider(::coopStoreVisible)
             scene.shipUI.coopCrewStationHandler = ::handleCrewStationsClicked
             scene.shipUI.coopBeamTargetHandler = ::handleBeamTargeted
+            scene.shipUI.coopHackingTargetHandler = ::handleHackingTargeted
+            scene.shipUI.coopHackingActivationHandler = ::handleHackingActivated
+            scene.shipUI.coopCloakingActivationHandler = ::handleCloakingActivated
+            scene.shipUI.coopLockdownHandler = ::handleLockdownActivated
             scene.shipUI.coopShipUpgradeHandler = shipUpgradeHandler
         }
         scene.setCoopFocusedProjection(focused.ship)
@@ -715,6 +915,106 @@ class CoopBattleState(
         }
     }
 
+    private fun coopStoreVisible(): Boolean {
+        val map = session.snapshot?.campaignMap ?: return false
+        return map.beacons.getOrNull(map.currentBeaconIndex)?.hasStore == true
+    }
+
+    private fun giftsAvailable(snapshot: CoopMessage.BattleSnapshot): Boolean =
+        snapshot.phase == "CAMPAIGN" &&
+            (session.ballot?.kind != xyz.znix.xftl.coop.protocol.CampaignBallotKind.EVENT ||
+                session.ballot?.resolvedChoiceId != null) &&
+            session.pause?.reconnectHold != true
+
+    private fun syncStoreState(snapshot: CoopMessage.BattleSnapshot) {
+        val map = snapshot.campaignMap
+        val sector = map?.sectorMap?.getOrNull(map.currentSectorIndex)
+        val beaconKey = if (map != null && sector != null)
+            "${sector.columnNumber}:${sector.columnIndex}:${map.currentBeaconIndex}"
+        else null
+        if (beaconKey != lastStoreBeaconKey) {
+            lastStoreBeaconKey = beaconKey
+            if (session.store?.beaconId != beaconKey)
+                session.store = null
+            if (scene.shipUI.openWindow is StoreWindow)
+                scene.shipUI.closeCoopStoreWindow()
+        }
+        if ((snapshot.phase != "CAMPAIGN" || session.event?.presentation?.open == true) &&
+            scene.shipUI.openWindow is StoreWindow
+        )
+            scene.shipUI.closeCoopStoreWindow()
+        val visible = coopStoreVisible()
+        if (visible != lastStoreButtonVisible) {
+            lastStoreButtonVisible = visible
+            scene.shipUI.updateButtons()
+        }
+        if (!giftsAvailable(snapshot) && scene.shipUI.openWindow is CoopGiftWindow)
+            scene.shipUI.closeCoopWindow()
+    }
+
+    private fun openCoopGift() {
+        val snapshot = session.snapshot
+        if (snapshot == null || !giftsAvailable(snapshot)) {
+            status = "Gifts are only available at a safe beacon"
+            return
+        }
+        if (session.lobby?.seats?.any { it.seatId != session.seatId } != true) {
+            status = "No other captain can receive a gift"
+            return
+        }
+        val ship = localProjection()?.ship
+        if (ship == null) {
+            status = "Your ship is unavailable"
+            return
+        }
+        scene.shipUI.openCoopWindow(
+            CoopGiftWindow(scene, ship, session, { status = it }) {
+                scene.shipUI.closeCoopWindow()
+            },
+        )
+    }
+
+    private fun openCoopStore() {
+        val snapshot = session.snapshot
+        val map = snapshot?.campaignMap
+        val beacon = map?.beacons?.getOrNull(map.currentBeaconIndex)
+        if (beacon?.hasStore != true) {
+            status = "There is no store at this beacon"
+            return
+        }
+        if (session.event?.presentation?.open == true || snapshot.phase == "BATTLE") {
+            status = "The store is not safe right now"
+            return
+        }
+        val sector = map.sectorMap.getOrNull(map.currentSectorIndex)
+        if (sector == null) {
+            status = "The store location is unavailable"
+            return
+        }
+        val beaconKey = "${sector.columnNumber}:${sector.columnIndex}:${map.currentBeaconIndex}"
+        val ship = localProjection()?.ship
+        if (ship == null) {
+            status = "Your ship is unavailable"
+            return
+        }
+        val backend = CoopStoreBackend(
+            scene,
+            session,
+            beaconKey,
+            { localProjection()?.ship },
+        ) { status = it }
+        val window = StoreWindow(
+            scene,
+            ship,
+            backend.store,
+            transactionBackend = backend,
+        ) {
+            scene.shipUI.closeCoopStoreWindow()
+        }
+        backend.refreshContents = window::refreshContents
+        scene.shipUI.openCoopStoreWindow(window)
+    }
+
     override fun render(container: GameContainer, g: Graphics) {
         val snapshot = session.snapshot
         if (snapshot == null) {
@@ -730,11 +1030,10 @@ class CoopBattleState(
             drawTopCoopButtons(g)
             drawAlliedPanels(g, container)
             drawEventAndBallots(container, g)
-            if (tradeOpen) drawTrade(container, g)
             drawPauseAndReconnectStatus(container, g)
-            if (status.isNotBlank())
-                font.drawStringCentred(0f, (container.height - 8).toFloat(), container.width.toFloat(), status, Colour.white)
         }
+        if (status.isNotBlank())
+            font.drawStringCentred(0f, (container.height - 8).toFloat(), container.width.toFloat(), status, Colour.white)
     }
 
     private fun drawTopCoopButtons(g: Graphics) {
@@ -742,7 +1041,6 @@ class CoopBattleState(
         // the way of the existing ship/options buttons.
         drawButton(g, 220, 34, 44, "<", true)
         drawButton(g, 272, 34, 44, ">", true)
-        drawButton(g, 430, 34, 90, "TRADE", true)
         drawButton(g, 332, 34, 90, "VIEW ${main.profile.coopFleetPlacement}", true)
     }
 
@@ -1053,27 +1351,6 @@ class CoopBattleState(
         )
     }
 
-    private fun drawTrade(container: GameContainer, g: Graphics) {
-        val w = 390
-        val h = 210
-        val x = (container.width - w) / 2
-        val y = 100
-        scene.windowRenderer.render(x, y, w, h)
-        font.drawStringCentred(x.toFloat(), y + 28f, w.toFloat(), "PLAYER TRADE", Colour.white)
-        val recipients = session.lobby?.seats?.filter { it.seatId != session.seatId } ?: emptyList()
-        if (recipients.isEmpty()) {
-            smallFont.drawStringCentred(x.toFloat(), y + 80f, w.toFloat(), "No other captain is connected", Colour.lightGray)
-            return
-        }
-        tradeRecipient = recipients.getOrElse(tradeRecipient.coerceIn(0, recipients.lastIndex)) { recipients.first() }.seatId
-        val recipient = recipients.first { it.seatId == tradeRecipient }
-        drawButton(g, x + 40, y + 55, 130, "TO: ${recipient.playerName.take(10)}", true)
-        drawButton(g, x + 220, y + 55, 110, "SCRAP $tradeScrap", true)
-        drawButton(g, x + 40, y + 105, 130, "SEND GIFT", tradeScrap > 0)
-        drawButton(g, x + 220, y + 105, 110, "CLOSE", true)
-        smallFont.drawStringCentred(x.toFloat(), y + 165f, w.toFloat(), "Click scrap to add 10, right-click to subtract 10.", Colour.lightGray)
-    }
-
     private fun drawButton(g: Graphics, x: Int, y: Int, w: Int, text: String, enabled: Boolean) {
         val hover = enabled && mouseX in x until x + w && mouseY in y until y + 28
         g.colour = if (hover) Constants.UI_BUTTON_HOVER else Constants.SECTOR_CUTOUT_TEXT
@@ -1086,10 +1363,6 @@ class CoopBattleState(
         if (scene.shipUI.isWindowOpen) {
             val pos = playerShipPosition()
             scene.shipUI.mouseClick(button, x, y, ConstPoint(pos[0], pos[1]))
-            return
-        }
-        if (hit(x, y, 430, 34, 90)) {
-            tradeOpen = !tradeOpen
             return
         }
         if (hit(x, y, 220, 34, 44)) {
@@ -1106,20 +1379,6 @@ class CoopBattleState(
         }
         if (handleOverlayClick(button, x, y)) return
         if (handleAlliedPanelClick(x, y)) return
-
-        // Jump/store/pause are fleet-level actions in co-op. The ship button
-        // is personal management and always applies to the local captain's ship.
-        if (y in 20..75 && x >= 632) {
-            val shipManagementButton = x in 632 until 692
-            if (!shipManagementButton) {
-                status = "Fleet actions are controlled by the co-op server"
-                return
-            }
-            if (localProjection() == null) {
-                status = "No local ship to manage"
-                return
-            }
-        }
 
         if (processStockTargetClick(button, x, y)) return
         if (button == Input.MOUSE_RIGHT_BUTTON && handleCoopCrewMove(x, y)) return
@@ -1166,6 +1425,21 @@ class CoopBattleState(
         status = if (save) "Save stations order pending" else "Return to stations order pending"
     }
 
+    private fun handleLockdownActivated(crew: CrewCrystal) {
+        val snap = session.snapshot ?: return
+        val local = localProjection() ?: return
+        val owner = crew.ownerShip
+        val commandable = owner === local.ship ||
+                (crew.room.ship === local.ship && owner?.coopFleetMember == true)
+        if (!commandable || !crew.canLockDown)
+            return
+        val crewId = projections.values.firstNotNullOfOrNull { projection ->
+            projection.crew.entries.firstOrNull { it.value === crew }?.key
+        } ?: return
+        queueCommand(snap, crewId, CoopCommandKind.ACTIVATE_LOCKDOWN, 0L)
+        status = "Lockdown order pending"
+    }
+
     private fun handleBeamTargeted(beam: SelectedTarget.BeamAim) {
         val snap = session.snapshot ?: return
         val targetProjection = projections.values.firstOrNull { it.ship == beam.targetShip } ?: return
@@ -1180,6 +1454,49 @@ class CoopBattleState(
             beamTarget = BeamTarget(beam.startShipPoint.x, beam.startShipPoint.y, beam.angle, beam.length),
         )
         status = "Beam target order pending"
+    }
+
+    private fun handleHackingTargeted(hacking: Hacking, room: Room) {
+        val local = localProjection() ?: return
+        val targetProjection = projections.values.firstOrNull { it.ship == room.ship } ?: return
+        val snap = session.snapshot
+        val systemId = systemEntityId(local, hacking)
+        val roomId = roomEntity(targetProjection, room)
+        if (snap == null || systemId == null || roomId == null || hacking !in local.ship.hackingSystems) {
+            status = "Hacking order rejected: unknown target"
+            return
+        }
+        if (!scene.isEnemyOf(local.ship, room.ship)) {
+            status = "Hacking target unavailable"
+            return
+        }
+        queueCommand(snap, systemId, CoopCommandKind.TARGET_HACKING, roomId)
+        hacking.setCoopProjectionPendingTarget(room)
+        status = "Hacking order pending"
+    }
+
+    private fun handleHackingActivated(hacking: Hacking) {
+        val local = localProjection() ?: return
+        val snap = session.snapshot
+        val systemId = systemEntityId(local, hacking)
+        if (snap == null || systemId == null || hacking !in local.ship.hackingSystems) {
+            status = "Hacking pulse unavailable"
+            return
+        }
+        queueCommand(snap, systemId, CoopCommandKind.ACTIVATE_HACKING, 0L)
+        status = "Hacking pulse order pending"
+    }
+
+    private fun handleCloakingActivated(cloaking: Cloaking) {
+        val local = localProjection() ?: return
+        val snap = session.snapshot
+        val systemId = systemEntityId(local, cloaking)
+        if (snap == null || systemId == null || cloaking !in local.ship.cloakingSystems) {
+            status = "Cloak unavailable"
+            return
+        }
+        queueCommand(snap, systemId, CoopCommandKind.ACTIVATE_CLOAKING, 0L)
+        status = "Cloak order pending"
     }
 
     private fun systemEntityId(projection: ProjectionShip, system: AbstractSystem): Long? {
@@ -1334,6 +1651,26 @@ class CoopBattleState(
         return true
     }
 
+    private fun queueMindControlTarget(projection: ProjectionShip, room: Room): Boolean {
+        val system = scene.shipUI.selectedMindControl ?: return false
+        val snap = session.snapshot
+        val local = localProjection()
+        val systemIndex = local?.ship?.systems?.filterIsInstance<MainSystem>()?.indexOf(system) ?: -1
+        val systemSnapshot = local?.snapshot?.systems?.getOrNull(systemIndex)
+        val roomId = roomEntity(projection, room)
+        if (snap != null && systemSnapshot?.name == system.codename && roomId != null && system.ready &&
+            (projection === local || scene.isEnemyOf(local?.ship, room.ship))
+        ) {
+            queueCommand(snap, systemSnapshot.id, CoopCommandKind.TARGET_MIND_CONTROL, roomId)
+            system.pendingRoom = room
+            status = "Mind control order pending"
+        } else {
+            status = "Mind control target unavailable"
+        }
+        scene.clickEvent = null
+        return true
+    }
+
     private fun processStockTargetClick(button: Int, x: Int, y: Int): Boolean {
         val listener = scene.clickEvent ?: return false
         if (button == Input.MOUSE_RIGHT_BUTTON) {
@@ -1361,6 +1698,7 @@ class CoopBattleState(
         val projection = roomProjection ?: return false
         if (!listener.canTargetRoom(targetRoom)) return false
 
+        if (queueMindControlTarget(projection, targetRoom)) return true
         if (queueTeleportTarget(projection, targetRoom)) return true
 
         val weaponIndex = scene.shipUI.coopTargetingWeapon
@@ -1465,28 +1803,6 @@ class CoopBattleState(
                 }
             }
         }
-        if (tradeOpen) {
-            val bx = (container.width - 390) / 2
-            val by = 100
-            if (hit(x, y, bx + 40, by + 55, 130, 28)) {
-                tradeRecipient++
-                return true
-            }
-            if (hit(x, y, bx + 220, by + 55, 110, 28)) {
-                tradeScrap = (tradeScrap + if (button == Input.MOUSE_RIGHT_BUTTON) -10 else 10).coerceAtLeast(0)
-                return true
-            }
-            if (hit(x, y, bx + 220, by + 105, 110, 28)) {
-                tradeOpen = false
-                return true
-            }
-            if (hit(x, y, bx + 40, by + 105, 130, 28) && tradeScrap > 0) {
-                val revision = session.resources?.revision ?: session.snapshot?.revision ?: 0
-                session.send(CoopMessage.FleetGift(session.client.nextCommandId(), revision, tradeRecipient, 0, 0, 0, tradeScrap, emptyList(), emptyList()))
-                tradeScrap = 0
-                return true
-            }
-        }
         return false
     }
 
@@ -1558,9 +1874,7 @@ class CoopBattleState(
             return
         }
         if (key == Input.KEY_ESCAPE) {
-            if (tradeOpen) {
-                tradeOpen = false
-            } else if (scene.shipUI.isWindowOpen) {
+            if (scene.shipUI.isWindowOpen) {
                 scene.shipUI.escapePressed()
             } else {
                 scene.shipUI.showPauseWindow()
@@ -1570,6 +1884,38 @@ class CoopBattleState(
         if (c == '+' || c == '=') adjustPower(1)
         if (c == '-') adjustPower(-1)
         val shift = main.gameContainer.input.isKeyDown(Input.KEY_LSHIFT) || main.gameContainer.input.isKeyDown(Input.KEY_RSHIFT)
+        scene.hotkeyManager.byID[VanillaHotkeys.SYS_ACTION_CLOAKING]?.let { hotkey ->
+            val binding = scene.reverseHotkeyBindings[hotkey]
+            if (binding != null && key == binding.keyID) {
+                val local = localProjection()
+                if (local != null) {
+                    for (system in local.ship.cloakingSystems)
+                        system.hotkeyPressed(hotkey)
+                }
+                return
+            }
+        }
+        scene.hotkeyManager.byID[VanillaHotkeys.SYS_ACTION_HACKING]?.let { hotkey ->
+            val binding = scene.reverseHotkeyBindings[hotkey]
+            if (binding != null && key == binding.keyID) {
+                val local = localProjection()
+                if (local != null) {
+                    for (system in local.ship.hackingSystems)
+                        system.hotkeyPressed(hotkey)
+                }
+                return
+            }
+        }
+        scene.hotkeyManager.byID[VanillaHotkeys.LOCKDOWN_ACTIVATE]?.let { hotkey ->
+            val binding = scene.reverseHotkeyBindings[hotkey]
+            if (binding != null && key == binding.keyID) {
+                for (crew in scene.shipUI.coopSelectedCrew) {
+                    if (crew is CrewCrystal && crew.playerControllable)
+                        handleLockdownActivated(crew)
+                }
+                return
+            }
+        }
         for ((index, hotkeyId) in VanillaHotkeys.DRONE_SLOTS.withIndex()) {
             val hotkey = scene.hotkeyManager.byID[hotkeyId] ?: continue
             val button = scene.reverseHotkeyBindings[hotkey] ?: continue
@@ -1682,6 +2028,7 @@ class CoopBattleState(
 
         fun sync(next: SnapshotShip, localOwnerShipId: Long?) {
             snapshot = next
+            syncCoopProjectionAugments(ship, next.augmentBlueprintIds, next.overflowAugmentBlueprintIds)
             ship.health = next.hull.toInt()
             ship.coopObservedBySensorPower = next.sensorPower
             ship.coopLifeformScanned = next.lifeformScanned
@@ -1700,6 +2047,7 @@ class CoopBattleState(
                 room.setCoopProjectionVision(roomSnapshot?.visible ?: next.ally)
                 roomSnapshot?.let {
                     room.oxygen = it.oxygen
+                    room.setCoopProjectionLockdown(it.lockdownTime, it.lockdownDuration)
                     syncCoopProjectionDamageState(room.system, it.systemDamage)
                     syncRoomEffects(room, it)
                 }
@@ -1710,7 +2058,15 @@ class CoopBattleState(
                 if (door.isSetOpen != doorSnapshot.open)
                     door.open = doorSnapshot.open
             }
-            syncCoopProjectionPowerState(ship, next.systems, next.weapons)
+            syncCoopProjectionPowerState(ship, next.systems, next.weapons, next.rooms)
+            for (door in ship.doors)
+                door.updateCoopProjectionHackState()
+            syncCoopProjectionEquipment(
+                ship,
+                next.cargoBlueprintIds,
+                next.droneBlueprintIds,
+                next.overflowItemBlueprintIds,
+            )
             syncCoopProjectionDronePower(ship, next.dronePower)
             syncCoopProjectionPowerReserve(ship, next.powerReserve, next.blockedReactorPower)
             syncCoopProjectionClonebay(
@@ -1726,6 +2082,7 @@ class CoopBattleState(
                 if (levelledUp != null && crewSnapshot.ownerShipId != null && crewSnapshot.ownerShipId == localOwnerShipId)
                     scene.sounds.getSampleOrWarn("levelup")?.play()
                 member.health = crewSnapshot.health
+                (member as? CrewCrystal)?.setCoopProjectionLockdownCooldown(crewSnapshot.lockdownCooldown ?: 0f)
                 member.setCoopProjectionAnimation(crewSnapshot.animation.toProjectionState())
                 val targetRoom = crewSnapshot.targetRoomId?.let { targetId ->
                     ship.rooms.firstOrNull { it.id == targetId }
@@ -1964,6 +2321,7 @@ class CoopBattleState(
         fun update(dt: Float) {
             ship.doors.forEach { it.clearCoopProjectionOpenDemand() }
             ship.hardpoints.forEach { it.weapon?.updateCoopProjectionWeaponState(dt) }
+            ship.cloakingSystems.forEach { it.updateCoopProjection(dt) }
             ship.updateCoopShieldFlash(dt)
             if (ship.isDead)
                 ship.gibs.forEach { it.update(dt) }
@@ -1972,6 +2330,7 @@ class CoopBattleState(
             projectiles.values.forEach { it.update(dt, ship) }
             externalDrones.values.forEach { it.updateProjection(dt) }
             ship.rooms.forEach { room ->
+                room.updateCoopProjectionLockdown(dt)
                 room.fires.filterNotNull().forEach { it.updateCoopProjection(dt) }
             }
             floatingAnimations.values.forEach {

@@ -218,6 +218,17 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         crewOpenDemand = false
     }
 
+    /** Install the server-authoritative hacking effect in a co-op projection ship. */
+    fun updateCoopProjectionHackState() {
+        updateHackState()
+    }
+
+    private fun updateHackState() {
+        isHacked = ship.doorsSystem?.isHackActive == true ||
+                left?.system?.isHackedPoweredUp == true ||
+                right?.system?.isHackedPoweredUp == true
+    }
+
     fun update(dt: Float) {
         // If a crewmember is walking through this door, they'll
         // set crewOpenDemand every update.
@@ -261,9 +272,7 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         // The door counts as hacked if the system on either side of it is hacked
         // and the hacking system is at least powered on, or (for any door) if
         // the doors system is hacked with a hacking pulse.
-        isHacked = ship.doorsSystem?.isHackActive == true ||
-                left?.system?.hackedBy?.isPoweredUp == true ||
-                right?.system?.hackedBy?.isPoweredUp == true
+        updateHackState()
     }
 
     /**

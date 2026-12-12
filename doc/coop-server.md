@@ -25,7 +25,7 @@ checkpoint from being restored.
 
 The optional `--edition` is `standard` or `ae` (default `ae`). A legacy
 `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 36 and the same build and gameplay fingerprint.
+Clients must use protocol version 44 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 256 KiB.
 
@@ -124,17 +124,24 @@ that seat, so do not expose the listener to an untrusted network.
 Current campaign scope is intentionally incomplete, but sessions now begin on
 the stock campaign's empty starting beacon and process its event before any
 combat is spawned. Headless co-op uses the stock eight-sector map without
-XFTL's midpoint. Once a battle resolves and every surviving hull is FTL-ready
-with fuel, the server opens a revisioned navigation ballot. A strict majority
-of connected captains with surviving hulls selects the next beacon or sector;
-a successful jump charges fuel to every surviving hull and advances the fleet
-together. Ballots time out and reopen without a majority. Stock events use
+XFTL's midpoint. Once a battle resolves and every surviving hull is FTL-ready,
+the server opens a revisioned navigation ballot. Jump routes are offered only
+when every surviving hull has fuel; waiting at the current beacon is always
+offered. Every connected captain with a surviving hull must vote; a strict
+majority then selects the route. A successful jump charges fuel to every
+surviving hull and advances the fleet together. A successful wait resets every
+surviving hull as after a jump, advances the fleet without charging fuel, and
+opens the same hazard-escape or no-fuel event as single-player waiting
+(without the distress-beacon variant). Ballots time out and reopen without a
+majority. Stock events use
 XFTL's existing event evaluation, eligibility, resource resolution, and effect
 application through a headless dialogue path. Ship-scoped event costs and
 effects are copied to every co-op hull, so each hull pays a listed cost and
-receives the same item/reward; event randomness is resolved once for the fleet.
-Randomly generated crew keep the same species but receive distinct names and
-appearances per hull, while event-named crew are duplicated unchanged. Fleet
+receives the same scalar rewards and any item explicitly named by the event.
+Random item slots are independently rerolled for each hull from the same
+allowed pool; duplicates appear only when those independent rolls choose the
+same blueprint. Randomly generated crew keep the same species but receive
+distinct names and appearances per hull, while event-named crew are duplicated unchanged. Fleet
 effects such as quests, counters, map reveal, and pursuit are applied once.
 Resource costs are offered only when every hull can pay; a blue option is
 eligible when any co-op hull meets its equipment requirement. Event text, legal choices,
@@ -144,9 +151,11 @@ prose and still needs the planned locale-independent content-ID contract before
 a client implementation. Profile-persistent ship unlock rewards are not
 applied in headless sessions. Store beacons have one
 shared, persistent inventory scaled by fleet size. The server serializes
-resource and blueprint purchases, broadcasts stock and per-seat resources, and
-rejects stale or duplicate transaction actions without charging the buyer.
-Captains can send resources, unequipped cargo blueprints, and living crew as
+resource and blueprint purchases, equipment sales, and hull repairs;
+broadcasts stock and per-seat resources; and rejects stale or duplicate
+transaction actions without charging the buyer.
+Captains can send resources, equipment blueprints from weapon, drone, cargo,
+augment, or overflow slots, and living crew as
 auto-accepted gifts at safe beacons; the whole gift is validated before any
 balance, inventory, or crew-ownership change is committed. Gifts are blocked
 during reconnect holds; after resume, still-absent seats are removed under the
@@ -165,7 +174,7 @@ ordinary guest movement does not change crew ownership. Versioned
 checkpoint recovery has loopback coverage, including independent restores,
 fresh credentials, host-save continuation, permanent guest departure, restart,
 and opening-event rollback. Checkpoint persistence is enabled only when
-`--checkpoint-dir` is configured. Client event/store rendering is not included.
+`--checkpoint-dir` is configured.
 
 The listener has no public discovery, encryption, NAT traversal, or remote
 administration; do not expose it to an untrusted network. Protocol framing,

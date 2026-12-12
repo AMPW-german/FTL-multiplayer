@@ -164,7 +164,7 @@ class Artillery(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         weapon.render(g)
 
-        Weapons.drawEnemyChargeBar(ship, weapon, hackedBy?.isPoweredUp == true, isHackActive)
+        Weapons.drawEnemyChargeBar(ship, weapon, isHackedPoweredUp, isHackActive)
 
         g.popTransform()
     }

@@ -119,6 +119,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
     private val buttons = ArrayList<Button>()
     private var coopJumpMapOpener: (() -> Unit)? = null
+    private var coopStoreOpener: (() -> Unit)? = null
+    private var coopGiftOpener: (() -> Unit)? = null
+    private var coopStoreVisibility: (() -> Boolean)? = null
 
     /** A co-op replacement for the pause menu; null keeps the single-player menu. */
     var pauseWindowFactory: ((InGameState, () -> Unit) -> Window)? = null
@@ -128,6 +131,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
      * and all input is sent to the window.
      */
     private var currentWindow: Window? = null
+    private var coopSectorMapWindow: SectorMapWindow<CoopSectorMapNode>? = null
 
     /**
      * The currently-open pause or options menu.
@@ -213,6 +217,14 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     var coopCrewStationHandler: ((Boolean) -> Unit)? = null
 
     var coopBeamTargetHandler: ((SelectedTarget.BeamAim) -> Unit)? = null
+
+    var coopHackingTargetHandler: ((Hacking, Room) -> Unit)? = null
+
+    var coopHackingActivationHandler: ((Hacking) -> Unit)? = null
+
+    var coopCloakingActivationHandler: ((Cloaking) -> Unit)? = null
+
+    var coopLockdownHandler: ((CrewCrystal) -> Unit)? = null
 
     var coopShipUpgradeHandler: ShipUpgradeHandler? = null
 
@@ -304,7 +316,10 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         (game.clickEvent as? HackingRoomListener)?.hacking == hacking
 
     fun isSelectingMindControlTarget(mindControl: MindControl): Boolean =
-        (game.clickEvent as? MindControlRoomListener)?.mindControl == mindControl
+        selectedMindControl == mindControl
+
+    internal val selectedMindControl: MindControl?
+        get() = (game.clickEvent as? MindControlRoomListener)?.mindControl
 
     init {
         updateButtons()
@@ -327,7 +342,16 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
         nextPos += ConstPoint(ship.size.x + 17, 0)
 
-        if (game.currentBeacon?.hasStore == true) {
+        coopGiftOpener?.let { opener ->
+            val gift = Buttons.GiftButton(nextPos, game) {
+                opener()
+            }
+            nextPos += ConstPoint(gift.size.x + 17, 0)
+            buttons += gift
+        }
+
+        val storeVisible = coopStoreVisibility?.invoke() ?: (game.currentBeacon?.hasStore == true)
+        if (storeVisible) {
             val store = Buttons.StoreButton(nextPos, game) {
                 showStoreWindow()
             }
@@ -352,6 +376,37 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     fun setCoopJumpMapOpener(opener: (() -> Unit)?) {
         coopJumpMapOpener = opener
         updateButtons()
+    }
+
+    fun setCoopStoreOpener(opener: (() -> Unit)?) {
+        coopStoreOpener = opener
+        updateButtons()
+    }
+
+    fun setCoopGiftOpener(opener: (() -> Unit)?) {
+        coopGiftOpener = opener
+        updateButtons()
+    }
+
+    fun setCoopStoreVisibilityProvider(provider: (() -> Boolean)?) {
+        coopStoreVisibility = provider
+        updateButtons()
+    }
+
+    fun openCoopWindow(window: Window) {
+        currentWindow = window
+    }
+
+    fun closeCoopWindow() {
+        currentWindow = null
+    }
+
+    fun openCoopStoreWindow(window: Window) {
+        openCoopWindow(window)
+    }
+
+    fun closeCoopStoreWindow() {
+        closeCoopWindow()
     }
 
     fun clickJumpButton(button: Int, x: Int, y: Int): Boolean =
@@ -407,7 +462,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         if (button == Input.MOUSE_LEFT_BUTTON && lockdown != null && lockdown.first == skillsHoveredCrew &&
             lockdown.second.contains(x.f, y.f)
         ) {
-            lockdown.first.lockDown()
+            activateLockdown(lockdown.first)
             return
         }
 
@@ -2732,6 +2787,10 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     private fun showStoreWindow() {
+        coopStoreOpener?.let {
+            it()
+            return
+        }
         if (game.isInDanger)
             return
 
@@ -2749,6 +2808,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
     fun debugCloseWindow() {
         currentWindow = null
+        coopSectorMapWindow = null
     }
 
     // These are for the automatic playtest (see AutoplayDirector)
@@ -2787,7 +2847,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // the ship gets away from it on its impulse engines, as in vanilla:
         // vanilla's escape event, and the hazard's gone from the beacon
         if (!game.currentBeacon.isOvertaken) {
-            val escape = escapeFromHazard()
+            val escape = game.escapeFromHazardEvent()
             if (escape != null) {
                 showEventDialogue(escape, kotlin.random.Random.nextInt())
                 game.currentBeacon.clearEnvironment()
@@ -2819,27 +2879,6 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // Clear the environment, so if the beacon was overtaken it now
         // has the enemy background etc there.
         game.currentBeacon.clearEnvironment()
-    }
-
-    /**
-     * Leave the hazards at the current beacon behind, waiting out of fuel
-     * (see [waitOutOfFuel]): returns vanilla's event for getting away from
-     * the worst of them, or null if there aren't any it has one for. A
-     * storm leaves a plain nebula behind.
-     */
-    private fun escapeFromHazard(): Event? {
-        val beacon = game.currentBeacon
-        val types = beacon.environmentTypes
-        val name = ESCAPE_EVENTS.entries.firstOrNull { it.key in types }?.value ?: return null
-        val escape = game.eventManager.getOrNull(name)?.resolve() ?: return null
-
-        // The beacon's own hazard goes with its event (the escape event has
-        // none), but a nebula stays a nebula
-        beacon.sectorHazards = emptyList()
-        val wasNebula = beacon.isOwnNebula
-        beacon.event = escape
-        beacon.nebulaOverride = if (wasNebula) Beacon.EnvironmentType.NEBULA else null
-        return escape
     }
 
     /**
@@ -3015,10 +3054,50 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             openMap.updateCoopNavigationMap(map, ballot, onVote)
             return
         }
-        currentWindow = JumpWindow(game, ::openSectorMap, {
+        currentWindow = JumpWindow(game, ::openCoopSectorMap, {
             currentWindow = null
             updateButtons()
         }, map, ballot, onVote)
+    }
+
+    private fun openCoopSectorMap() {
+        val jumpMap = currentWindow as? JumpWindow ?: return
+        val snapshot = jumpMap.currentCoopMap ?: return
+        if (snapshot.currentSectorIndex !in snapshot.sectorMap.indices)
+            return
+
+        val nodes = snapshot.sectorMap.map { sector ->
+            CoopSectorMapNode(
+                sector.columnNumber,
+                sector.columnIndex,
+                game.gameMap.sectorType(sector.typeName) ?: return,
+                GameMap.SectorClass.valueOf(sector.sectorClass.name),
+            )
+        }
+        snapshot.sectorMap.forEachIndexed { index, sector ->
+            sector.nextSectors.forEach { targetIndex ->
+                nodes.getOrNull(targetIndex)?.let(nodes[index].nextSectors::add)
+            }
+        }
+
+        val columns = (0..nodes.maxOf { it.columnNumber }).map { columnNumber ->
+            nodes.filter { it.columnNumber == columnNumber }.sortedBy { it.columnIndex }
+        }
+        val currentSector = nodes[snapshot.currentSectorIndex]
+        val visitedSectors = nodes.filterIndexed { index, _ -> snapshot.sectorMap[index].visited }
+        val window = SectorMapWindow(
+            game,
+            columns,
+            currentSector,
+            visitedSectors,
+            coopVoting = true,
+        ) {
+            coopSectorMapWindow = null
+            currentWindow = null
+        }
+        window.updateCoopBallot(jumpMap.currentCoopBallot, jumpMap.currentCoopVoteCallback)
+        coopSectorMapWindow = window
+        currentWindow = window
     }
 
     fun updateCoopJumpMap(
@@ -3029,11 +3108,13 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         (currentWindow as? JumpWindow)
             ?.takeIf { it.isCoopNavigationMap }
             ?.updateCoopNavigationMap(map, ballot, onVote)
+        coopSectorMapWindow?.updateCoopBallot(ballot, onVote)
     }
 
     fun closeCoopJumpMap() {
-        if ((currentWindow as? JumpWindow)?.isCoopNavigationMap == true)
+        if ((currentWindow as? JumpWindow)?.isCoopNavigationMap == true || currentWindow === coopSectorMapWindow)
             currentWindow = null
+        coopSectorMapWindow = null
     }
 
     private fun showJumpMap() {
@@ -3049,7 +3130,12 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun openSectorMap() {
-        currentWindow = SectorMapWindow(game) { sectorInfo ->
+        currentWindow = SectorMapWindow(
+            game,
+            game.gameMap.sectors,
+            game.currentBeacon.sector.info,
+            game.visitedSectors,
+        ) { sectorInfo ->
             currentWindow = null
 
             // Null just means the window was closed
@@ -3183,7 +3269,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             VanillaHotkeys.LOCKDOWN_ACTIVATE -> {
                 for (crew in selectedCrew) {
                     if (crew is CrewCrystal && crew.playerControllable)
-                        crew.lockDown()
+                        activateLockdown(crew)
                 }
             }
 
@@ -3308,6 +3394,14 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 skillsHoveredCrew = previousSkillsCrew
             }
         }
+    }
+
+    private fun activateLockdown(crew: CrewCrystal) {
+        val handler = coopLockdownHandler
+        if (handler == null)
+            crew.lockDown()
+        else
+            handler(crew)
     }
 
     fun saveCrewPositions() {
@@ -3778,6 +3872,12 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             if (room.ship == ship)
                 return
 
+            val handler = game.shipUI.coopHackingTargetHandler
+            if (handler != null) {
+                handler(hacking, room)
+                return
+            }
+
             hacking.selectTarget(room)
         }
 
@@ -3837,15 +3937,6 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // its icon rises as it fades
         private const val SKILL_UP_FLASH = 0.15f
         private const val SKILL_UP_RISE = 6f
-
-        // Vanilla's events for getting away from a hazard, waiting out of
-        // fuel, worst first (the pulsar's is AE's)
-        private val ESCAPE_EVENTS = linkedMapOf(
-            Beacon.EnvironmentType.SUN to "FUEL_ESCAPE_SUN",
-            Beacon.EnvironmentType.PULSAR to "FUEL_ESCAPE_PULSAR",
-            Beacon.EnvironmentType.ASTEROID to "FUEL_ESCAPE_ASTEROIDS",
-            Beacon.EnvironmentType.ION_STORM to "FUEL_ESCAPE_STORM",
-        )
 
         // The door cursor's animation (img/mouse/mouse_door_strip.png): its
         // frames, and how long each is shown

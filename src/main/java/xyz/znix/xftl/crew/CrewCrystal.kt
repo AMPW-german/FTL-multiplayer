@@ -56,6 +56,15 @@ class CrewCrystal(blueprint: CrewBlueprint, animations: Animations, room: Room, 
         lockdownCooldown = 0f
     }
 
+    fun setCoopProjectionLockdownCooldown(value: Float) {
+        lockdownCooldown = max(0f, value)
+    }
+
+    override fun updateCoopProjection(dt: Float) {
+        super.updateCoopProjection(dt)
+        lockdownCooldown = max(0f, lockdownCooldown - dt)
+    }
+
     override fun update(dt: Float) {
         super.update(dt)
 

@@ -7,6 +7,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.crew.AbstractCrew
+import xyz.znix.xftl.crew.CrewCrystal
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.crew.Skill
 import xyz.znix.xftl.crew.SkillLevel
@@ -121,6 +122,37 @@ class CoopProjectionCrewTest {
 
         assertEquals(AbstractCrew.Action.MOVING, crew.currentAction)
         assertTrue(crew.shipPixelY > startY)
+    }
+
+    @Test
+    fun projectionCrystalLockdownTicksAndUnsealsDoors() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(CRYSTAL_BLUEPRINT),
+            extraAnimations = listOf(CRYSTAL_ANIMATIONS),
+        )
+        val room = kit.player.rooms.first()
+        val crystal = kit.addCrew(kit.player, room, race = "crystal") as CrewCrystal
+        crystal.isCoopProjection = true
+
+        room.setCoopProjectionLockdown(2f, CrewCrystal.LOCKDOWN_TIME)
+        crystal.setCoopProjectionLockdownCooldown(3f)
+
+        assertTrue(room.isLockedDown)
+        assertTrue(room.doors.isNotEmpty())
+        assertTrue(room.doors.all { it.isSealed })
+
+        crystal.updateCoopProjection(1f)
+        room.updateCoopProjectionLockdown(1f)
+        assertEquals(2f, crystal.lockdownCooldown, 0.001f)
+        assertEquals(1f, room.lockdownTime, 0.001f)
+        assertTrue(room.isLockedDown)
+
+        crystal.updateCoopProjection(2f)
+        room.updateCoopProjectionLockdown(1f)
+        assertEquals(0f, crystal.lockdownCooldown, 0.001f)
+        assertEquals(0f, room.lockdownTime, 0.001f)
+        assertFalse(room.isLockedDown)
+        assertTrue(room.doors.none { it.isSealed })
     }
 
     @Test
@@ -336,6 +368,23 @@ class CoopProjectionCrewTest {
         }
 
     companion object {
+        private const val CRYSTAL_BLUEPRINT = """
+<FTL>
+    <crewBlueprint name="crystal">
+        <cost>1</cost>
+    </crewBlueprint>
+</FTL>
+"""
+
+        private val CRYSTAL_ANIMATIONS = (
+                listOf("portrait", "repair", "death_right", "teleport") +
+                        listOf("up", "down", "left", "right").flatMap { dir ->
+                            listOf("shoot", "walk", "punch", "type", "fire").map { "${it}_$dir" }
+                        }
+                ).joinToString("\n", "<FTL>\n", "\n</FTL>") {
+                """<anim name="crystal_$it"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>"""
+            }
+
         private const val MIND_SYSTEM_BLUEPRINT = """
 <FTL>
     <systemBlueprint name="mind">

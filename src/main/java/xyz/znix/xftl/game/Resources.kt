@@ -3,6 +3,7 @@ package xyz.znix.xftl.game
 import org.jdom2.Element
 import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.ItemBlueprint
+import xyz.znix.xftl.Ship
 import xyz.znix.xftl.crew.CrewBlueprint
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.crew.LivingCrewInfo
@@ -13,6 +14,7 @@ import xyz.znix.xftl.sector.EventHullDamage
 import xyz.znix.xftl.sector.EventSystemUpgrade
 import xyz.znix.xftl.sector.RemoveCrew
 import java.util.*
+import kotlin.random.Random
 
 enum class Resource {
     FUEL,
@@ -52,12 +54,24 @@ enum class Resource {
     }
 }
 
+/**
+ * Rolls one item whose exact blueprint was left unspecified by an event or
+ * reward table. [targetShip] lets ship-sensitive pools, such as augments the
+ * recipient already owns, remain correct when a co-op reward is rolled per hull.
+ * [alreadyRolled] is the reward's earlier random results for that ship.
+ */
+fun interface RandomRewardItem {
+    fun generate(game: InGameState, rand: Random, targetShip: Ship, alreadyRolled: List<Blueprint>): Blueprint
+}
+
 class ResourceSet() : Map<Resource, Int> {
     var fuel: Int = 0
     var missiles: Int = 0
     var droneParts: Int = 0
     var scrap: Int = 0
     val items = ArrayList<Blueprint>()
+    private val randomRewardItems = LinkedHashMap<Int, RandomRewardItem>()
+    private val coopItemsByShip = IdentityHashMap<Ship, MutableMap<Int, Blueprint>>()
     val crew = ArrayList<LivingCrewInfo>()
     val lostCrew = ArrayList<RemoveCrewEval>()
     val intruders = ArrayList<LivingCrewInfo>()
@@ -66,6 +80,67 @@ class ResourceSet() : Map<Resource, Int> {
 
     // Should this really be here? It's convenient for the dialogue stuff.
     var modifyPursuit: Int = 0
+
+    val hasRandomRewardItems: Boolean get() = randomRewardItems.isNotEmpty()
+
+    /**
+     * Add [item], recording [randomRewardItem] when the item was only one
+     * possible result and each co-op hull needs its own roll later.
+     */
+    fun addItem(item: Blueprint, randomRewardItem: RandomRewardItem? = null) {
+        if (randomRewardItem != null)
+            randomRewardItems[items.size] = randomRewardItem
+        items += item
+    }
+
+    /** Copy only the items and random-item provenance of [other]. */
+    fun copyItemsFrom(other: ResourceSet) {
+        val offset = items.size
+        items += other.items
+        for ((index, generator) in other.randomRewardItems)
+            randomRewardItems[offset + index] = generator
+        for ((ship, rolls) in other.coopItemsByShip) {
+            val shipRolls = coopItemsByShip.getOrPut(ship) { mutableMapOf() }
+            for ((index, item) in rolls)
+                shipRolls[offset + index] = item
+        }
+    }
+
+    /**
+     * The items [ship] receives in headless co-op. Fixed items are shared;
+     * random items are rolled once per ship and cached so the event preview
+     * and the later inventory update agree.
+     */
+    fun itemsForCoopShip(game: InGameState, ship: Ship): List<Blueprint> {
+        if (randomRewardItems.isEmpty() || game.headlessCoopPlayerShips.size <= 1)
+            return items
+        val rolls = coopItemsByShip.getOrPut(ship) {
+            rollItemsForCoopShip(game, ship, Random.Default)
+        }
+        return items.mapIndexed { index, item -> rolls[index] ?: item }
+    }
+
+    /** Roll all per-ship random items now, with the event's own random stream. */
+    fun prepareCoopItems(game: InGameState, ships: List<Ship>, rand: Random) {
+        if (randomRewardItems.isEmpty())
+            return
+        for (ship in ships) {
+            coopItemsByShip.getOrPut(ship) {
+                rollItemsForCoopShip(game, ship, rand)
+            }
+        }
+    }
+
+    private fun rollItemsForCoopShip(
+        game: InGameState,
+        ship: Ship,
+        rand: Random,
+    ): MutableMap<Int, Blueprint> {
+        val rolled = LinkedHashMap<Int, Blueprint>()
+        for ((index, generator) in randomRewardItems)
+            rolled[index] = generator.generate(game, rand, ship, rolled.values.toList())
+        return rolled
+    }
 
     val hasAnything: Boolean
         get() = isNotEmpty() || items.isNotEmpty() || crew.isNotEmpty() || lostCrew.isNotEmpty()
@@ -140,7 +215,7 @@ class ResourceSet() : Map<Resource, Int> {
         this.scrap += other.scrap
         this.droneParts += other.droneParts
         this.missiles += other.missiles
-        this.items += other.items
+        copyItemsFrom(other)
         this.crew += other.crew
         this.lostCrew += other.lostCrew
         this.intruders += other.intruders
@@ -154,6 +229,8 @@ class ResourceSet() : Map<Resource, Int> {
         droneParts = 0
         scrap = 0
         items.clear()
+        randomRewardItems.clear()
+        coopItemsByShip.clear()
         crew.clear()
         lostCrew.clear()
         intruders.clear()

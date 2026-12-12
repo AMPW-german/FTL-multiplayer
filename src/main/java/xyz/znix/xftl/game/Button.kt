@@ -442,6 +442,32 @@ object Buttons {
         }
     }
 
+    class GiftButton(pos: IPoint, game: InGameState, private val callback: () -> Unit) :
+        Button(game, pos, ConstPoint(88, 41)) {
+
+        private val imgPos = pos - ConstPoint(7, 7)
+
+        private val imgBase = game.getImg("img/statusUI/top_store_base.png")
+
+        private val font = game.getFont("HL2", 2f)
+
+        override fun draw(g: Graphics) {
+            imgBase.draw(imgPos)
+
+            if (hovered) {
+                g.colour = Constants.UI_BUTTON_HOVER
+                drawRounded(g, imgPos.x + 12, imgPos.y + 12, 78, 31, 3)
+            }
+
+            font.drawStringCentred(pos.x.f, pos.y + 26f, size.x.f, "GIFT", Constants.JUMP_DISABLED_TEXT)
+        }
+
+        override fun click(button: Int) {
+            if (button == Input.MOUSE_LEFT_BUTTON)
+                callback()
+        }
+    }
+
     abstract class BlueprintButton(
         pos: IPoint, size: IPoint, game: InGameState,
         private val defaultImage: ButtonImageSet?

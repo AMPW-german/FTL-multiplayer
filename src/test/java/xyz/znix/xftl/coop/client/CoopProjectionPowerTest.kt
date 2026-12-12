@@ -1,20 +1,34 @@
 package xyz.znix.xftl.coop.client
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.Ship
 import xyz.znix.xftl.coop.protocol.SnapshotPowerSource
+import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
 import xyz.znix.xftl.coop.protocol.SnapshotSystemDamage
 import xyz.znix.xftl.coop.protocol.SnapshotWeapon
 import xyz.znix.xftl.systems.Artillery
+import xyz.znix.xftl.systems.Cloaking
+import xyz.znix.xftl.systems.Hacking
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.MindControl
 import xyz.znix.xftl.testkit.InGameTest
 
 class CoopProjectionPowerTest {
+    private fun systemRoomSnapshots(ship: Ship, systemSnapshots: List<SnapshotSystem>): List<SnapshotRoom> {
+        val systems = ship.systems.filterIsInstance<MainSystem>()
+        return systemSnapshots.mapIndexedNotNull { index, snapshot ->
+            val room = systems.getOrNull(index)?.room ?: return@mapIndexedNotNull null
+            SnapshotRoom(1_000L + room.id, room.id, snapshot.id)
+        }
+    }
+
     @Test
     fun poweredWeaponsKeepTheirSystemPowerInProjectionShips() {
         val kit = InGameTest(
@@ -52,6 +66,7 @@ class CoopProjectionPowerTest {
             ship,
             systemSnapshots,
             listOf(SnapshotWeapon(0, "TEST_PROJECTION_LASER", powered = true, chargeProgress = 0f, targetRoomId = null, autofire = false)),
+            systemRoomSnapshots(ship, systemSnapshots),
         )
 
         val weapon = ship.hardpoints[0].weapon!!
@@ -89,6 +104,7 @@ class CoopProjectionPowerTest {
                     autofire = false,
                 ),
             ),
+            emptyList(),
         )
 
         val weapon = ship.hardpoints[0].weapon!!
@@ -123,7 +139,7 @@ class CoopProjectionPowerTest {
             )
         }
 
-        syncCoopProjectionPowerState(ship, systemSnapshots, emptyList())
+        syncCoopProjectionPowerState(ship, systemSnapshots, emptyList(), systemRoomSnapshots(ship, systemSnapshots))
 
         assertEquals(0.625f, artillery.chargeProgress, 0.0001f)
     }
@@ -139,19 +155,21 @@ class CoopProjectionPowerTest {
         val systems = ship.systems.filterIsInstance<MainSystem>()
 
         fun applyTimer(remaining: Float) {
+            val systemSnapshots = systems.mapIndexed { index, system ->
+                SnapshotSystem(
+                    index + 1L,
+                    system.codename,
+                    system.powerSelected,
+                    system.energyLevels,
+                    system.undamagedEnergy,
+                    mindControlTimeRemaining = if (system is MindControl) remaining else null,
+                )
+            }
             syncCoopProjectionPowerState(
                 ship,
-                systems.mapIndexed { index, system ->
-                    SnapshotSystem(
-                        index + 1L,
-                        system.codename,
-                        system.powerSelected,
-                        system.energyLevels,
-                        system.undamagedEnergy,
-                        mindControlTimeRemaining = if (system is MindControl) remaining else null,
-                    )
-                },
+                systemSnapshots,
                 emptyList(),
+                systemRoomSnapshots(ship, systemSnapshots),
             )
         }
 
@@ -160,6 +178,106 @@ class CoopProjectionPowerTest {
         assertTrue(mind.active)
         applyTimer(8f)
         assertEquals(8f, mind.timeRemaining)
+    }
+
+    @Test
+    fun cloakStateInstallsAndAdvancesInProjectionShips() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(CLOAKING_BLUEPRINT),
+            playerShip = "PLAYER_SHIP_PROJECTION_CLOAKING",
+        )
+        val ship = kit.player
+        val cloak = ship.cloaking!!
+        val systems = ship.systems.filterIsInstance<MainSystem>()
+
+        fun apply(remaining: Float?, animationTimer: Float?) {
+            val systemSnapshots = systems.mapIndexed { index, system ->
+                SnapshotSystem(
+                    index + 1L,
+                    system.codename,
+                    system.powerSelected,
+                    system.energyLevels,
+                    system.undamagedEnergy,
+                    cloakTimeRemaining = if (system is Cloaking) remaining else null,
+                    cloakAnimationTimer = if (system is Cloaking) animationTimer else null,
+                )
+            }
+            syncCoopProjectionPowerState(
+                ship,
+                systemSnapshots,
+                emptyList(),
+                systemRoomSnapshots(ship, systemSnapshots),
+            )
+        }
+
+        apply(remaining = 5f, animationTimer = 0f)
+        assertTrue(cloak.active)
+        assertTrue(ship.isCloakActive)
+        assertEquals(1f, cloak.cloakFade, 0.0001f)
+        assertEquals(0.5f, ship.interiorAlpha, 0.0001f)
+
+        cloak.updateCoopProjection(0.25f)
+        assertEquals(4.75f, cloak.timeRemaining!!, 0.0001f)
+
+        apply(remaining = null, animationTimer = Cloaking.FADE_TIMER)
+        assertFalse(cloak.active)
+        assertFalse(ship.isCloakActive)
+        assertEquals(1f, cloak.cloakFade, 0.0001f)
+
+        cloak.updateCoopProjection(0.25f)
+        assertEquals(0.5f, cloak.cloakFade, 0.0001f)
+        assertEquals(0.75f, ship.interiorAlpha, 0.0001f)
+    }
+
+
+    @Test
+    fun hackingStateInstallsAndClearsFromSnapshots() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINTS),
+            playerShip = "PLAYER_SHIP_PROJECTION_HACKING",
+        )
+        val ship = kit.player
+        val hacking = ship.hacking!!
+        val weapons = ship.weaponSystems.single()
+        val systems = ship.systems.filterIsInstance<MainSystem>()
+
+        fun apply(launched: Boolean, landed: Boolean, pulse: Float?, hacked: Boolean, active: Boolean) {
+            val systemSnapshots = systems.mapIndexed { index, system ->
+                SnapshotSystem(
+                    index + 1L,
+                    system.codename,
+                    system.powerSelected,
+                    system.energyLevels,
+                    system.undamagedEnergy,
+                    hackingProbeLaunched = if (system is Hacking) launched else null,
+                    hackingProbeLanded = if (system is Hacking) landed else null,
+                    hackingPulseTimeRemaining = if (system is Hacking) pulse else null,
+                    hackedPoweredUp = if (system == weapons) hacked else false,
+                    hackedActive = if (system == weapons) active else false,
+                )
+            }
+            syncCoopProjectionPowerState(
+                ship,
+                systemSnapshots,
+                emptyList(),
+                systemRoomSnapshots(ship, systemSnapshots),
+            )
+        }
+
+        apply(launched = true, landed = true, pulse = 4.25f, hacked = true, active = true)
+        assertTrue(hacking.droneLaunched)
+        assertTrue(hacking.droneLanded)
+        assertFalse(hacking.droneInFlight)
+        assertTrue(hacking.active)
+        assertTrue(weapons.isHackedPoweredUp)
+        assertTrue(weapons.isHackActive)
+
+        apply(launched = false, landed = false, pulse = null, hacked = false, active = false)
+        assertFalse(hacking.droneLaunched)
+        assertFalse(hacking.droneLanded)
+        assertFalse(hacking.active)
+        assertFalse(weapons.isHackedPoweredUp)
+        assertFalse(weapons.isHackActive)
     }
 
     @Test
@@ -250,7 +368,126 @@ class CoopProjectionPowerTest {
         assertEquals(2, ship.blockedReactorPower)
     }
 
+    @Test
+    fun augmentBlueprintIdsInstallAndClearProjectionAugments() {
+        val kit = InGameTest(extraBlueprints = listOf(AUGMENT_BLUEPRINT))
+        val ship = kit.player
+        assertTrue(ship.augments.isEmpty())
+
+        syncCoopProjectionAugments(
+            ship,
+            listOf("TEST_PROJECTION_AUGMENT"),
+            listOf("TEST_OVERFLOW_AUGMENT"),
+        )
+
+        assertEquals(listOf("TEST_PROJECTION_AUGMENT"), ship.augments.map { it.name })
+        assertEquals(listOf("TEST_OVERFLOW_AUGMENT"), ship.overflowAugments.map { it.name })
+        assertTrue(ship.hasAugment("TEST_PROJECTION_AUGMENT"))
+        assertFalse(ship.hasAugment("TEST_OVERFLOW_AUGMENT"))
+
+        syncCoopProjectionAugments(ship, emptyList(), emptyList())
+
+        assertTrue(ship.augments.isEmpty())
+        assertTrue(ship.overflowAugments.isEmpty())
+        assertFalse(ship.hasAugment("TEST_PROJECTION_AUGMENT"))
+    }
+
+    @Test
+    fun equipmentBlueprintIdsInstallAndClearProjectionCargoAndDrones() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINTS),
+            playerShip = "PLAYER_SHIP_PROJECTION_EQUIPMENT",
+        )
+        val ship = kit.player
+        val weapon = kit.state.blueprintManager.getOrNull("TEST_PROJECTION_LASER")!!
+        assertTrue(ship.cargoBlueprints.all { it == null })
+        assertTrue(ship.droneSystems.single().drones.all { it == null })
+
+        syncCoopProjectionEquipment(
+            ship,
+            listOf("TEST_PROJECTION_LASER", ""),
+            listOf("TEST_PROJECTION_DRONE", ""),
+            listOf("TEST_PROJECTION_LASER"),
+        )
+
+        assertSame(weapon, ship.cargoBlueprints[0])
+        assertNull(ship.cargoBlueprints[1])
+        assertSame(weapon, ship.overflowItems.single())
+        assertEquals("TEST_PROJECTION_DRONE", ship.droneSystems.single().drones[0]?.type?.name)
+        assertNull(ship.droneSystems.single().drones[1])
+
+        syncCoopProjectionEquipment(
+            ship,
+            listOf("", ""),
+            listOf("", ""),
+            emptyList(),
+        )
+
+        assertTrue(ship.cargoBlueprints.all { it == null })
+        assertTrue(ship.overflowItems.isEmpty())
+        assertTrue(ship.droneSystems.single().drones.all { it == null })
+    }
+
+    @Test
+    fun systemSnapshotReplacesAnIncompatibleSystemInTheSameSlot() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINTS),
+            playerShip = "PLAYER_SHIP_PROJECTION_REPLACE",
+        )
+        val ship = kit.player
+        val medbay = ship.medbay!!
+        val room = medbay.room!!
+        assertNull(ship.clonebay)
+
+        syncCoopProjectionPowerState(
+            ship,
+            listOf(SnapshotSystem(42, "clonebay", 1, 2, 1)),
+            emptyList(),
+            listOf(SnapshotRoom(1, room.id, 42)),
+        )
+
+        assertNull(ship.medbay)
+        assertNotNull(ship.clonebay)
+        assertSame(room, ship.clonebay!!.room)
+    }
+
     companion object {
+        private const val AUGMENT_BLUEPRINT = """
+<FTL>
+    <augBlueprint name="TEST_PROJECTION_AUGMENT">
+        <cost>10</cost>
+        <rarity>1</rarity>
+        <stackable>true</stackable>
+    </augBlueprint>
+    <augBlueprint name="TEST_OVERFLOW_AUGMENT">
+        <cost>10</cost>
+        <rarity>1</rarity>
+        <stackable>true</stackable>
+    </augBlueprint>
+</FTL>
+"""
+
+        private const val CLOAKING_BLUEPRINT = """
+<FTL>
+    <systemBlueprint name="cloaking">
+        <type>cloaking</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+
+    <shipBlueprint name="PLAYER_SHIP_PROJECTION_CLOAKING" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="10"/>
+        <systemList>
+            <pilot power="1" max="2" room="1"/>
+            <cloaking power="1" max="3" room="2"/>
+        </systemList>
+    </shipBlueprint>
+</FTL>
+"""
+
         private const val MIND_CONTROL_BLUEPRINT = """
 <FTL>
     <systemBlueprint name="mind">
@@ -299,6 +536,65 @@ class CoopProjectionPowerTest {
         <weaponList count="1" missiles="0">
             <weapon name="TEST_PROJECTION_LASER"/>
         </weaponList>
+    </shipBlueprint>
+
+    <droneBlueprint name="TEST_PROJECTION_DRONE">
+        <type>COMBAT</type>
+        <power>1</power>
+        <rarity>0</rarity>
+    </droneBlueprint>
+    <systemBlueprint name="drones">
+        <type>drones</type>
+        <startPower>2</startPower>
+        <maxPower>4</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <systemBlueprint name="clonebay">
+        <type>clonebay</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_PROJECTION_EQUIPMENT" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="8"/>
+        <maxCargo>2</maxCargo>
+        <droneSlots>2</droneSlots>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="2" room="1"/>
+            <drones power="2" max="2" room="3"/>
+        </systemList>
+    </shipBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_PROJECTION_REPLACE" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="8"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="2" room="1"/>
+            <medbay power="1" room="3" start="true"/>
+            <clonebay power="1" room="3" start="false"/>
+        </systemList>
+    </shipBlueprint>
+
+    <systemBlueprint name="hacking">
+        <type>hacking</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_PROJECTION_HACKING" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="8"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="2" room="1"/>
+            <weapons power="1" max="1" room="3"/>
+            <hacking power="1" max="3" room="4"/>
+        </systemList>
     </shipBlueprint>
 
     <systemBlueprint name="artillery">

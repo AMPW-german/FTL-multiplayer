@@ -33,6 +33,7 @@ data class EventRewardSnapshot(
     val damage: List<Triple<Int, String?, Pair<Boolean, Boolean>>>,
     val upgrades: List<Pair<String, Int>>,
     val pursuitChange: Int,
+    val itemIdsBySeat: Map<Int, List<String>> = emptyMap(),
 )
 
 data class EventChoiceSnapshot(
@@ -957,16 +958,30 @@ class DialogueWindow private constructor(
         return true
     }
 
-    private fun eventRewardSnapshot(resources: ResourceSet) = EventRewardSnapshot(
-        resources.entries.associate { it.key.name to it.value },
-        resources.items.map { it.name },
-        resources.crew.map { it.race.name to it.name },
-        resources.lostCrew.map { it.crew.info.name },
-        resources.intruders.map { it.race.name to it.name },
-        resources.damage.map { Triple(it.amount, it.system, it.effectFire to it.effectBreach) },
-        resources.upgrades.map { it.system to it.amount },
-        resources.modifyPursuit,
-    )
+    private fun eventRewardSnapshot(resources: ResourceSet): EventRewardSnapshot {
+        val coopShips = game.headlessCoopPlayerShips
+        val itemIdsBySeat = if (headless && coopShips.size > 1 && resources.hasRandomRewardItems) {
+            coopShips.mapNotNull { ship ->
+                val seatId = if (ship === game.player) 1 else game.opponentFor(ship)?.coopSeatId
+                seatId?.let {
+                    it to resources.itemsForCoopShip(game, ship).map { item -> item.name }
+                }
+            }.toMap()
+        } else {
+            emptyMap()
+        }
+        return EventRewardSnapshot(
+            resources.entries.associate { it.key.name to it.value },
+            resources.items.map { it.name },
+            resources.crew.map { it.race.name to it.name },
+            resources.lostCrew.map { it.crew.info.name },
+            resources.intruders.map { it.race.name to it.name },
+            resources.damage.map { Triple(it.amount, it.system, it.effectFire to it.effectBreach) },
+            resources.upgrades.map { it.system to it.amount },
+            resources.modifyPursuit,
+            itemIdsBySeat,
+        )
+    }
 
     fun selectOption(idx: Int) {
         // Pressing continue on a synthetic event closes it
@@ -1303,7 +1318,7 @@ class DialogueWindow private constructor(
          * True for the option that skips the event, in debug mode. This is
          * otherwise treated like a continue option.
          */
-        val isDebugSkip: Boolean = false
+        val isDebugSkip: Boolean = false,
     ) {
         // The order this is used in must be deterministic, so only
         // the resources can lazy-use this.

@@ -4,6 +4,41 @@ import xyz.znix.xftl.rollChance
 import kotlin.random.Random
 
 object LootDropGenerator {
+    fun weaponGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
+        game.lootPool.getWeapon(rand)
+    }
+
+    fun combinedWeaponGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
+        game.lootPool.getCombinedWeapon(rand)
+    }
+
+    fun droneGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
+        game.lootPool.getDrone(rand)
+    }
+
+    fun combinedDroneGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
+        game.lootPool.getCombinedDrone(rand)
+    }
+
+    fun augmentGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
+        game.lootPool.getAugment(rand)
+    }
+
+    fun itemGenerator(type: RewardType): RandomRewardItem = when (type) {
+        RewardType.WEAPON -> weaponGenerator()
+        RewardType.DRONE -> droneGenerator()
+        RewardType.AUGMENT -> augmentGenerator()
+        RewardType.ITEM -> RandomRewardItem { game, rand, targetShip, alreadyRolled ->
+            itemGenerator(RewardType.ITEMS.random(rand)).generate(game, rand, targetShip, alreadyRolled)
+        }
+        else -> error("No random item generator for autoReward type: $type")
+    }
+
+    fun weaponOrAugmentGenerator(): RandomRewardItem = RandomRewardItem { game, rand, targetShip, alreadyRolled ->
+        val type = if (rand.nextBoolean()) RewardType.WEAPON else RewardType.AUGMENT
+        itemGenerator(type).generate(game, rand, targetShip, alreadyRolled)
+    }
+
     fun generateResource(rand: Random, resource: Resource, tier: RewardTier, sector: Float): ResourceSet {
         val count = when (resource) {
             Resource.FUEL -> generateFuel(rand, tier)
@@ -64,18 +99,26 @@ object LootDropGenerator {
             resources += generateResource(rand, resource, tier, sector)
         }
 
-        if (remainingType == RewardType.ITEM) {
+        val anyItemType = remainingType == RewardType.ITEM
+        if (anyItemType) {
             remainingType = RewardType.ITEMS.random(rand)
+        }
+
+        val randomItemType = when {
+            anyItemType -> RewardType.ITEM
+            RewardType.ITEMS.contains(remainingType) -> remainingType
+            else -> null
         }
 
         if (RewardType.ITEMS.contains(remainingType)) {
             resources.scrap += generateScrap(rand, tier, sector)
-            resources.items += when (remainingType) {
+            val item = when (remainingType) {
                 RewardType.WEAPON -> game.lootPool.getWeapon(rand)
                 RewardType.DRONE -> game.lootPool.getDrone(rand)
                 RewardType.AUGMENT -> game.lootPool.getAugment(rand)
                 else -> error("Unknown autoReward type: $remainingType")
             }
+            resources.addItem(item, randomItemType?.let(::itemGenerator))
         }
 
         return resources

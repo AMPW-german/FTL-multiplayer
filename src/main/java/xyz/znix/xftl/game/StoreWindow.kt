@@ -3,20 +3,51 @@ package xyz.znix.xftl.game
 import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.Constants
 import xyz.znix.xftl.Ship
+import xyz.znix.xftl.SystemInstallConfiguration
+import xyz.znix.xftl.augments.AugmentBlueprint
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
+import xyz.znix.xftl.crew.LivingCrewInfo
 import xyz.znix.xftl.f
 import xyz.znix.xftl.math.ConstPoint
 import xyz.znix.xftl.math.IPoint
 import xyz.znix.xftl.rendering.Graphics
-import xyz.znix.xftl.rendering.HotkeyDelayedTooltip
 import xyz.znix.xftl.rendering.Image
 import xyz.znix.xftl.sys.Input
 import xyz.znix.xftl.replaceArg
 import xyz.znix.xftl.systems.Clonebay
 import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.systems.Medbay
+import xyz.znix.xftl.systems.SystemBlueprint
+import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
+import xyz.znix.xftl.weapons.DroneBlueprint
 
-class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, private val close: () -> Unit) :
-    Window() {
+/**
+ * Applies the store's transactions. The single-player implementation mutates
+ * the ship and store directly; co-op provides an authoritative implementation
+ * which sends the same action to the server instead.
+ */
+interface StoreTransactionBackend {
+    val repairPrice: Int
+
+    fun update() {}
+    fun chargeScrap(price: Int): Boolean
+    fun buyResource(resource: Resource)
+    fun buySystem(slot: Int, system: SystemBlueprint, install: SystemInstallConfiguration)
+    fun buyCrew(slot: Int, crew: LivingCrewInfo)
+    fun buyWeapon(slot: Int, weapon: AbstractWeaponBlueprint)
+    fun buyDrone(slot: Int, drone: DroneBlueprint)
+    fun buyAugment(slot: Int, augment: AugmentBlueprint)
+    fun repair(repairAll: Boolean)
+    fun equipmentSaleInterceptor(): ((StoreSaleSlot, Int, Blueprint) -> Unit)? = null
+}
+
+class StoreWindow(
+    val game: InGameState,
+    val ship: Ship,
+    val store: StoreData,
+    transactionBackend: StoreTransactionBackend? = null,
+    private val close: () -> Unit,
+) : Window() {
 
     // Sized to fit the taller of the buy and sell tabs, so the window
     // stays centred and on-screen. The buy tab is stretched to fit the extra
@@ -49,7 +80,11 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
     private val buySound = game.sounds.getSample("buy")
 
-    private val sellPanel = ShipEquipmentPanel(game, ship).apply { sellUI = true }
+    private val transactions = transactionBackend ?: LocalStoreTransactionBackend()
+    private val sellPanel = ShipEquipmentPanel(game, ship).apply {
+        sellUI = true
+        authoritativeSaleHandler = transactions.equipmentSaleInterceptor()
+    }
     private val infoPanel = InfoPanel(game)
 
     private val buyTabButton = SimpleButton(
@@ -68,25 +103,6 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
         null
     ) {
         sellTab = true
-    }
-
-    private val buySubTab1Button = SimpleButton.byRegion(
-        game, ConstPoint(GLOW_WIDTH + 348 - 3, GLOW_WIDTH + 9 - 5),
-        ConstPoint(5, 5), ConstPoint(111, 24),
-        game.getImg("img/upgradeUI/Equipment/tabButtons/store_page2_on.png"),
-        game.getImg("img/upgradeUI/Equipment/tabButtons/store_page2_select2.png"),
-        HotkeyDelayedTooltip(game, "hotkey")
-    ) {
-        secondBuyTab = false
-    }
-    private val buySubTab2Button = SimpleButton.byRegion(
-        game, ConstPoint(GLOW_WIDTH + 348 - 3, GLOW_WIDTH + 9 - 5),
-        ConstPoint(119, 5), ConstPoint(111, 24),
-        game.getImg("img/upgradeUI/Equipment/tabButtons/store_page1_on.png"),
-        game.getImg("img/upgradeUI/Equipment/tabButtons/store_page1_select2.png"),
-        HotkeyDelayedTooltip(game, "hotkey")
-    ) {
-        secondBuyTab = true
     }
 
     private val fuelButton = ResourceButton(ConstPoint(GLOW_WIDTH + 11, GLOW_WIDTH + 76), Resource.FUEL)
@@ -115,6 +131,7 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
     // we can keep all the section-related stuff together.
     private val buyButtonsUpper = ArrayList<BuyButton>()
     private val buyButtonsLower = ArrayList<BuyButton>()
+    private val pageTabButtons = ArrayList<Buttons.BasicButton>()
     private var updatingBuyButtons = false
 
     private val closeButton = Buttons.BasicButton(
@@ -130,20 +147,59 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
             updateButtons()
         }
 
-    // If there's two pages of stuff to buy, this is true if the second one is selected.
-    var secondBuyTab: Boolean = false
-        set(value) {
-            field = value
-            updateButtons()
+    /**
+     * The selected page of buyable stock. Each pair of sections is shown in
+     * turn, as before; enlarged stores then repeat those section pages for
+     * the next shelf of six items.
+     */
+    var buyPage: Int = 0
+        private set
+
+    // Kept for the debug continuous-save restoration, which predates the
+    // numbered pages.
+    var secondBuyTab: Boolean
+        get() = buyPage == 1
+        set(value) = selectBuyPage(if (value) 1 else 0)
+
+    private val sectionPageCount: Int get() = ((store.sections.size + 1) / 2).coerceAtLeast(1)
+    private val itemPageCount: Int
+        get() {
+            val items = maxOf(
+                store.systems.size,
+                store.weapons.size,
+                store.drones.size,
+                store.augments.size,
+                store.crew.size,
+            )
+            return ((items + StoreData.ITEMS_PER_SECTION - 1) / StoreData.ITEMS_PER_SECTION).coerceAtLeast(1)
         }
+    private val buyPageCount: Int get() = sectionPageCount * itemPageCount
+    private val currentSectionPage: Int get() = buyPage % sectionPageCount
+    private val currentItemPage: Int get() = buyPage / sectionPageCount
+
+    fun selectBuyPage(page: Int) {
+        val selected = page.coerceIn(0, buyPageCount - 1)
+        if (selected == buyPage)
+            return
+        buyPage = selected
+        updateButtons()
+    }
 
     init {
         updateButtons()
     }
 
+    fun refreshContents() {
+        updateButtons()
+    }
+
     private fun updateButtons() {
+        if (buyPage >= buyPageCount)
+            buyPage = buyPageCount - 1
+
         buttons.clear()
         buttons.add(closeButton)
+        pageTabButtons.clear()
 
         if (sellTab) {
             buttons.add(buyTabButton)
@@ -162,8 +218,21 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
             if (StoreData.SHOW_MISSILE_TRADE)
                 buttons.add(tradeButton)
 
-            if (store.sections.size > 2) {
-                buttons.add(if (secondBuyTab) buySubTab1Button else buySubTab2Button)
+            if (buyPageCount > 1) {
+                for (page in 0 until buyPageCount) {
+                    val button = object : Buttons.BasicButton(
+                        game,
+                        ConstPoint(PAGE_TABS_X + page * PAGE_TAB_STRIDE, PAGE_TABS_Y),
+                        ConstPoint(PAGE_TAB_WIDTH, PAGE_TAB_HEIGHT),
+                        (page + 1).toString(),
+                        3, sectionFont, 16,
+                        { selectBuyPage(page) },
+                    ) {
+                        override val disabled: Boolean get() = page == buyPage
+                    }
+                    pageTabButtons += button
+                    buttons += button
+                }
             }
 
             // Re-add the top and bottom buttons next draw
@@ -240,27 +309,12 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
         // Draw the hull repair section
         drawRepairSection(g)
 
-        // If there's more than two sections, show the tab buttons to swap between them.
-        if (store.sections.size > 2) {
-            val swapButton = if (secondBuyTab) buySubTab1Button else buySubTab2Button
-            swapButton.draw(g)
-
-            sectionFont.drawString(
-                position.x + GLOW_WIDTH + 374f,
-                position.y + GLOW_WIDTH + 27f,
-                game.translator["store_tab_page1"],
-                Constants.JUMP_DISABLED_TEXT
-            )
-            sectionFont.drawString(
-                position.x + GLOW_WIDTH + 374f + 104f,
-                position.y + GLOW_WIDTH + 27f,
-                game.translator["store_tab_page2"],
-                Constants.JUMP_DISABLED_TEXT
-            )
+        for (button in pageTabButtons) {
+            button.draw(g)
         }
 
         // Draw the two (top and bottom) main purchase sections
-        val sectionOffset = if (secondBuyTab) 2 else 0
+        val sectionOffset = currentSectionPage * 2
         drawBuySection(g, sectionOffset + 0, 59, buyButtonsUpper)
         drawBuySection(g, sectionOffset + 1, 268 + SECTION_EXTRA_HEIGHT, buyButtonsLower)
 
@@ -321,18 +375,14 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
         val buttonBaseY = repairSectionY - position.y
         val repairPricePos = ConstPoint(130, 28)
 
-        val repairPrice = when (game.currentBeacon.sector.difficultySectorNumber) {
-            0, 1, 2 -> 2
-            3, 4, 5 -> 3
-            else -> 4
-        }
+        val repairPrice = transactions.repairPrice
 
         repairButtons += object : RepairButton(ConstPoint(buttonX, buttonBaseY + 15), repairImg, repairPricePos) {
             override val nameKey: String get() = "repair_one_button"
             override val price: Int get() = repairPrice
 
             override fun buy() {
-                ship.health++
+                transactions.repair(false)
             }
         }
 
@@ -341,7 +391,7 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
             override val price: Int get() = (ship.maxHealth - ship.health) * repairPrice
 
             override fun buy() {
-                ship.health = ship.maxHealth
+                transactions.repair(true)
             }
         }
 
@@ -393,8 +443,9 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
         if (!updatingBuyButtons)
             return
 
-        for (i in 0 until StoreData.ITEMS_PER_SECTION) {
-            val system = store.systems.getOrNull(i)
+        for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
+            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val system = store.systems.getOrNull(slot)
             val isSubSystem = system?.info?.isSubSystem == true
 
             val images = when {
@@ -408,7 +459,7 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
             // Ships can have several slots for a system, so use one that's free
             val systemSlot = system?.let { ship.findFreeSystemSlot(it) }
-            val buttonPos = pos + ConstPoint(5, 17 + i * LIST_ROW_HEIGHT)
+            val buttonPos = pos + ConstPoint(5, 17 + visibleIndex * LIST_ROW_HEIGHT)
             buyButtons.add(object : BuyButton(buttonPos, images, ConstPoint(345, 27)) {
                 override val blueprint: Blueprint? get() = system
 
@@ -457,28 +508,8 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
                     }
 
                 override fun buy() {
-                    store.systems[i] = null
-                    updateButtons() // Make this button show as sold out
-
-                    // A clonebay bought in place of the medbay (or the other
-                    // way round) is upgraded as far as the one it replaces, so
-                    // its upgrades aren't lost
-                    val replaced = systemSlot!!.room.system
-                    systemSlot.room.setSystem(systemSlot)
-                    val bought = systemSlot.room.system
-                    if (bought != null && (replaced is Medbay || replaced is Clonebay)) {
-                        bought.energyLevels = maxOf(
-                            bought.energyLevels,
-                            replaced.energyLevels.coerceAtMost(bought.blueprint.maxPower)
-                        )
-                    }
-
-                    // The drones system comes with a free drone, as in vanilla
-                    val drone = store.freeDrone
-                    if (system.info == Drones.INFO && drone != null) {
-                        store.freeDrone = null
-                        ship.addBlueprint(drone, true)
-                    }
+                    transactions.buySystem(slot, system!!, systemSlot!!)
+                    updateButtons()
                 }
 
                 override fun drawInfoPanel(g: Graphics) {
@@ -503,10 +534,11 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
         val images = ButtonImageSet.select2(game, "img/storeUI/store_buy_crew")
 
-        for (index in 0 until StoreData.ITEMS_PER_SECTION) {
-            val crew = store.crew.getOrNull(index)
+        for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
+            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val crew = store.crew.getOrNull(slot)
 
-            val buttonPos = pos + gridOffset(index) + ConstPoint(19, 46)
+            val buttonPos = pos + gridOffset(visibleIndex) + ConstPoint(19, 46)
             buttons += object : BuyButton(buttonPos, images, ConstPoint(33, 89)) {
                 override val blueprint: Blueprint? get() = crew?.race
                 override val price: Int get() = crew!!.race.cost
@@ -514,8 +546,7 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
                 override val customDisabled: Boolean = game.isPlayerCrewFull
 
                 override fun buy() {
-                    store.crew[index] = null
-                    ship.addCrewMember(crew!!, false)
+                    transactions.buyCrew(slot, crew!!)
                     updateButtons()
                 }
 
@@ -573,10 +604,11 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
         val images = ButtonImageSet.select2(game, "img/storeUI/store_buy_weapons")
 
-        for (i in 0 until StoreData.ITEMS_PER_SECTION) {
-            val weapon = store.weapons.getOrNull(i)
+        for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
+            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val weapon = store.weapons.getOrNull(slot)
 
-            val buttonPos = pos + gridOffset(i) + ConstPoint(10, 37)
+            val buttonPos = pos + gridOffset(visibleIndex) + ConstPoint(10, 37)
             buyButtons.add(object : BuyButton(buttonPos, images, ConstPoint(42, 98)) {
                 override val blueprint: Blueprint? get() = weapon
                 override val price: Int get() = weapon?.cost ?: 0
@@ -585,11 +617,8 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
                     get() = weapon != null && !ship.hasRoomFor(weapon)
 
                 override fun buy() {
-                    store.weapons[i] = null
-                    updateButtons() // Make this button show as sold out
-
-                    if (!ship.addBlueprint(weapon!!, false))
-                        error("Couldn't find space to place purchased weapon!")
+                    transactions.buyWeapon(slot, weapon!!)
+                    updateButtons()
                 }
 
                 override fun drawInfoPanel(g: Graphics) {
@@ -610,10 +639,11 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
         val images = ButtonImageSet.select2(game, "img/storeUI/store_buy_drones")
 
-        for (i in 0 until StoreData.ITEMS_PER_SECTION) {
-            val drone = store.drones.getOrNull(i)
+        for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
+            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val drone = store.drones.getOrNull(slot)
 
-            val buttonPos = pos + gridOffset(i) + ConstPoint(10, 37)
+            val buttonPos = pos + gridOffset(visibleIndex) + ConstPoint(10, 37)
             buttons.add(object : BuyButton(buttonPos, images, ConstPoint(42, 98)) {
                 override val blueprint: Blueprint? get() = drone
                 override val price: Int get() = drone?.cost ?: 0
@@ -624,11 +654,8 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
                     get() = drone != null && !ship.hasRoomFor(drone)
 
                 override fun buy() {
-                    store.drones[i] = null
-                    updateButtons() // Make this button show as sold out
-
-                    if (!ship.addBlueprint(drone!!, false))
-                        error("Couldn't find space to place purchased drone!")
+                    transactions.buyDrone(slot, drone!!)
+                    updateButtons()
                 }
 
                 override fun drawInfoPanel(g: Graphics) {
@@ -648,10 +675,11 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
         val images = ButtonImageSet.select2(game, "img/storeUI/store_weapons")
 
-        for (i in 0 until StoreData.ITEMS_PER_SECTION) {
-            val augment = store.augments.getOrNull(i)
+        for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
+            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val augment = store.augments.getOrNull(slot)
 
-            val buttonPos = pos + ConstPoint(5, 17 + i * LIST_ROW_HEIGHT)
+            val buttonPos = pos + ConstPoint(5, 17 + visibleIndex * LIST_ROW_HEIGHT)
             buyButtons.add(object : BuyButton(buttonPos, images, ConstPoint(345, 27)) {
                 override val blueprint: Blueprint? get() = augment
 
@@ -670,11 +698,8 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
                     }
 
                 override fun buy() {
-                    store.augments[i] = null
-                    updateButtons() // Make this button show as sold out
-
-                    if (!ship.addBlueprint(augment!!, false))
-                        error("Couldn't find space to place purchased augment!")
+                    transactions.buyAugment(slot, augment!!)
+                    updateButtons()
                 }
 
                 override fun draw(g: Graphics) {
@@ -767,6 +792,7 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
     }
 
     override fun updateUI(x: Int, y: Int) {
+        transactions.update()
         super.updateUI(x, y)
 
         if (sellTab)
@@ -790,6 +816,87 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
             false -> BUY_EXTRA_HEIGHT
         }
         closeButton.windowOffset = position + ConstPoint(0, bottomOffset)
+    }
+
+    private inner class LocalStoreTransactionBackend : StoreTransactionBackend {
+        override val repairPrice: Int
+            get() = when (game.currentBeacon.sector.difficultySectorNumber) {
+                0, 1, 2 -> 2
+                3, 4, 5 -> 3
+                else -> 4
+            }
+
+        override fun chargeScrap(price: Int): Boolean {
+            if (ship.scrap < price)
+                return false
+            ship.scrap -= price
+            return true
+        }
+
+        override fun buyResource(resource: Resource) {
+            val available = store.availableResources[resource] ?: 0
+            if (available == 0)
+                return
+
+            val resourceSet = ResourceSet()
+            resourceSet[resource] = 1
+            game.givePlayerResources(resourceSet)
+            store.availableResources[resource] = available - 1
+        }
+
+        override fun buySystem(slot: Int, system: SystemBlueprint, install: SystemInstallConfiguration) {
+            store.systems[slot] = null
+
+            // A clonebay bought in place of the medbay (or the other way
+            // round) is upgraded as far as the one it replaces, so its
+            // upgrades aren't lost.
+            val replaced = install.room.system
+            install.room.setSystem(install)
+            val bought = install.room.system
+            if (bought != null && (replaced is Medbay || replaced is Clonebay)) {
+                bought.energyLevels = maxOf(
+                    bought.energyLevels,
+                    replaced.energyLevels.coerceAtMost(bought.blueprint.maxPower)
+                )
+            }
+
+            // The drones system comes with a free drone, as in vanilla.
+            val drone = store.freeDrone
+            if (system.info == Drones.INFO && drone != null) {
+                store.freeDrone = null
+                ship.addBlueprint(drone, true)
+            }
+        }
+
+        override fun buyCrew(slot: Int, crew: LivingCrewInfo) {
+            store.crew[slot] = null
+            ship.addCrewMember(crew, false)
+        }
+
+        override fun buyWeapon(slot: Int, weapon: AbstractWeaponBlueprint) {
+            store.weapons[slot] = null
+            if (!ship.addBlueprint(weapon, false))
+                error("Couldn't find space to place purchased weapon!")
+        }
+
+        override fun buyDrone(slot: Int, drone: DroneBlueprint) {
+            store.drones[slot] = null
+            if (!ship.addBlueprint(drone, false))
+                error("Couldn't find space to place purchased drone!")
+        }
+
+        override fun buyAugment(slot: Int, augment: AugmentBlueprint) {
+            store.augments[slot] = null
+            if (!ship.addBlueprint(augment, false))
+                error("Couldn't find space to place purchased augment!")
+        }
+
+        override fun repair(repairAll: Boolean) {
+            if (repairAll)
+                ship.health = ship.maxHealth
+            else
+                ship.health++
+        }
     }
 
     abstract inner class BuyButton(pos: IPoint, images: ButtonImageSet, val priceOffset: IPoint) :
@@ -843,9 +950,8 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
 
         private fun purchase() {
             // Check again, in case anything changed while confirming
-            if (disabled || ship.scrap < price)
+            if (disabled || ship.scrap < price || !transactions.chargeScrap(price))
                 return
-            ship.scrap -= price
 
             buySound.play()
 
@@ -891,14 +997,7 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
         }
 
         override fun buy() {
-            if (numAvailable == 0)
-                return
-
-            val resourceSet = ResourceSet()
-            resourceSet[resource] = 1
-            game.givePlayerResources(resourceSet)
-
-            store.availableResources[resource] = numAvailable - 1
+            transactions.buyResource(resource)
         }
 
         override fun drawInfoPanel(g: Graphics) {
@@ -971,6 +1070,14 @@ class StoreWindow(val game: InGameState, val ship: Ship, val store: StoreData, p
         private const val TAB_WIDTH = 136f
         const val TAB_LABEL_MAX_WIDTH = 110
         private const val SMALL_TAB_LABEL_RAISE = 3f
+
+        // Numbered buy-stock pages at the top right. Six fit in the space
+        // vanilla uses for its two wider page buttons.
+        private const val PAGE_TABS_X = GLOW_WIDTH + 342
+        private const val PAGE_TABS_Y = GLOW_WIDTH + 2
+        private const val PAGE_TAB_WIDTH = 28
+        private const val PAGE_TAB_HEIGHT = 24
+        private const val PAGE_TAB_STRIDE = 32
 
         // Where an augment's name starts in its store button, and how wide
         // it can be: up to a margin short of the line before the price

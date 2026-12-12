@@ -48,18 +48,22 @@ class BossRewards(elem: Element) {
         resources.droneParts += amounts.droneParts * size / NOMINAL_SIZE
 
         val manager = game.blueprintManager
-        val items = resources.items
 
         // The weapons: the boss's own first, then random twins and triples
         // of the stronger vanilla weapons
         val sizes = List(amounts.triples) { 3 } + List(amounts.twins) { 2 }
         val signature = weapon?.let { manager.getOrNull(it) as? AbstractWeaponBlueprint }
         if (signature != null)
-            items += signature
+            resources.addItem(signature)
         val pool = strongWeapons(game)
         for (count in sizes.drop(if (signature != null) 1 else 0)) {
             val base = pool.randomOrNull(rand) ?: break
-            items += WeaponSizes.combined(manager, base, count) ?: base
+            val generator = RandomRewardItem { rewardGame, random, _, _ ->
+                val randomBase = strongWeapons(rewardGame).randomOrNull(random)
+                    ?: error("No boss reward weapons available")
+                WeaponSizes.combined(rewardGame.blueprintManager, randomBase, count) ?: randomBase
+            }
+            resources.addItem(WeaponSizes.combined(manager, base, count) ?: base, generator)
         }
 
         // The rarer drones, each a twin or a triple one, as the weapons are
@@ -68,27 +72,44 @@ class BossRewards(elem: Element) {
             .filter { (it.rarity ?: 0) >= RARE }
         for (droneSize in droneSizes(tier).take(amounts.drones)) {
             val base = drones.randomOrNull(rand) ?: break
-            items += DroneSizes.combined(manager, base, droneSize) ?: base
+            val generator = RandomRewardItem { rewardGame, random, _, _ ->
+                val randomBase = rewardGame.blueprintManager.blueprints.values.filterIsInstance<DroneBlueprint>()
+                    .filter { (it.rarity ?: 0) >= RARE }
+                    .randomOrNull(random)
+                    ?: error("No boss reward drones available")
+                DroneSizes.combined(rewardGame.blueprintManager, randomBase, droneSize) ?: randomBase
+            }
+            resources.addItem(DroneSizes.combined(manager, base, droneSize) ?: base, generator)
         }
 
         // Rare augments the player doesn't have yet (unless they stack),
         // and never a race's
-        val owned = game.player.augments.map { it.name }.toSet()
-        val augments = manager.blueprints.values.filterIsInstance<AugmentBlueprint>()
-            .filter { (it.rarity ?: 0) >= RARE && it.name !in RACE_AUGMENTS }
-            .filter { it.stackable || it.name !in owned }
-            .shuffled(rand)
-        items += augments.take(amounts.augments)
+        val augments = rareAugments(game, game.player).shuffled(rand)
+        val augmentGenerator = RandomRewardItem { rewardGame, random, targetShip, alreadyRolled ->
+            val available = rareAugments(rewardGame, targetShip)
+            val unique = available.filter { it !in alreadyRolled }
+            (unique.ifEmpty { available }).randomOrNull(random)
+                ?: error("No boss reward augments available")
+        }
+        for (item in augments.take(amounts.augments))
+            resources.addItem(item, augmentGenerator)
 
         // The boss's own augment
-        augment?.let { manager.getOrNull(it) as? Blueprint }?.let { items += it }
+        augment?.let { manager.getOrNull(it) as? Blueprint }?.let { resources.addItem(it) }
 
         // Now and then, a Zoltan Shield too (which stacks, see
         // AugZoltanShield), on top of the rest
         val shield = manager.getOrNull(AugZoltanShield.NAME) as? AugmentBlueprint
         val shields = game.player.augments.count { it == shield }
         if (shield != null && shields < AugZoltanShield.MAX_STACKED && rand.nextFloat() < ZOLTAN_SHIELD_CHANCE)
-            items += shield
+            resources.addItem(shield)
+    }
+
+    private fun rareAugments(game: InGameState, ship: xyz.znix.xftl.Ship): List<AugmentBlueprint> {
+        val owned = ship.augments.map { it.name }.toSet()
+        return game.blueprintManager.blueprints.values.filterIsInstance<AugmentBlueprint>()
+            .filter { (it.rarity ?: 0) >= RARE && it.name !in RACE_AUGMENTS }
+            .filter { it.stackable || it.name !in owned }
     }
 
     /**

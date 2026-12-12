@@ -22,6 +22,18 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 /**
+ * A sector as the sector-map window displays it, whether it's the local
+ * game map or a server-provided co-op map.
+ */
+interface SectorMapNode<T : SectorMapNode<T>> {
+    val columnNumber: Int
+    val columnIndex: Int
+    val type: SectorType
+    val sectorClass: GameMap.SectorClass
+    val nextSectors: List<T>
+}
+
+/**
  * Represents the overall map of the game. This loads and parses the sector data (which defines all the
  * different types of sectors) and generates a random set of them to be used in the sector map.
  */
@@ -871,7 +883,7 @@ class GameMap private constructor(
          * The index of this column throughout the game (0-7 in vanilla)
          * - this sets the sector's X position.
          */
-        val columnNumber: Int,
+        override val columnNumber: Int,
 
         /**
          * The index of this sector within it's column - this sets it's Y position.
@@ -879,19 +891,19 @@ class GameMap private constructor(
          * Row doesn't seem like the appropriate word since they're not
          * in a grid, but it's pretty much that.
          */
-        val columnIndex: Int,
+        override val columnIndex: Int,
 
         /**
          * The exact type of sector.
          */
-        var type: SectorType,
+        override var type: SectorType,
 
-        var sectorClass: SectorClass
-    ) : ISerialReferencable {
+        override var sectorClass: SectorClass
+    ) : ISerialReferencable, SectorMapNode<SectorInfo> {
         /**
          * The sectors the player can jump to from this one.
          */
-        val nextSectors = ArrayList<SectorInfo>()
+        override val nextSectors = ArrayList<SectorInfo>()
 
         /**
          * The vanilla sector (0-7) this sector is equivalent to, in terms

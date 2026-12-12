@@ -173,7 +173,7 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
                 weapon.renderingCopyOffset = ConstPoint.ZERO
                 weapon.renderingFrontOffset = ConstPoint.ZERO
 
-                drawEnemyChargeBar(ship, weapon, hackedBy?.isPoweredUp == true, isHackActive)
+                drawEnemyChargeBar(ship, weapon, isHackedPoweredUp, isHackActive)
             }
 
             g.popTransform()

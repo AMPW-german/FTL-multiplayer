@@ -21,6 +21,8 @@ import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotShip
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
 import xyz.znix.xftl.coop.protocol.SnapshotWeapon
+import xyz.znix.xftl.Ship
+import xyz.znix.xftl.game.StoreData
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
@@ -325,6 +327,8 @@ class CoopServer(
             is CoopMessage.CampaignVote -> campaignVote(peer, message)
             CoopMessage.RequestStoreInventory -> requestStoreInventory(peer)
             is CoopMessage.StorePurchase -> storePurchase(peer, message)
+            is CoopMessage.StoreSell -> storeSell(peer, message)
+            is CoopMessage.StoreRepair -> storeRepair(peer, message)
             is CoopMessage.FleetGift -> fleetGift(peer, message)
             is CoopMessage.StartLobby -> startLobby(peer)
             is CoopMessage.Reconnect -> reconnect(peer, message)
@@ -828,59 +832,75 @@ class CoopServer(
     }
 
     private fun storePurchase(peer: Peer, message: CoopMessage.StorePurchase) {
+        performStoreTransaction(peer, message.actionId, message.expectedRevision) { transactions, store, buyer ->
+            transactions.purchase(store, buyer, message.kind, message.slot, message.itemId, message.units)
+        }
+    }
+
+    private fun storeSell(peer: Peer, message: CoopMessage.StoreSell) {
+        performStoreTransaction(peer, message.actionId, message.expectedRevision) { transactions, _, seller ->
+            transactions.sell(seller, message.saleSlot, message.slot, message.itemId)
+        }
+    }
+
+    private fun storeRepair(peer: Peer, message: CoopMessage.StoreRepair) {
+        performStoreTransaction(peer, message.actionId, message.expectedRevision) { transactions, _, ship ->
+            transactions.repair(ship, message.repairAll)
+        }
+    }
+
+    private fun performStoreTransaction(
+        peer: Peer,
+        actionId: Long,
+        expectedRevision: Long,
+        operation: (CoopStoreTransactions, StoreData, Ship) -> StorePurchaseResult,
+    ) {
         val game = lobbyFor(peer) ?: return
         val seat = peer.seat!!
         val activeRuntime = game.runtime
         if (!game.started || activeRuntime == null) {
-            peer.send(CoopMessage.StoreTransactionResult(message.actionId, false, "GAME_NOT_STARTED", game.revision, 0))
+            peer.send(CoopMessage.StoreTransactionResult(actionId, false, "GAME_NOT_STARTED", game.revision, 0))
             return
         }
-        seat.transactionResults[message.actionId]?.let {
+        seat.transactionResults[actionId]?.let {
             peer.send(it)
             return
         }
-        if (message.actionId <= seat.lastTransactionActionId) {
-            peer.send(CoopMessage.StoreTransactionResult(message.actionId, false, "DUPLICATE_ACTION", game.revision, 0))
+        if (actionId <= seat.lastTransactionActionId) {
+            peer.send(CoopMessage.StoreTransactionResult(actionId, false, "DUPLICATE_ACTION", game.revision, 0))
             return
         }
-        seat.lastTransactionActionId = message.actionId
+        seat.lastTransactionActionId = actionId
         val reason = when {
             game.reconnectHold || game.reconnectVoteOpen -> "RECONNECT_HOLD"
-            game.campaignBallot != null -> "CAMPAIGN_HOLD"
-            message.expectedRevision != game.revision -> "STALE_REVISION"
+            game.campaignBallot != null && game.campaignBallotKind == CampaignBallotKind.EVENT -> "CAMPAIGN_HOLD"
+            expectedRevision != game.revision -> "STALE_REVISION"
             !activeRuntime.isAtSafeBeacon() -> "UNSAFE_BEACON"
             else -> null
         }
         if (reason != null) {
-            sendTransactionResult(seat, message.actionId, false, reason, game)
+            sendTransactionResult(seat, actionId, false, reason, game)
             return
         }
         val store = activeRuntime.storeAtCurrentBeacon()
         if (store == null) {
-            sendTransactionResult(seat, message.actionId, false, "NO_STORE", game)
+            sendTransactionResult(seat, actionId, false, "NO_STORE", game)
             return
         }
         val buyer = activeRuntime.shipForSeat(seat.id)
         if (buyer == null) {
-            sendTransactionResult(seat, message.actionId, false, "INVALID_SEAT", game)
+            sendTransactionResult(seat, actionId, false, "INVALID_SEAT", game)
             return
         }
         val transactions = game.storeTransactions
         if (transactions == null) {
-            sendTransactionResult(seat, message.actionId, false, "RUNTIME_UNAVAILABLE", game)
+            sendTransactionResult(seat, actionId, false, "RUNTIME_UNAVAILABLE", game)
             return
         }
-        val result = transactions.purchase(
-            store,
-            buyer,
-            message.kind,
-            message.slot,
-            message.itemId,
-            message.units,
-        )
+        val result = operation(transactions, store, buyer)
         if (result.accepted)
             game.revision++
-        sendTransactionResult(seat, message.actionId, result.accepted, result.reason, game, result.totalCost)
+        sendTransactionResult(seat, actionId, result.accepted, result.reason, game, result.totalCost)
         if (result.accepted) {
             broadcastStoreInventory(game, activeRuntime)
             broadcastFleetResources(game, activeRuntime)
@@ -909,7 +929,7 @@ class CoopServer(
         seat.lastTransactionActionId = message.actionId
         val reason = when {
             game.reconnectHold || game.reconnectVoteOpen -> "RECONNECT_HOLD"
-            game.campaignBallot != null -> "CAMPAIGN_HOLD"
+            game.campaignBallot != null && game.campaignBallotKind == CampaignBallotKind.EVENT -> "CAMPAIGN_HOLD"
             message.expectedRevision != game.revision -> "STALE_REVISION"
             else -> null
         }
@@ -1141,47 +1161,55 @@ class CoopServer(
         force: Boolean = false,
     ) {
         val current = activeRuntime.headlessEventState()
-        val presentation = if (current != null) {
+        val closedRevision: Long
+        if (current != null) {
             if (!force && game.lastEventOpen && game.lastEventRevision == current.first)
                 return
             game.lastEventOpen = true
             game.lastEventRevision = current.first
-            val event = current.second
-            CampaignEventPresentation(
-                true,
-                current.first,
-                event.eventId,
-                event.text,
-                event.extraText,
-                event.rewards.toProtocol(),
-                event.choices.map { choice ->
-                    EventChoicePresentation(
-                        choice.choiceId,
-                        choice.text,
-                        choice.blue,
-                        choice.enabled,
-                        choice.rewards.toProtocol(),
-                    )
-                },
-            )
+            closedRevision = 0
         } else {
             if (!game.lastEventOpen)
                 return
-            val revision = activeRuntime.currentEventRevision()
+            closedRevision = activeRuntime.currentEventRevision()
             game.lastEventOpen = false
-            game.lastEventRevision = revision
-            CampaignEventPresentation(false, revision, "", "", "", null, emptyList())
+            game.lastEventRevision = closedRevision
         }
-        val message = CoopMessage.CampaignEventState(presentation)
-        game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
+
+        for (seat in game.seats.values) {
+            val connection = seat.connection ?: continue
+            val presentation = if (current != null) {
+                val event = current.second
+                CampaignEventPresentation(
+                    true,
+                    current.first,
+                    event.eventId,
+                    event.text,
+                    event.extraText,
+                    event.rewards.toProtocol(seat.id),
+                    event.choices.map { choice ->
+                        EventChoicePresentation(
+                            choice.choiceId,
+                            choice.text,
+                            choice.blue,
+                            choice.enabled,
+                            choice.rewards.toProtocol(seat.id),
+                        )
+                    },
+                )
+            } else {
+                CampaignEventPresentation(false, closedRevision, "", "", "", null, emptyList())
+            }
+            connection.send(CoopMessage.CampaignEventState(presentation))
+        }
     }
 
-    private fun xyz.znix.xftl.game.EventRewardSnapshot.toProtocol() = EventRewardSummary(
+    private fun xyz.znix.xftl.game.EventRewardSnapshot.toProtocol(seatId: Int) = EventRewardSummary(
         resources["FUEL"] ?: 0,
         resources["MISSILES"] ?: 0,
         resources["DRONES"] ?: 0,
         resources["SCRAP"] ?: 0,
-        itemIds,
+        itemIdsBySeat[seatId] ?: itemIds,
         crew.map { EventCrewReward(it.first, it.second) },
         lostCrewNames,
         intruders.map { EventCrewReward(it.first, it.second) },
@@ -1428,6 +1456,10 @@ class CoopServer(
         val gameplayHeld = game.pauseOwner != null || game.reconnectHold
         val immediateHeldOrder = message.kind == CoopCommandKind.TARGET_ENEMY ||
                 message.kind == CoopCommandKind.TARGET_BEAM ||
+                message.kind == CoopCommandKind.TARGET_MIND_CONTROL ||
+                message.kind == CoopCommandKind.TARGET_HACKING ||
+                message.kind == CoopCommandKind.ACTIVATE_HACKING ||
+                message.kind == CoopCommandKind.ACTIVATE_LOCKDOWN ||
                 message.kind == CoopCommandKind.MOVE_CREW ||
                 message.kind == CoopCommandKind.SET_SYSTEM_POWER ||
                 message.kind == CoopCommandKind.SET_WEAPON_POWER ||
@@ -1776,6 +1808,8 @@ class CoopServer(
                         SnapshotRoom(
                             it.id, it.localRoomId, it.systemId, it.oxygen, it.fires, it.breaches, it.systemDamage,
                             visible = it.visible,
+                            lockdownTime = it.lockdownTime,
+                            lockdownDuration = it.lockdownDuration,
                         )
                     },
                     ship.doors.map {
@@ -1788,14 +1822,17 @@ class CoopServer(
                         SnapshotSystem(
                             it.id, it.name, it.selectedPower, it.maximumPower, it.usablePower,
                             it.activeShieldLayers, it.shieldRechargeTimer, it.artilleryChargeProgress,
-                            it.mindControlTimeRemaining,
+                            it.mindControlTimeRemaining, it.mindControlPendingRoomId,
+                            it.hackingProbeLaunched, it.hackingProbeLanded, it.hackingPendingRoomId,
+                            it.hackingPulseTimeRemaining, it.hackedPoweredUp, it.hackedActive,
+                            it.cloakTimeRemaining, it.cloakAnimationTimer,
                         )
                     },
                     ship.crew.map {
                         SnapshotCrew(
                             it.id, it.ownerShipId, it.roomId, it.name, it.race, it.health, it.isDead,
                             it.pixelX, it.pixelY, it.targetRoomId, it.targetX, it.targetY, it.skillProgress,
-                            it.animation, it.mindControlledBySystemId,
+                            it.animation, it.mindControlledBySystemId, it.lockdownCooldown,
                         )
                     },
                     ship.reactorPower,
@@ -1826,6 +1863,11 @@ class CoopServer(
                     clonebayQueue = ship.clonebayQueue,
                     clonebayProgress = ship.clonebayProgress,
                     clonebayDyingProgress = ship.clonebayDyingProgress,
+                    augmentBlueprintIds = ship.augmentBlueprintIds,
+                    overflowAugmentBlueprintIds = ship.overflowAugmentBlueprintIds,
+                    cargoBlueprintIds = ship.cargoBlueprintIds,
+                    droneBlueprintIds = ship.droneBlueprintIds,
+                    overflowItemBlueprintIds = ship.overflowItemBlueprintIds,
                 )
             },
             state.campaignMap,

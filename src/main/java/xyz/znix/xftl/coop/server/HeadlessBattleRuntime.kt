@@ -2,15 +2,20 @@ package xyz.znix.xftl.coop.server
 
 import org.jdom2.Document
 import xyz.znix.xftl.AbstractSystem
+import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.Ship
 import xyz.znix.xftl.crew.AbstractCrew
+import xyz.znix.xftl.crew.CrewCrystal
 import xyz.znix.xftl.crew.CrewSlug
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.crew.Skill
 import xyz.znix.xftl.coop.protocol.CampaignChoice
 import xyz.znix.xftl.coop.protocol.CampaignBeaconState
 import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
+import xyz.znix.xftl.coop.protocol.CampaignMapSector
 import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
+import xyz.znix.xftl.coop.protocol.CampaignSectorClass
+import xyz.znix.xftl.coop.protocol.CAMPAIGN_WAIT_CHOICE_ID
 import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopMessage
@@ -39,7 +44,9 @@ import xyz.znix.xftl.coop.protocol.SnapshotPulsarEnvironment
 import xyz.znix.xftl.coop.protocol.SnapshotSunEnvironment
 import xyz.znix.xftl.coop.protocol.SnapshotSystemDamage
 import xyz.znix.xftl.coop.protocol.SnapshotUpgradeUndo
+import xyz.znix.xftl.coop.protocol.StoreCrewOffer
 import xyz.znix.xftl.coop.protocol.StoreOfferKind
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.game.DialogueWindow
 import xyz.znix.xftl.game.EnergySource
 import xyz.znix.xftl.game.HeadlessEventSnapshot
@@ -55,6 +62,8 @@ import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.sector.GameMap
 import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.systems.Artillery
+import xyz.znix.xftl.systems.Cloaking
+import xyz.znix.xftl.systems.Hacking
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.MindControl
 import xyz.znix.xftl.systems.Shields
@@ -77,6 +86,7 @@ import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import xyz.znix.xftl.weapons.WeaponSizes
 import java.util.IdentityHashMap
 import kotlin.math.sign
+import kotlin.random.Random
 
 enum class SimulationHold {
     TACTICAL,
@@ -101,6 +111,7 @@ data class BattleCrewSnapshot(
     val skillProgress: List<Float>,
     val animation: SnapshotCrewAnimation,
     val mindControlledBySystemId: Long?,
+    val lockdownCooldown: Float? = null,
 )
 
 data class BattleShipSnapshot(
@@ -140,6 +151,11 @@ data class BattleShipSnapshot(
     val clonebayQueue: List<SnapshotCloningCrew> = emptyList(),
     val clonebayProgress: Float = 0f,
     val clonebayDyingProgress: Float = 0f,
+    val augmentBlueprintIds: List<String> = emptyList(),
+    val overflowAugmentBlueprintIds: List<String> = emptyList(),
+    val cargoBlueprintIds: List<String> = emptyList(),
+    val droneBlueprintIds: List<String> = emptyList(),
+    val overflowItemBlueprintIds: List<String> = emptyList(),
 )
 
 data class BattleRoomSnapshot(
@@ -151,6 +167,8 @@ data class BattleRoomSnapshot(
     val breaches: List<SnapshotCellEffect> = emptyList(),
     val systemDamage: SnapshotSystemDamage? = null,
     val visible: Boolean = false,
+    val lockdownTime: Float = 0f,
+    val lockdownDuration: Float = 0f,
 )
 
 data class BattleDoorSnapshot(
@@ -173,6 +191,15 @@ data class BattleSystemSnapshot(
     val shieldRechargeTimer: Float?,
     val artilleryChargeProgress: Float?,
     val mindControlTimeRemaining: Float?,
+    val mindControlPendingRoomId: Long?,
+    val hackingProbeLaunched: Boolean?,
+    val hackingProbeLanded: Boolean?,
+    val hackingPendingRoomId: Long?,
+    val hackingPulseTimeRemaining: Float?,
+    val hackedPoweredUp: Boolean,
+    val hackedActive: Boolean,
+    val cloakTimeRemaining: Float?,
+    val cloakAnimationTimer: Float?,
 )
 
 data class BattleWeaponSnapshot(
@@ -296,7 +323,7 @@ class HeadlessBattleRuntime(
         if (activeEventWindow != null || game.isFinished || game.opponents.any { it.hostile })
             return false
         val fleet = seatShips.values.filterNot { it.isGone }
-        return fleet.isNotEmpty() && fleet.all { it.isFtlReady && it.fuelCount >= it.fuelPerJump }
+        return fleet.isNotEmpty() && fleet.all { it.isFtlReady }
     }
 
     fun survivingSeatIds(): Set<Int> =
@@ -341,6 +368,30 @@ class HeadlessBattleRuntime(
             Resource.entries.associate { it.name to (store.availableResources[it] ?: 0) },
             offers,
             store.freeDrone?.name,
+            store.crew.map { crew ->
+                crew?.let {
+                    StoreCrewOffer(
+                        it.race.name,
+                        it.name,
+                        it.colour,
+                        Skill.entries.map { skill -> it.skills.getValue(skill) },
+                    )
+                }
+            },
+            store.sections.map {
+                when (it) {
+                    StoreData.Section.WEAPONS -> StoreOfferKind.WEAPON
+                    StoreData.Section.DRONES -> StoreOfferKind.DRONE
+                    StoreData.Section.AUGMENTS -> StoreOfferKind.AUGMENT
+                    StoreData.Section.SYSTEMS -> StoreOfferKind.SYSTEM
+                    StoreData.Section.CREW -> StoreOfferKind.CREW
+                }
+            },
+            when (beacon.sector.difficultySectorNumber) {
+                0, 1, 2 -> 2
+                3, 4, 5 -> 3
+                else -> 4
+            },
         )
     }
 
@@ -379,16 +430,60 @@ class HeadlessBattleRuntime(
             return "RESOURCE_OVERFLOW"
         }
 
-        if (request.blueprints.map { it.slot }.distinct().size != request.blueprints.size)
+        data class GiftItem(val saleSlot: StoreSaleSlot, val slot: Int, val blueprint: Blueprint)
+
+        if (request.blueprints.map { it.saleSlot to it.slot }.distinct().size != request.blueprints.size)
             return "DUPLICATE_BLUEPRINT_SLOT"
         val items = request.blueprints.map { gift ->
-            if (gift.slot !in donor.cargoBlueprints.indices)
-                return "INVALID_BLUEPRINT_SLOT"
-            val item = donor.cargoBlueprints[gift.slot]
-                ?: return "BLUEPRINT_NOT_OWNED"
+            val item: Blueprint = when (gift.saleSlot) {
+                StoreSaleSlot.WEAPON -> {
+                    val weaponSlots = donor.weaponSlots ?: donor.hardpoints.size
+                    if (gift.slot >= weaponSlots)
+                        return "INVALID_BLUEPRINT_SLOT"
+                    donor.hardpoints.getOrNull(gift.slot)?.weapon?.type
+                        ?: return "BLUEPRINT_NOT_OWNED"
+                }
+                StoreSaleSlot.DRONE -> {
+                    var flatSlot = 0
+                    var found = false
+                    var blueprint: Blueprint? = null
+                    for (system in donor.droneSystems) {
+                        for (drone in system.drones) {
+                            if (flatSlot++ == gift.slot) {
+                                found = true
+                                blueprint = drone?.type
+                            }
+                        }
+                    }
+                    if (!found)
+                        return "INVALID_BLUEPRINT_SLOT"
+                    blueprint ?: return "BLUEPRINT_NOT_OWNED"
+                }
+                StoreSaleSlot.CARGO -> {
+                    if (gift.slot !in donor.cargoBlueprints.indices)
+                        return "INVALID_BLUEPRINT_SLOT"
+                    donor.cargoBlueprints[gift.slot]
+                        ?: return "BLUEPRINT_NOT_OWNED"
+                }
+                StoreSaleSlot.AUGMENT -> {
+                    if (gift.slot !in donor.augments.indices)
+                        return "INVALID_BLUEPRINT_SLOT"
+                    donor.augments[gift.slot]
+                }
+                StoreSaleSlot.OVERFLOW_ITEM -> {
+                    if (gift.slot !in donor.overflowItems.indices)
+                        return "INVALID_BLUEPRINT_SLOT"
+                    donor.overflowItems[gift.slot]
+                }
+                StoreSaleSlot.OVERFLOW_AUGMENT -> {
+                    if (gift.slot !in donor.overflowAugments.indices)
+                        return "INVALID_BLUEPRINT_SLOT"
+                    donor.overflowAugments[gift.slot]
+                }
+            }
             if (item.name != gift.blueprintId)
                 return "STALE_BLUEPRINT"
-            item
+            GiftItem(gift.saleSlot, gift.slot, item)
         }
 
         var freeCargo = recipient.cargoBlueprints.count { it == null }
@@ -397,8 +492,8 @@ class HeadlessBattleRuntime(
         var freeDrones = recipient.droneSystems.sumOf { system -> system.drones.count { it == null } }
         var freeAugments = recipient.maxAugments - recipient.augments.size
         val augmentNames = recipient.augments.map { it.name }.toMutableSet()
-        for (item in items) {
-            when (item) {
+        for (gift in items) {
+            when (val item = gift.blueprint) {
                 is AbstractWeaponBlueprint -> if (freeWeapons > 0) freeWeapons-- else freeCargo--
                 is DroneBlueprint -> if (freeDrones > 0) freeDrones-- else freeCargo--
                 is AugmentBlueprint -> {
@@ -447,9 +542,39 @@ class HeadlessBattleRuntime(
         recipient.dronesCount += request.droneParts
         recipient.scrap += request.scrap
 
-        items.forEach { item ->
-            check(donor.removeBlueprint(item))
-            check(recipient.addBlueprint(item, false))
+        fun removeGiftedDrone(slot: Int) {
+            var remaining = slot
+            for (system in donor.droneSystems) {
+                if (remaining < system.drones.size) {
+                    system.drones[remaining]?.removeAll()
+                    system.drones[remaining] = null
+                    return
+                }
+                remaining -= system.drones.size
+            }
+        }
+
+        items.groupBy { it.saleSlot }.forEach { (saleSlot, slotItems) ->
+            slotItems.sortedByDescending { it.slot }.forEach { gift ->
+                when (saleSlot) {
+                    StoreSaleSlot.WEAPON -> {
+                        check(donor.hardpoints[gift.slot].weapon?.type == gift.blueprint)
+                        donor.hardpoints[gift.slot].weapon = null
+                    }
+                    StoreSaleSlot.DRONE -> removeGiftedDrone(gift.slot)
+                    StoreSaleSlot.CARGO -> {
+                        check(donor.cargoBlueprints[gift.slot] == gift.blueprint)
+                        donor.cargoBlueprints[gift.slot] = null
+                    }
+                    StoreSaleSlot.AUGMENT -> check(donor.augments.removeAt(gift.slot) == gift.blueprint)
+                    StoreSaleSlot.OVERFLOW_ITEM -> check(donor.overflowItems.removeAt(gift.slot) == gift.blueprint)
+                    StoreSaleSlot.OVERFLOW_AUGMENT -> check(donor.overflowAugments.removeAt(gift.slot) == gift.blueprint)
+                }
+            }
+        }
+        donor.cargoUpdated()
+        items.forEach { gift ->
+            check(recipient.addBlueprint(gift.blueprint, false))
         }
         crew.zip(freeCrewPoints).forEach { (member, destination) ->
             member.removeFromShip()
@@ -494,30 +619,47 @@ class HeadlessBattleRuntime(
         setHold(SimulationHold.EVENT, activeEventWindow != null)
     }
 
+    private fun jumpableBeacons(): List<Beacon> {
+        val current = game.currentBeacon
+        return current.sector.beacons
+            .filter { it != current && game.canJumpTo(it) }
+            .sortedWith(compareBy({ it.pos.x }, { it.pos.y }))
+    }
+
     fun campaignChoices(): List<CampaignChoice> {
         if (!canOpenCampaignBallot())
             return emptyList()
 
         val current = game.currentBeacon
         val targets = linkedMapOf<String, RouteTarget>()
-        val choices = if (current.isExit) {
-            current.sector.info.nextSectors.sortedWith(compareBy({ it.columnNumber }, { it.columnIndex }))
-                .map { next ->
-                    val id = "sector:${next.columnNumber}:${next.columnIndex}"
-                    targets[id] = RouteTarget.SectorTarget(next)
-                    CampaignChoice(id, next.type.name, next.columnNumber, next.columnIndex)
-                }
-        } else {
-            current.neighbours.sortedWith(compareBy({ it.pos.x }, { it.pos.y })).mapNotNull { beacon ->
-                if (!game.canJumpTo(beacon))
-                    return@mapNotNull null
+        val choices = ArrayList<CampaignChoice>()
+        val fleetCanJump = seatShips.values.filterNot { it.isGone }.all { ship ->
+            ship.fuelPerJump >= 0 && ship.fuelCount >= ship.fuelPerJump
+        }
+        if (fleetCanJump) {
+            jumpableBeacons().forEach { beacon ->
                 val index = beacon.sector.beacons.indexOf(beacon)
                 val info = beacon.sector.info
                 val id = "beacon:${info.columnNumber}:${info.columnIndex}:$index"
                 targets[id] = RouteTarget.BeaconTarget(beacon)
-                CampaignChoice(id, beacon.event.debugId, beacon.pos.x.toInt(), beacon.pos.y.toInt())
+                choices += CampaignChoice(id, beacon.event.debugId, beacon.pos.x.toInt(), beacon.pos.y.toInt())
+            }
+            if (current.isExit) {
+                current.sector.info.nextSectors.sortedWith(compareBy({ it.columnNumber }, { it.columnIndex }))
+                    .forEach { next ->
+                        val id = "sector:${next.columnNumber}:${next.columnIndex}"
+                        targets[id] = RouteTarget.SectorTarget(next)
+                        choices += CampaignChoice(id, next.type.name, next.columnNumber, next.columnIndex)
+                    }
             }
         }
+        targets[CAMPAIGN_WAIT_CHOICE_ID] = RouteTarget.WaitTarget
+        choices += CampaignChoice(
+            CAMPAIGN_WAIT_CHOICE_ID,
+            CAMPAIGN_WAIT_CHOICE_ID,
+            current.pos.x.toInt(),
+            current.pos.y.toInt(),
+        )
         routeTargets = targets
         return choices
     }
@@ -529,8 +671,13 @@ class HeadlessBattleRuntime(
 
         val current = game.currentBeacon
         val destination = when (target) {
+            RouteTarget.WaitTarget -> {
+                commitWaitAtBeacon()
+                routeTargets = emptyMap()
+                return true
+            }
             is RouteTarget.BeaconTarget -> {
-                if (current.isExit || !game.canJumpTo(target.beacon))
+                if (!game.canJumpTo(target.beacon))
                     return false
                 target.beacon
             }
@@ -552,6 +699,36 @@ class HeadlessBattleRuntime(
         fleet.filter { it !== game.player }.forEach { it.resetAfterJump() }
         routeTargets = emptyMap()
         return true
+    }
+
+    private fun commitWaitAtBeacon() {
+        val fleet = seatShips.values.filterNot { it.isGone }
+        fleet.forEach { it.resetAfterJump() }
+        game.advanceFleet()
+
+        val current = game.currentBeacon
+        if (!current.isOvertaken) {
+            val escape = game.escapeFromHazardEvent()
+            if (escape != null) {
+                game.showEventDialogue(escape, Random.nextInt())
+                current.clearEnvironment()
+                return
+            }
+        }
+
+        val eventName = when {
+            current.isOvertaken -> when (game.content.enableAdvancedEdition) {
+                true -> "NO_FUEL_FLEET_DLC"
+                false -> "NO_FUEL_FLEET"
+            }
+            else -> "NO_FUEL"
+        }
+        val event = game.eventManager[eventName].resolve()
+        game.showEventDialogue(event, Random.nextInt())
+
+        if (current.isOvertaken && event.fleetBackground != null)
+            current.event = event
+        current.clearEnvironment()
     }
 
     fun advance(elapsedSeconds: Double): Int {
@@ -717,9 +894,9 @@ class HeadlessBattleRuntime(
         val current = game.currentBeacon
         val sector = current.sector
         val currentIndex = sector.beacons.indexOf(current)
-        val choicesByBeacon = if (current.isExit) emptyMap() else current.neighbours.mapNotNull { beacon ->
+        val choicesByBeacon = jumpableBeacons().mapNotNull { beacon ->
             val index = sector.beacons.indexOf(beacon)
-            if (index < 0 || !game.canJumpTo(beacon))
+            if (index < 0)
                 return@mapNotNull null
             val choiceId = "beacon:${sector.info.columnNumber}:${sector.info.columnIndex}:$index"
             index to choiceId
@@ -748,6 +925,18 @@ class HeadlessBattleRuntime(
                     break
             }
         }
+        val sectorInfos = game.gameMap.sectors.flatten()
+        val sectorIndices = sectorInfos.mapIndexed { index, info -> info to index }.toMap()
+        val sectorMap = sectorInfos.map { info ->
+            CampaignMapSector(
+                info.columnNumber,
+                info.columnIndex,
+                info.type.name,
+                CampaignSectorClass.valueOf(info.sectorClass.name),
+                info.nextSectors.map { sectorIndices.getValue(it) },
+                game.visitedSectors.contains(info),
+            )
+        }
         return CampaignMapSnapshot(
             sector.sectorNumber,
             sector.type.name,
@@ -764,6 +953,7 @@ class HeadlessBattleRuntime(
                     },
                     choicesByBeacon[index],
                     beacon.hasQuest,
+                    beacon.hasStore,
                     beacon.nebulaType?.let { SnapshotEnvironmentType.valueOf(it.name) },
                 )
             },
@@ -771,6 +961,8 @@ class HeadlessBattleRuntime(
             sector.dangerZoneCentre.y,
             futureFleetCenters,
             currentFleetZoneX,
+            sectorMap,
+            sectorIndices.getValue(sector.info),
         )
     }
 
@@ -799,6 +991,11 @@ class HeadlessBattleRuntime(
             CoopCommandKind.RETURN_CREW_POSITIONS -> updateCrewPositions(player, command, false)
             CoopCommandKind.TELEPORT_SEND -> teleportUsingSystem(player, command, true)
             CoopCommandKind.TELEPORT_RETRIEVE -> teleportUsingSystem(player, command, false)
+            CoopCommandKind.TARGET_MIND_CONTROL -> targetMindControl(player, command)
+            CoopCommandKind.TARGET_HACKING -> targetHacking(player, command)
+            CoopCommandKind.ACTIVATE_HACKING -> activateHacking(player, command)
+            CoopCommandKind.ACTIVATE_LOCKDOWN -> activateLockdown(player, command)
+            CoopCommandKind.ACTIVATE_CLOAKING -> activateCloaking(player, command)
         }
         if (!accepted)
             return rejected(command, "INVALID_OR_UNSUPPORTED_ORDER")
@@ -866,6 +1063,8 @@ class HeadlessBattleRuntime(
                         )
                     },
                     visible = ally || room.playerHasVision || (ship.coopObservedBySensorPower ?: 0) >= 2,
+                    lockdownTime = room.lockdownTime,
+                    lockdownDuration = room.lockdownDuration,
                 )
             },
             ship.doors.map { door ->
@@ -894,6 +1093,15 @@ class HeadlessBattleRuntime(
                     (system as? Shields)?.rechargeTimer,
                     (system as? Artillery)?.chargeProgress,
                     (system as? MindControl)?.timeRemaining,
+                    (system as? MindControl)?.pendingRoom?.let(::entityId),
+                    (system as? Hacking)?.droneLaunched,
+                    (system as? Hacking)?.droneLanded,
+                    (system as? Hacking)?.pendingRoom?.let(::entityId),
+                    (system as? Hacking)?.pulseTimeRemaining,
+                    system.isHackedPoweredUp,
+                    system.isHackActive,
+                    (system as? Cloaking)?.timeRemaining,
+                    (system as? Cloaking)?.coopAnimationTimer,
                 )
             },
             ship.crew.filterIsInstance<LivingCrew>().map { crew ->
@@ -915,6 +1123,7 @@ class HeadlessBattleRuntime(
                     Skill.entries.map { crew.info.skills.getValue(it) },
                     crewAnimationSnapshot(crew),
                     crew.mindControlledBy?.let(::entityId),
+                    (crew as? CrewCrystal)?.lockdownCooldown,
                 )
             },
             ship.purchasedReactorPower,
@@ -994,6 +1203,17 @@ class HeadlessBattleRuntime(
             }.orEmpty(),
             clonebayProgress = ship.clonebay?.cloneProgress ?: 0f,
             clonebayDyingProgress = ship.clonebay?.dyingProgress ?: 0f,
+            augmentBlueprintIds = ship.augments.map { it.name },
+            overflowAugmentBlueprintIds = ship.overflowAugments.map { it.name },
+            cargoBlueprintIds = ship.cargoBlueprints.map { it?.name.orEmpty() },
+            droneBlueprintIds = buildList {
+                for (system in ship.droneSystems) {
+                    for (info in system.drones) {
+                        add(info?.type?.name.orEmpty())
+                    }
+                }
+            },
+            overflowItemBlueprintIds = ship.overflowItems.map { it.name },
         )
 
     private fun projectileSnapshot(projectile: xyz.znix.xftl.weapons.IProjectile): SnapshotProjectile? {
@@ -1268,6 +1488,19 @@ class HeadlessBattleRuntime(
         return crew.setTargetRoom(destination)
     }
 
+    private fun activateLockdown(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (command.value != 0L)
+            return false
+        val crew = crewsById[command.entityId] as? CrewCrystal ?: return false
+        if (crew.mindControlledBy != null || !game.isShipPresent(crew.room.ship))
+            return false
+        val ownerControls = crew.ownerShip === ship
+        val hostControls = crew.room.ship === ship && crew.ownerShip?.coopFleetMember == true
+        if (!ownerControls && !hostControls)
+            return false
+        return crew.lockDown()
+    }
+
     private fun updateCrewPositions(ship: Ship, command: CoopMessage.Command, save: Boolean): Boolean {
         if (command.entityId != 0L || command.value != 0L)
             return false
@@ -1276,6 +1509,48 @@ class HeadlessBattleRuntime(
         else
             ship.loadCrewPositions()
         return true
+    }
+
+    private fun targetMindControl(ship: Ship, command: CoopMessage.Command): Boolean {
+        val system = systemsById[command.entityId] as? MindControl ?: return false
+        if (system !in ship.mindControlSystems || !system.ready)
+            return false
+        val room = roomsById[command.value] ?: return false
+        if (!game.isShipPresent(room.ship) || (room.ship !== ship && !game.isEnemyOf(ship, room.ship)))
+            return false
+        system.pendingRoom = room
+        return true
+    }
+
+    private fun targetHacking(ship: Ship, command: CoopMessage.Command): Boolean {
+        val system = systemsById[command.entityId] as? Hacking ?: return false
+        if (system !in ship.hackingSystems || system.droneLaunched || system.powerSelected == 0 || system.isPowerLocked)
+            return false
+        val room = roomsById[command.value] ?: return false
+        if (!game.isShipPresent(room.ship) || room.ship === ship || !game.isEnemyOf(ship, room.ship))
+            return false
+        system.selectTarget(room)
+        return true
+    }
+
+    private fun activateHacking(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (command.value != 0L)
+            return false
+        val system = systemsById[command.entityId] as? Hacking ?: return false
+        if (system !in ship.hackingSystems || !system.droneLanded)
+            return false
+        system.startHackingPulse()
+        return system.active
+    }
+
+    private fun activateCloaking(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (command.value != 0L)
+            return false
+        val system = systemsById[command.entityId] as? Cloaking ?: return false
+        if (system !in ship.cloakingSystems)
+            return false
+        system.activateCloak()
+        return system.active
     }
 
     private fun teleportUsingSystem(ship: Ship, command: CoopMessage.Command, send: Boolean): Boolean {
@@ -1403,6 +1678,7 @@ class HeadlessBattleRuntime(
     private sealed interface RouteTarget {
         data class BeaconTarget(val beacon: Beacon) : RouteTarget
         data class SectorTarget(val sector: GameMap.SectorInfo) : RouteTarget
+        data object WaitTarget : RouteTarget
     }
 
     private fun Long.toIntOrNull(): Int? =

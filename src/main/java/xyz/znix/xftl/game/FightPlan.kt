@@ -187,7 +187,10 @@ object BigShipRewards {
         if (ship.isHybrid) {
             salvage.resources.scrap += (event.resolveResources(game, random).scrap * HYBRID_SCRAP).toInt()
             if (random.nextFloat() < HYBRID_COMBINED_CHANCE)
-                salvage.resources.items += game.lootPool.getCombinedWeapon(random)
+                salvage.resources.addItem(
+                    game.lootPool.getCombinedWeapon(random),
+                    LootDropGenerator.combinedWeaponGenerator(),
+                )
         }
         if (!ship.type.isVariant)
             return salvage
@@ -199,14 +202,15 @@ object BigShipRewards {
             salvage.resources.missiles += again.missiles
             salvage.resources.droneParts += again.droneParts
             salvage.resources.scrap += again.scrap
-            salvage.resources.items += again.items
+            salvage.resources.copyItemsFrom(again)
         }
 
         if (random.nextFloat() < ITEM_CHANCE * extra) {
-            salvage.resources.items += when (random.nextBoolean()) {
+            val item = when (random.nextBoolean()) {
                 true -> game.lootPool.getWeapon(random)
                 false -> game.lootPool.getAugment(random)
             }
+            salvage.resources.addItem(item, LootDropGenerator.weaponOrAugmentGenerator())
         }
         return salvage
     }

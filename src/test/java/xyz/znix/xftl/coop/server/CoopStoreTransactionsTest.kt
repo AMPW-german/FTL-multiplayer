@@ -1,6 +1,8 @@
 package xyz.znix.xftl.coop.server
 
+import org.intellij.lang.annotations.Language
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -9,6 +11,9 @@ import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.StoreData
 import xyz.znix.xftl.coop.protocol.StoreOfferKind
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
+import xyz.znix.xftl.systems.SystemBlueprint
+import xyz.znix.xftl.testkit.InGameTest
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
@@ -123,20 +128,204 @@ class CoopStoreTransactionsTest {
             assertEquals((solo.availableResources[Resource.FUEL] ?: 0) * 3, fleet.availableResources[Resource.FUEL])
             assertEquals((solo.availableResources[Resource.MISSILES] ?: 0) * 3, fleet.availableResources[Resource.MISSILES])
             assertEquals((solo.availableResources[Resource.DRONES] ?: 0) * 3, fleet.availableResources[Resource.DRONES])
-            assertTrue(fleet.weapons.size >= solo.weapons.size)
-            assertTrue(fleet.drones.size >= solo.drones.size)
-            assertTrue(fleet.augments.size >= solo.augments.size)
-            assertTrue(fleet.crew.size >= solo.crew.size)
-            assertTrue(fleet.systems.size >= solo.systems.size)
-            assertTrue(
-                listOf(
-                    fleet.weapons.size - solo.weapons.size,
-                    fleet.drones.size - solo.drones.size,
-                    fleet.augments.size - solo.augments.size,
-                    fleet.crew.size - solo.crew.size,
-                    fleet.systems.size - solo.systems.size,
-                ).any { it > 0 },
+            assertEquals(fleet.sections.distinct().size, fleet.sections.size)
+
+            // Civilian stores have six things per section solo, so a fleet of
+            // three fills three shelves of six. Repeats are expected: there
+            // aren't eighteen different crew races or systems.
+            val expectedItems = StoreData.ITEMS_PER_SECTION * 3
+            var sawCrew = false
+            var sawSystems = false
+            var sawVariedDrones = false
+            for (seed in 0 until 20) {
+                val scaled = StoreData().apply {
+                    generateRandomContents(game, Random(seed), fleetSize = 3)
+                }
+                if (StoreData.Section.WEAPONS in scaled.sections)
+                    assertEquals(expectedItems, scaled.weapons.size)
+                if (StoreData.Section.DRONES in scaled.sections) {
+                    assertEquals(expectedItems, scaled.drones.size)
+                    sawVariedDrones = sawVariedDrones || scaled.drones.distinct().size > StoreData.ITEMS_PER_SECTION
+                }
+                if (StoreData.Section.AUGMENTS in scaled.sections)
+                    assertEquals(expectedItems, scaled.augments.size)
+                if (StoreData.Section.CREW in scaled.sections) {
+                    sawCrew = true
+                    assertEquals(expectedItems, scaled.crew.size)
+                    assertTrue(scaled.crew.filterNotNull().groupingBy { it.race }.eachCount().values.any { it > 1 })
+                }
+                if (StoreData.Section.SYSTEMS in scaled.sections) {
+                    sawSystems = true
+                    assertEquals(expectedItems, scaled.systems.size)
+                    assertTrue(scaled.systems.filterNotNull().groupingBy { it }.eachCount().values.any { it > 1 })
+                }
+            }
+            assertTrue(sawCrew)
+            assertTrue(sawSystems)
+            assertTrue(sawVariedDrones)
+            assertTrue(solo.weapons.size <= StoreData.ITEMS_PER_SECTION)
+            assertTrue(solo.drones.size <= StoreData.ITEMS_PER_SECTION)
+            assertTrue(solo.augments.size <= StoreData.ITEMS_PER_SECTION)
+            assertTrue(solo.crew.size <= StoreData.ITEMS_PER_SECTION)
+            assertTrue(solo.systems.size <= StoreData.ITEMS_PER_SECTION)
+        }
+    }
+
+
+    @Test
+    fun duplicateSystemOffersAreSeparateStockButCannotBeInstalledTwice() {
+        val kit = InGameTest(extraBlueprints = listOf(SYSTEM_STORE_XML), playerShip = "TEST_SYSTEM_STORE_SHIP")
+        val ship = kit.player
+        val drones = kit.state.blueprintManager["drones"] as SystemBlueprint
+        val store = StoreData().apply {
+            sections += StoreData.Section.SYSTEMS
+            systems += drones
+            systems += drones
+        }
+        ship.scrap = drones.cost * 2
+        val transactions = CoopStoreTransactions(kit.state)
+
+        val first = transactions.purchase(store, ship, StoreOfferKind.SYSTEM, 0, drones.name, 1)
+        val second = transactions.purchase(store, ship, StoreOfferKind.SYSTEM, 1, drones.name, 1)
+
+        assertTrue(first.accepted)
+        assertEquals("NO_CAPACITY", second.reason)
+        assertNull(store.systems[0])
+        assertEquals(drones, store.systems[1])
+        assertEquals(drones.cost, ship.scrap)
+        assertEquals(1, ship.systems.count { it.blueprint == drones })
+    }
+
+    @Test
+    fun systemPurchaseIsRejectedAtTheShipSystemLimit() {
+        val kit = InGameTest(extraBlueprints = listOf(SYSTEM_STORE_XML), playerShip = "TEST_SYSTEM_LIMIT_SHIP")
+        val ship = kit.player
+        assertEquals(ship.maxMainSystems, ship.mainSystems.size)
+        val drones = kit.state.blueprintManager["drones"] as SystemBlueprint
+        val store = StoreData().apply {
+            sections += StoreData.Section.SYSTEMS
+            systems += drones
+        }
+        ship.scrap = drones.cost
+
+        val result = CoopStoreTransactions(kit.state).purchase(
+            store,
+            ship,
+            StoreOfferKind.SYSTEM,
+            0,
+            drones.name,
+            1,
+        )
+
+        assertEquals("NO_CAPACITY", result.reason)
+        assertEquals(drones, store.systems[0])
+        assertEquals(drones.cost, ship.scrap)
+    }
+
+    companion object {
+        @Language("XML")
+        private const val SYSTEM_STORE_XML = """
+<FTL>
+    <systemBlueprint name="drones">
+        <type>drones</type>
+        <startPower>1</startPower>
+        <maxPower>1</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <shipBlueprint name="TEST_SYSTEM_STORE_SHIP" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <maxSystems>4</maxSystems>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <drones power="1" max="1" room="3" start="false"/>
+        </systemList>
+    </shipBlueprint>
+    <shipBlueprint name="TEST_SYSTEM_LIMIT_SHIP" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <maxSystems>2</maxSystems>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <drones power="1" max="1" room="3" start="false"/>
+        </systemList>
+    </shipBlueprint>
+</FTL>
+"""
+    }
+
+    @Test
+    fun saleRemovesTheSelectedCargoItemAndPaysHalfItsCost() {
+        val archive = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", archive.toFile().isFile)
+
+        HeadlessGameContent.load(archive, enableAdvancedEdition = true).use { loaded ->
+            val game = InGameState(
+                null,
+                loaded.content,
+                loaded.content.blueprintManager.defaultPlayerShip,
+                Difficulty.NORMAL,
+                null,
             )
+            val weapon = loaded.content.blueprintManager.blueprints.values
+                .filterIsInstance<AbstractWeaponBlueprint>()
+                .first()
+            game.player.cargoBlueprints[0] = weapon
+            game.player.scrap = 17
+
+            val result = CoopStoreTransactions(game).sell(
+                game.player,
+                StoreSaleSlot.CARGO,
+                0,
+                weapon.name,
+            )
+
+            assertTrue(result.accepted)
+            assertEquals("SOLD", result.reason)
+            assertEquals(weapon.cost / 2, result.totalCost)
+            assertEquals(17 + weapon.cost / 2, game.player.scrap)
+            assertNull(game.player.cargoBlueprints[0])
+        }
+    }
+
+    @Test
+    fun repairsChargeTheSectorPriceAndNeverExceedMaximumHull() {
+        val archive = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", archive.toFile().isFile)
+
+        HeadlessGameContent.load(archive, enableAdvancedEdition = true).use { loaded ->
+            val game = InGameState(
+                null,
+                loaded.content,
+                loaded.content.blueprintManager.defaultPlayerShip,
+                Difficulty.NORMAL,
+                null,
+            )
+            val transactions = CoopStoreTransactions(game)
+            val price = when (game.currentBeacon.sector.difficultySectorNumber) {
+                0, 1, 2 -> 2
+                3, 4, 5 -> 3
+                else -> 4
+            }
+            game.player.health = game.player.maxHealth - 3
+            game.player.scrap = price * 3
+
+            val one = transactions.repair(game.player, repairAll = false)
+            assertTrue(one.accepted)
+            assertEquals(price, one.totalCost)
+            assertEquals(game.player.maxHealth - 2, game.player.health)
+
+            val all = transactions.repair(game.player, repairAll = true)
+            assertTrue(all.accepted)
+            assertEquals(price * 2, all.totalCost)
+            assertEquals(game.player.maxHealth, game.player.health)
+            assertEquals(0, game.player.scrap)
+            assertEquals("NO_REPAIR_NEEDED", transactions.repair(game.player, true).reason)
         }
     }
 }

@@ -98,15 +98,38 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
     val isIonised: Boolean get() = ionTimer > 0
 
     /**
-     * If non-null, this is the hacking system that's attacking this system.
+     * The hacking systems whose probes are attached to this system.
      */
-    var hackedBy: Hacking? = null
+    val hackingAttackers = ArrayList<Hacking>()
+
+    private var useCoopHackState = false
+    private var coopHackedPoweredUp = false
+    private var coopHackActive = false
+
+    /**
+     * True if a powered hacking probe is attached to this system.
+     */
+    val isHackedPoweredUp: Boolean
+        get() = if (useCoopHackState) coopHackedPoweredUp else hackingAttackers.any { it.isPoweredUp }
 
     /**
      * True if this system is being hacked by a hacking system currently
      * running its hacking pulse.
      */
-    val isHackActive: Boolean get() = hackedBy?.active == true
+    val isHackActive: Boolean
+        get() = if (useCoopHackState) coopHackActive else hackingAttackers.any { it.active }
+
+    fun addHackingAttacker(hacking: Hacking) {
+        if (hacking !in hackingAttackers)
+            hackingAttackers += hacking
+    }
+
+    /** Install server-authoritative hacking effects in a co-op projection ship. */
+    fun setCoopProjectionHackedState(poweredUp: Boolean, active: Boolean) {
+        useCoopHackState = true
+        coopHackedPoweredUp = poweredUp
+        coopHackActive = active
+    }
 
     /**
      * The server-authoritative power limit in a co-op projection ship.
@@ -212,12 +235,9 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
 
         // Check if the hacking probe is still in place.
         // This is checked here rather than the hacking system
-        // un-setting hackedBy to make the game more robust
+        // un-setting them to make the game more robust
         // if one of the ships jumps away or something similar.
-        hackedBy?.let {
-            if (!it.checkStillAttacking(this))
-                hackedBy = null
-        }
+        hackingAttackers.removeIf { !it.checkStillAttacking(this) }
     }
 
     open fun drawBackground(g: Graphics) {
@@ -349,7 +369,7 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
         var modifiedProgress = progress
 
         // If a system is hacked, repairs run at half-speed
-        if (hackedBy?.isPoweredUp == true) {
+        if (isHackedPoweredUp) {
             modifiedProgress /= 2f
         }
 
@@ -576,7 +596,7 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
 
         // If this room has a hacking probe attached and turned on - whether
         // or not it's in a hacking pulse - then draw the hacking laptop icon.
-        if (hackedBy?.isPoweredUp == true) {
+        if (isHackedPoweredUp) {
             // Draw the hacking icon at the top
             val lockImg = game.getImg("img/icons/s_hacked.png")
             lockImg.draw(barX + 1f - 9f, statusIconY - 24f)
@@ -637,7 +657,7 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
         // configured computer location for an un-mannable system.
         // (canBeManned enables automatic computer placement)
         return configuration.computerPoint != null
-                && hackedBy?.isPoweredUp != true
+                && !isHackedPoweredUp
                 && undamagedEnergy > 0
                 && info.canBeManned
                 // (ionised, but not on a cooldown, which only holds its
@@ -724,7 +744,7 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
         SaveUtil.addTagFloat(elem, "repairProgress", repairProgress, 0f)
         SaveUtil.addTagFloat(elem, "damageProgress", damageProgress, 0f)
 
-        // Don't save hackedBy, it'll be set by the enemy hacking system when it loads.
+        // Don't save the hacking attackers, they'll be set by the enemy hacking systems when they load.
 
         saveSystem(elem, refs)
     }

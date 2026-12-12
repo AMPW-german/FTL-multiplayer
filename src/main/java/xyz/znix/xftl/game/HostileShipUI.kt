@@ -292,7 +292,7 @@ class HostileShipUI @JvmOverloads constructor(
             val y = boxBottomY - 49
             val x = systemsX + i * systemSpacing
 
-            val roomPowerVisible = powerVisible || sys.hackedBy?.isPoweredUp == true
+            val roomPowerVisible = powerVisible || sys.isHackedPoweredUp
 
             sys.drawIconAndPower(game, g, false, roomPowerVisible, false, x, y)
         }

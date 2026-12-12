@@ -111,13 +111,29 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
         lockdownDuration = max(lockdownTime, if (isLockedDown) lockdownDuration else 0f)
     }
 
+    fun setCoopProjectionLockdown(time: Float, duration: Float) {
+        if (time > 0f && !isLockedDown) {
+            lockdownElapsed = max(0f, duration - time)
+            lockdownShards = null
+        }
+        lockdownTime = max(0f, time)
+        lockdownDuration = max(lockdownTime, duration)
+        if (!isLockedDown)
+            lockdownShards = null
+    }
+
+    fun updateCoopProjectionLockdown(dt: Float) {
+        updateLockdown(dt)
+    }
+
     // How long it's been locked down, for its crystal growing (see
     // renderLockdown), and the crystal's shards, made when it's first drawn
     private var lockdownElapsed: Float = 0f
 
     // How long it was locked down for, for its crystal shrinking away as
     // that runs out (see renderLockdown)
-    private var lockdownDuration: Float = 0f
+    var lockdownDuration: Float = 0f
+        private set
     private var lockdownShards: List<LockdownShard>? = null
 
     /**
@@ -278,8 +294,7 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
         }
 
         // A powered hacking probe provides vision
-        val hacking = system?.hackedBy
-        if (hacking != null && hacking.room!!.ship.isPlayerShip && hacking.isPoweredUp) {
+        if (system?.hackingAttackers?.any { it.room!!.ship.isPlayerShip && it.isPoweredUp } == true) {
             playerHasVision = true
         }
 
@@ -308,6 +323,10 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
         // Flash the fire warning light
         fireLightTimer += dt
 
+        updateLockdown(dt)
+    }
+
+    private fun updateLockdown(dt: Float) {
         if (isLockedDown)
             lockdownElapsed += dt
         lockdownTime = max(0f, lockdownTime - dt)
@@ -583,7 +602,7 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
             // If we have a not-disabled hacking system, show the
             // hacking effect on the computer. This runs constantly,
             // unless the hacking system is powered down.
-            if (system.hackedBy?.isPoweredUp == true) {
+            if (system.isHackedPoweredUp) {
                 if (computerHackAnimation == null)
                     computerHackAnimation = ship.sys.animations["hacked_console"].startLooping(ship.sys)
 

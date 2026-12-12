@@ -91,6 +91,17 @@ public class InGameState extends MainGame.GameState {
     private static final int SEVERAL_ENEMIES_PLAYER_X = 215;
     private static final int THREE_ENEMIES_PLAYER_X = 125;
 
+    // Vanilla's events for getting away from a hazard, waiting out of
+    // fuel, worst first (the pulsar's is AE's)
+    private static final LinkedHashMap<Beacon.EnvironmentType, String> FUEL_ESCAPE_EVENTS = new LinkedHashMap<>();
+
+    static {
+        FUEL_ESCAPE_EVENTS.put(Beacon.EnvironmentType.SUN, "FUEL_ESCAPE_SUN");
+        FUEL_ESCAPE_EVENTS.put(Beacon.EnvironmentType.PULSAR, "FUEL_ESCAPE_PULSAR");
+        FUEL_ESCAPE_EVENTS.put(Beacon.EnvironmentType.ASTEROID, "FUEL_ESCAPE_ASTEROIDS");
+        FUEL_ESCAPE_EVENTS.put(Beacon.EnvironmentType.ION_STORM, "FUEL_ESCAPE_STORM");
+    }
+
     /**
      * The ships the player's facing at this beacon: the main enemy ship
      * first (slot 0), then any extra ships fighting alongside it, its
@@ -874,6 +885,8 @@ public class InGameState extends MainGame.GameState {
         g.translate(playerShipOffset.getX(), playerShipOffset.getY());
         primaryShip.render(g, true, hoveredRoom);
         renderWeaponTargeting(g, primaryShip);
+        if (coopFocusedProjection != null)
+            primaryShip.renderPendingTargets(player);
         g.popTransform();
 
         shipUI.render(container, g);
@@ -1683,7 +1696,7 @@ public class InGameState extends MainGame.GameState {
         // Turn off any drones flying around the player's ship if they belong
         // to a now-gone ship.
         for (AbstractExternalDrone drone : player.getExternalDrones()) {
-            if (isShipPresent(drone.getOwnerShip()))
+            if (!drone.isInitialised() || isShipPresent(drone.getOwnerShip()))
                 continue;
 
             drone.setPowered(false);
@@ -3780,7 +3793,7 @@ public class InGameState extends MainGame.GameState {
             ResourceSet copy = new ResourceSet();
             for (Resource resource : Resource.values())
                 copy.set(resource, resources.get(resource) == null ? 0 : resources.get(resource));
-            copy.getItems().addAll(resources.getItems());
+            copyItemsForCoopShip(resources, ship, copy);
             applyPlayerResources(copy, ship, false, null, null);
         }
     }
@@ -3814,6 +3827,11 @@ public class InGameState extends MainGame.GameState {
         currentSector.setFleetAdvanceModifier(currentSector.getFleetAdvanceModifier() + resources.getModifyPursuit());
     }
 
+    private void copyItemsForCoopShip(ResourceSet source, Ship targetShip, ResourceSet copy) {
+        for (Blueprint item : source.itemsForCoopShip(this, targetShip))
+            copy.getItems().add(item);
+    }
+
     private ResourceSet copyEventResourcesForShip(
             ResourceSet source,
             Event event,
@@ -3824,7 +3842,7 @@ public class InGameState extends MainGame.GameState {
         ResourceSet copy = new ResourceSet();
         for (Resource resource : Resource.values())
             copy.set(resource, source.get(resource) == null ? 0 : source.get(resource));
-        copy.getItems().addAll(source.getItems());
+        copyItemsForCoopShip(source, targetShip, copy);
 
         int fixedCrewCount = event.getAddedCrew().size();
         for (int index = 0; index < source.getCrew().size(); index++) {
@@ -4112,6 +4130,39 @@ public class InGameState extends MainGame.GameState {
             this.systemName = systemName;
             this.roomIndex = roomIndex;
         }
+    }
+
+    /**
+     * Leave the hazards at the current beacon behind, waiting out of fuel:
+     * returns vanilla's event for getting away from the worst of them, or
+     * null if there aren't any it has one for. A storm leaves a plain nebula
+     * behind.
+     */
+    @Nullable
+    public Event escapeFromHazardEvent() {
+        Beacon beacon = currentBeacon;
+        List<Beacon.EnvironmentType> types = beacon.getEnvironmentTypes();
+        String name = null;
+        for (Map.Entry<Beacon.EnvironmentType, String> entry : FUEL_ESCAPE_EVENTS.entrySet()) {
+            if (types.contains(entry.getKey())) {
+                name = entry.getValue();
+                break;
+            }
+        }
+        if (name == null)
+            return null;
+        IEvent unresolved = eventManager.getOrNull(name);
+        if (unresolved == null)
+            return null;
+        Event escape = unresolved.resolve();
+
+        // The beacon's own hazard goes with its event (the escape event has
+        // none), but a nebula stays a nebula
+        beacon.setSectorHazards(Collections.emptyList());
+        boolean wasNebula = beacon.isOwnNebula();
+        beacon.setEvent(escape);
+        beacon.setNebulaOverride(wasNebula ? Beacon.EnvironmentType.NEBULA : null);
+        return escape;
     }
 
     /**

@@ -57,11 +57,10 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         }
 
     /**
-     * The room picked on a cloaked ship: as with the teleporter, it waits
-     * until the cloak's down (see [selectRoom]).
+     * The room waiting for the cloak to drop or for co-op simulation to resume.
      */
     var pendingRoom: Room? = null
-        private set
+        internal set
 
     override fun update(dt: Float) {
         super.update(dt)
@@ -75,9 +74,11 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         }
 
         pendingRoom?.let { room ->
-            if (!ship.sys.isShipPresent(room.ship) || !ready) {
+            if (!ship.sys.isShipPresent(room.ship) || !ready ||
+                (ship.coopFleetMember && room.ship != ship && !ship.sys.isEnemyOf(ship, room.ship))
+            ) {
                 pendingRoom = null
-            } else if (!room.ship.isCloakActive) {
+            } else if (room.ship == ship || !room.ship.isCloakActive) {
                 pendingRoom = null
                 selectRoom(room)
             }
@@ -375,7 +376,8 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
             // As with the teleporter, a room waiting for a cloak to drop is
             // forgotten, so it can be picked again or cancelled
-            pendingRoom = null
+            if (!ship.coopFleetMember)
+                pendingRoom = null
 
             game.shipUI.mindControlSelected(this@MindControl)
         }

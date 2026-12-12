@@ -1,6 +1,7 @@
 package xyz.znix.xftl.sector
 
 import org.jdom2.Element
+import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.GameText
 import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.crew.CrewBlueprint
@@ -458,15 +459,39 @@ class Event(
             if (type in sectorScaledItems) (amount * sectorPriceFactor(sector)).roundToInt() else amount
         })
 
-        // Add all the blueprints
-        resourcesGained.items += blueprintRewards.map { name ->
+        // Add all the blueprints. Keep enough provenance for headless co-op
+        // to reroll only the entries the event left random; named items stay fixed.
+        for (name in blueprintRewards) {
             when (name) {
-                "xftl_rand_weapon" -> game.lootPool.getWeapon(rand)
-                COMBINED_WEAPON_REWARD -> game.lootPool.getCombinedWeapon(rand)
-                COMBINED_DRONE_REWARD -> game.lootPool.getCombinedDrone(rand)
-                "xftl_rand_drone" -> game.lootPool.getDrone(rand)
-                "xftl_rand_augment" -> game.lootPool.getAugment(rand)
-                else -> game.blueprintManager[name].resolve()
+                "xftl_rand_weapon" -> resourcesGained.addItem(
+                    game.lootPool.getWeapon(rand),
+                    LootDropGenerator.weaponGenerator(),
+                )
+                COMBINED_WEAPON_REWARD -> resourcesGained.addItem(
+                    game.lootPool.getCombinedWeapon(rand),
+                    LootDropGenerator.combinedWeaponGenerator(),
+                )
+                COMBINED_DRONE_REWARD -> resourcesGained.addItem(
+                    game.lootPool.getCombinedDrone(rand),
+                    LootDropGenerator.combinedDroneGenerator(),
+                )
+                "xftl_rand_drone" -> resourcesGained.addItem(
+                    game.lootPool.getDrone(rand),
+                    LootDropGenerator.droneGenerator(),
+                )
+                "xftl_rand_augment" -> resourcesGained.addItem(
+                    game.lootPool.getAugment(rand),
+                    LootDropGenerator.augmentGenerator(),
+                )
+                else -> {
+                    val blueprint = game.blueprintManager[name]
+                    val generator = if (blueprint is Blueprint) {
+                        null
+                    } else {
+                        RandomRewardItem { _, random, _, _ -> blueprint.resolve(random) }
+                    }
+                    resourcesGained.addItem(blueprint.resolve(rand), generator)
+                }
             }
         }
 
@@ -578,6 +603,10 @@ class Event(
             resourcesGained.scrap = (resourcesGained.scrap * (1f - repairCut)).toInt()
             resourcesGained.damage += EventHullDamage(-REPAIR_ARM_HULL * player.type.shipSize, null, false, false)
         }
+
+        val coopShips = game.headlessCoopPlayerShips
+        if (coopShips.size > 1)
+            resourcesGained.prepareCoopItems(game, coopShips, rand)
 
         return resourcesGained
     }

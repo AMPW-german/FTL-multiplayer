@@ -4,6 +4,7 @@ import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.Constants
 import xyz.znix.xftl.Ship
 import xyz.znix.xftl.augments.AugmentBlueprint
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.f
 import xyz.znix.xftl.math.ConstPoint
 import xyz.znix.xftl.math.IPoint
@@ -31,6 +32,14 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
         }
 
     var sellUI: Boolean = false
+    var giftUI: Boolean = false
+
+    /**
+     * In server-authoritative games, a sale is reported here instead of
+     * mutating the projection ship. Other equipment drops are ignored there,
+     * since rearranging equipment is outside the store transaction protocol.
+     */
+    var authoritativeSaleHandler: ((StoreSaleSlot, Int, Blueprint) -> Unit)? = null
 
     private val sectionFont = game.getFont("HL2", 2f)
     private val missingSystemFont = game.getFont("HL2", 3f)
@@ -335,10 +344,10 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
         // the sell and leave behind (when you get a piece of
         // equipment but your cargo is full) UIs are similar.
         sellButton = null
-        if (sellUI) {
+        if (sellUI || giftUI) {
             sellButton = SellDropBox.create(
                 game,
-                SellDropBox.Type.SELL_EQUIPMENT,
+                if (giftUI) SellDropBox.Type.GIFT_EQUIPMENT else SellDropBox.Type.SELL_EQUIPMENT,
                 ConstPoint(-275, 107)
             ) { draggingBlueprint?.blueprint }
 
@@ -558,7 +567,9 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
 
         data class SlotAccess(
             val get: () -> Blueprint?,
-            val set: (Blueprint?) -> Unit
+            val set: (Blueprint?) -> Unit,
+            val saleSlot: StoreSaleSlot? = null,
+            val saleIndex: Int = -1,
         )
 
         fun getAccess(target: Button): SlotAccess? {
@@ -569,7 +580,9 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
 
                 return SlotAccess(
                     { ship.hardpoints[i].weapon?.type },
-                    { ship.hardpoints[i].weapon = (it as? AbstractWeaponBlueprint)?.buildInstance(ship) }
+                    { ship.hardpoints[i].weapon = (it as? AbstractWeaponBlueprint)?.buildInstance(ship) },
+                    StoreSaleSlot.WEAPON,
+                    i,
                 )
             }
 
@@ -587,7 +600,9 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
                         drones.drones[slot]?.removeAll()
 
                         drones.drones[slot] = drone?.let { Drones.DroneInfo(it as DroneBlueprint, null) }
-                    }
+                    },
+                    StoreSaleSlot.DRONE,
+                    i,
                 )
             }
 
@@ -610,7 +625,9 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
                             i < ship.augments.size -> ship.augments[i] = it
                             else -> ship.augments.add(it)
                         }
-                    }
+                    },
+                    StoreSaleSlot.AUGMENT,
+                    i,
                 )
             }
 
@@ -621,24 +638,28 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
 
                 return SlotAccess(
                     { ship.cargoBlueprints[i] },
-                    { ship.cargoBlueprints[i] = it }
+                    { ship.cargoBlueprints[i] = it },
+                    StoreSaleSlot.CARGO,
+                    i,
                 )
             }
 
             // Check the over capacity boxes
-            fun <T : Blueprint> overflowAccess(list: MutableList<T>, i: Int) = SlotAccess(
+            fun <T : Blueprint> overflowAccess(list: MutableList<T>, i: Int, saleSlot: StoreSaleSlot) = SlotAccess(
                 { list.getOrNull(i) },
                 {
                     @Suppress("UNCHECKED_CAST")
                     if (it == null) list.removeAt(i) else list[i] = it as T
-                }
+                },
+                saleSlot,
+                i,
             )
             val itemIndex = overflowItemButtons.indexOf(target)
             if (itemIndex >= 0)
-                return overflowAccess(ship.overflowItems, itemIndex)
+                return overflowAccess(ship.overflowItems, itemIndex, StoreSaleSlot.OVERFLOW_ITEM)
             val augmentIndex = overflowAugmentButtons.indexOf(target)
             if (augmentIndex >= 0)
-                return overflowAccess(ship.overflowAugments, augmentIndex)
+                return overflowAccess(ship.overflowAugments, augmentIndex, StoreSaleSlot.OVERFLOW_AUGMENT)
             if (target == overflowItemBox)
                 return SlotAccess({ null }, { if (it != null) ship.overflowItems += it })
             if (target == overflowAugmentBox)
@@ -646,14 +667,14 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
 
             // Check the sell button
             if (target == sellButton) {
-                return SlotAccess({ null }) {
+                return SlotAccess({ null }, set = {
                     // Give the player scrap for the item
                     ship.scrap += (it?.cost ?: 0) / 2
 
                     // Do nothing with it, thus destroying it.
 
                     sellSound.play()
-                }
+                })
             }
 
             return null
@@ -664,6 +685,16 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
 
         // Get access to where this blueprint is being dragged to and from
         val src = getAccess(drag) ?: return
+
+        val saleHandler = authoritativeSaleHandler
+        if (saleHandler != null) {
+            if (hovered != sellButton)
+                return
+            val saleSlot = src.saleSlot ?: return
+            saleHandler(saleSlot, src.saleIndex, drag.blueprint ?: return)
+            return
+        }
+
         val dst = getAccess(hovered) ?: return
 
         // Make sure something crazy hasn't happened
@@ -768,7 +799,7 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
                     Type.SELL_EQUIPMENT -> "sell_drop_box"
                     // (the same box, with the item's message)
                     Type.TOO_MUCH_EQUIPMENT, Type.TOO_MANY_AUGMENTS -> "crew_over_capacity"
-                    Type.TOO_MANY_CREW -> "crew_over_capacity"
+                    Type.TOO_MANY_CREW, Type.GIFT_EQUIPMENT -> "crew_over_capacity"
                 }
 
                 val widget: WidgetContainer = game.uiLoader.load(widgetName).mainWidget
@@ -778,23 +809,26 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
                     Type.TOO_MUCH_EQUIPMENT -> "overcapacity_item_title"
                     Type.TOO_MANY_AUGMENTS -> "overcapacity_aug_title"
                     Type.TOO_MANY_CREW -> "overcapacity_crew_title"
+                    Type.GIFT_EQUIPMENT -> null
                 }
                 val messageKey = when (type) {
                     Type.SELL_EQUIPMENT -> "sell_box_text"
                     Type.TOO_MUCH_EQUIPMENT -> "overcapacity_item_text1"
                     Type.TOO_MANY_AUGMENTS -> "overcapacity_aug_text1"
                     Type.TOO_MANY_CREW -> "overcapacity_crew_text"
+                    Type.GIFT_EQUIPMENT -> null
                 }
 
-                (widget.byId["title"] as Label).text = game.translator[titleKey]
+                (widget.byId["title"] as Label).text = titleKey?.let { game.translator[it] } ?: "GIFT EQUIPMENT"
                 // The item boxes also say how to swap
                 val secondKey = when (type) {
                     Type.TOO_MUCH_EQUIPMENT -> "overcapacity_item_text2"
                     Type.TOO_MANY_AUGMENTS -> "overcapacity_aug_text2"
                     else -> null
                 }
-                (widget.byId["message"] as Label).text = game.translator[messageKey] +
-                        (secondKey?.let { "\n\n" + game.translator[it] } ?: "")
+                (widget.byId["message"] as Label).text = messageKey?.let {
+                    game.translator[it] + (secondKey?.let { key -> "\n\n" + game.translator[key] } ?: "")
+                } ?: "Drag equipment here\nto send it immediately"
 
                 widget.updateLayout()
 
@@ -804,6 +838,7 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
 
         enum class Type {
             SELL_EQUIPMENT,
+            GIFT_EQUIPMENT,
             TOO_MUCH_EQUIPMENT,
             TOO_MANY_AUGMENTS,
             TOO_MANY_CREW,

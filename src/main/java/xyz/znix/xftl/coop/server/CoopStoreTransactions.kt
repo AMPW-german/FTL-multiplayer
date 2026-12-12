@@ -3,6 +3,7 @@ package xyz.znix.xftl.coop.server
 import xyz.znix.xftl.Ship
 import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.coop.protocol.StoreOfferKind
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.StoreData
@@ -138,15 +139,14 @@ class CoopStoreTransactions(private val game: InGameState) {
                     return StorePurchaseResult(false, "STALE_INVENTORY")
                 val install = buyer.findFreeSystemSlot(item)
                     ?: return StorePurchaseResult(false, "NO_CAPACITY")
-                val isSubSystem = item.info?.isSubSystem == true
-                if (isSubSystem && buyer.subSystems.size >= buyer.maxSubSystems ||
-                    !isSubSystem && buyer.mainSystems.size >= buyer.maxMainSystems &&
-                    install.room.system == null)
-                    return StorePurchaseResult(false, "NO_CAPACITY")
                 val replacement = install.room.system
-                if (item.info == Drones.INFO && store.freeDrone != null &&
-                    !buyer.hasRoomFor(store.freeDrone!!))
-                    return StorePurchaseResult(false, "NO_CAPACITY")
+                val isSubSystem = item.info?.isSubSystem == true
+                if (replacement == null) {
+                    if (isSubSystem && buyer.subSystems.size >= buyer.maxSubSystems)
+                        return StorePurchaseResult(false, "NO_CAPACITY")
+                    if (!isSubSystem && buyer.mainSystems.size >= buyer.maxMainSystems)
+                        return StorePurchaseResult(false, "NO_CAPACITY")
+                }
                 applyPurchase = {
                     install.room.setSystem(install)
                     val installed = install.room.system
@@ -193,5 +193,98 @@ class CoopStoreTransactions(private val game: InGameState) {
             return StorePurchaseResult(false, "NO_CAPACITY")
         buyer.scrap -= cost
         return StorePurchaseResult(true, "PURCHASED", 1, cost)
+    }
+
+    @Synchronized
+    fun sell(buyer: Ship, saleSlot: StoreSaleSlot, slot: Int, itemId: String): StorePurchaseResult {
+        if (slot < 0)
+            return StorePurchaseResult(false, "INVALID_SALE")
+
+        val item: Blueprint
+        val remove: () -> Unit
+        when (saleSlot) {
+            StoreSaleSlot.WEAPON -> {
+                val weaponSlots = buyer.weaponSlots ?: buyer.hardpoints.size
+                if (slot >= weaponSlots)
+                    return StorePurchaseResult(false, "INVALID_SALE")
+                val hardpoint = buyer.hardpoints.getOrNull(slot)
+                    ?: return StorePurchaseResult(false, "INVALID_SALE")
+                val blueprint = hardpoint.weapon?.type
+                    ?: return StorePurchaseResult(false, "EMPTY_SLOT")
+                item = blueprint
+                remove = { hardpoint.weapon = null }
+            }
+            StoreSaleSlot.DRONE -> {
+                var remaining = slot
+                var found: Pair<Drones, Int>? = null
+                for (system in buyer.droneSystems) {
+                    if (remaining < system.drones.size) {
+                        found = system to remaining
+                        break
+                    }
+                    remaining -= system.drones.size
+                }
+                val (system, systemSlot) = found
+                    ?: return StorePurchaseResult(false, "INVALID_SALE")
+                val drone = system.drones[systemSlot]
+                    ?: return StorePurchaseResult(false, "EMPTY_SLOT")
+                item = drone.type
+                remove = {
+                    drone.removeAll()
+                    system.drones[systemSlot] = null
+                }
+            }
+            StoreSaleSlot.CARGO -> {
+                val blueprint = buyer.cargoBlueprints.getOrNull(slot)
+                    ?: return StorePurchaseResult(false, "EMPTY_SLOT")
+                item = blueprint
+                remove = { buyer.cargoBlueprints[slot] = null }
+            }
+            StoreSaleSlot.AUGMENT -> {
+                val blueprint = buyer.augments.getOrNull(slot)
+                    ?: return StorePurchaseResult(false, "EMPTY_SLOT")
+                item = blueprint
+                remove = { buyer.augments.removeAt(slot) }
+            }
+            StoreSaleSlot.OVERFLOW_ITEM -> {
+                val blueprint = buyer.overflowItems.getOrNull(slot)
+                    ?: return StorePurchaseResult(false, "EMPTY_SLOT")
+                item = blueprint
+                remove = { buyer.overflowItems.removeAt(slot) }
+            }
+            StoreSaleSlot.OVERFLOW_AUGMENT -> {
+                val blueprint = buyer.overflowAugments.getOrNull(slot)
+                    ?: return StorePurchaseResult(false, "EMPTY_SLOT")
+                item = blueprint
+                remove = { buyer.overflowAugments.removeAt(slot) }
+            }
+        }
+
+        if (item.name != itemId)
+            return StorePurchaseResult(false, "STALE_EQUIPMENT")
+        val proceeds = (item.cost ?: 0) / 2
+        remove()
+        buyer.scrap += proceeds
+        buyer.cargoUpdated()
+        return StorePurchaseResult(true, "SOLD", 1, proceeds)
+    }
+
+    @Synchronized
+    fun repair(buyer: Ship, repairAll: Boolean): StorePurchaseResult {
+        val missing = buyer.maxHealth - buyer.health
+        if (missing <= 0)
+            return StorePurchaseResult(false, "NO_REPAIR_NEEDED")
+        val price = when (game.currentBeacon.sector.difficultySectorNumber) {
+            0, 1, 2 -> 2
+            3, 4, 5 -> 3
+            else -> 4
+        }
+        val units = if (repairAll) missing else 1
+        val cost = price * units
+        if (buyer.scrap < cost)
+            return StorePurchaseResult(false, "INSUFFICIENT_SCRAP")
+        buyer.scrap -= cost
+        buyer.health += units
+        return StorePurchaseResult(true, "REPAIRED", units, cost)
     }
 }

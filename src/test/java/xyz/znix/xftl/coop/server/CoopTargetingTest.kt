@@ -18,12 +18,14 @@ import xyz.znix.xftl.coop.protocol.SnapshotPowerLevel
 import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.crew.AbstractCrew
 import xyz.znix.xftl.crew.CrewBlueprint
+import xyz.znix.xftl.crew.CrewCrystal
 import xyz.znix.xftl.crew.CrewSlug
 import xyz.znix.xftl.crew.Skill
 import xyz.znix.xftl.drones.DelayedTargetSwitch
 import xyz.znix.xftl.game.Difficulty
 import xyz.znix.xftl.layout.Room
 import xyz.znix.xftl.rendering.Colour
+import xyz.znix.xftl.systems.Hacking
 import xyz.znix.xftl.systems.MindControl
 import xyz.znix.xftl.systems.SelectedTarget
 import xyz.znix.xftl.systems.SystemBlueprint
@@ -238,6 +240,38 @@ class CoopTargetingTest {
     }
 
     @Test
+    fun commandedCrystalLockdownSealsRoomAndPublishesCooldown() {
+        val kit = coopBattleKit()
+        val room = kit.player.rooms.first()
+        val crystal = kit.addCrew(kit.player, room, race = "crystal") as CrewCrystal
+        val runtime = HeadlessBattleRuntime(kit.state)
+        runtime.snapshot(1)
+        val command = CoopMessage.Command(
+            1, 1, runtime.entityId(crystal), 0, CoopCommandKind.ACTIVATE_LOCKDOWN, 0,
+        )
+
+        assertTrue(runtime.handleCommand(1, command).accepted)
+        assertTrue(room.isLockedDown)
+        assertTrue(room.doors.isNotEmpty())
+        assertTrue(room.doors.all { it.isSealed })
+        assertEquals(CrewCrystal.LOCKDOWN_COOLDOWN, crystal.lockdownCooldown, 0.001f)
+        assertFalse(runtime.handleCommand(1, command.copy(commandId = 2)).accepted)
+
+        repeat(HeadlessBattleRuntime.TICKS_PER_SECOND) {
+            runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)
+        }
+        val ship = runtime.snapshot(1).ships.single { !it.hostile }
+        val roomSnapshot = ship.rooms.single { it.localRoomId == room.id }
+        val crewSnapshot = ship.crew.single { it.id == runtime.entityId(crystal) }
+        assertEquals(room.lockdownTime, roomSnapshot.lockdownTime, 0.001f)
+        assertEquals(room.lockdownDuration, roomSnapshot.lockdownDuration, 0.001f)
+        val cooldown = crewSnapshot.lockdownCooldown!!
+        assertEquals(crystal.lockdownCooldown, cooldown, 0.001f)
+        assertTrue(roomSnapshot.lockdownTime < CrewCrystal.LOCKDOWN_TIME)
+        assertTrue(cooldown < CrewCrystal.LOCKDOWN_COOLDOWN)
+    }
+
+    @Test
     fun atomicPowerRedistributionSucceedsAfterReactorPowerLoss() {
         val kit = coopBattleKit()
         val ship = kit.player
@@ -391,7 +425,10 @@ class CoopTargetingTest {
         )
     }
 
-    private fun coopBattleKit(playerShip: String = "PLAYER_SHIP_COOP_TEST"): InGameTest {
+    private fun coopBattleKit(
+        playerShip: String = "PLAYER_SHIP_COOP_TEST",
+        enemyShip: String = "COOP_TARGET_ENEMY",
+    ): InGameTest {
         val kit = InGameTest(
             extraBlueprints = listOf(COOP_BLUEPRINTS),
             extraAnimations = listOf(COOP_ANIMATIONS),
@@ -399,7 +436,7 @@ class CoopTargetingTest {
             playerShip = playerShip,
         )
         kit.powerUpAll()
-        kit.state.debugSpawnShip(kit.state.eventManager.getShip("COOP_TARGET_ENEMY"), Difficulty.NORMAL, 0, 1)
+        kit.state.debugSpawnShip(kit.state.eventManager.getShip(enemyShip), Difficulty.NORMAL, 0, 1)
         val enemy = kit.state.enemy!!
         kit.addCrew(enemy, enemy.rooms.first())
         return kit
@@ -409,6 +446,188 @@ class CoopTargetingTest {
         val snapshot = runtime.snapshot(1)
         return snapshot.ships.single { it.id == runtime.entityId(ship) }.rooms
             .single { it.localRoomId == room.id }.id
+    }
+
+    @Test
+    fun mindControlOrderShowsWhilePausedAndWaitsForEnemyCloakToDrop() {
+        val kit = coopBattleKit(enemyShip = "COOP_CLOAK_ENEMY")
+        val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_COOP_MIND_TEST")
+        val mind = ally.mindControl!!
+        assertTrue(mind.setPowerLevelForCommand(1))
+        ally.augments.add(kit.state.blueprintManager["LIFE_SCANNER"] as AugmentBlueprint)
+        ally.cargoUpdated()
+        val runtime = HeadlessBattleRuntime(kit.state, seatShips = mapOf(1 to kit.player, 2 to ally))
+        val enemy = kit.state.enemy!!
+        val target = enemy.crew.single()
+        val cloak = enemy.cloaking!!
+        enemy.purchasedReactorPower = enemy.mainSystems.sumOf { it.energyLevels }
+        enemy.updateAvailablePower()
+        assertTrue(cloak.setPowerLevelForCommand(1))
+        val roomId = snapshotRoomId(runtime, enemy, target.room)
+        val systemId = runtime.entityId(mind)
+        val command = CoopMessage.Command(1, 1, systemId, 0, CoopCommandKind.TARGET_MIND_CONTROL, roomId)
+        fun mindSnapshot() = runtime.snapshot(1).ships.single { it.ownerSeatId == 2 }
+            .systems.single { it.id == systemId }
+
+        runtime.setHold(SimulationHold.TACTICAL, true)
+        assertFalse(runtime.handleCommand(1, command).accepted)
+        val friendlyRoomId = snapshotRoomId(runtime, kit.player, kit.player.rooms.first())
+        assertFalse(runtime.handleCommand(2, command.copy(value = friendlyRoomId)).accepted)
+        assertTrue(runtime.handleCommand(2, command).accepted)
+        assertEquals(roomId, mindSnapshot().mindControlPendingRoomId)
+        assertEquals(0, runtime.advance(1.0))
+        assertNull(mind.controlledCrew)
+
+        cloak.timeRemaining = 1f
+        runtime.setHold(SimulationHold.TACTICAL, false)
+        assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
+        assertTrue(enemy.isCloakActive)
+        assertEquals(roomId, mindSnapshot().mindControlPendingRoomId)
+        assertNull(mind.controlledCrew)
+
+        cloak.timeRemaining = 0.001f
+        repeat(2) { assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)) }
+        assertNull(mindSnapshot().mindControlPendingRoomId)
+        assertEquals(target, mind.controlledCrew)
+        val controlled = runtime.snapshot(1).ships.single { it.hostile }.crew.single { it.id == runtime.entityId(target) }
+        assertEquals(systemId, controlled.mindControlledBySystemId)
+    }
+
+    @Test
+    fun cloakingCommandActivatesExpiresAndStopsEnemyWeaponCharging() {
+        val kit = coopBattleKit("PLAYER_SHIP_COOP_CLOAK_TEST", "COOP_ARMED_ENEMY")
+        val cloak = kit.player.cloaking!!
+        assertTrue(cloak.setPowerLevelForCommand(1))
+        val enemy = kit.state.enemy!!
+        val enemyWeaponIndex = enemy.hardpoints.indexOfFirst { it.weapon != null }
+        assertTrue(enemyWeaponIndex >= 0)
+        val enemyWeapon = enemy.hardpoints[enemyWeaponIndex].weapon!!
+        enemyWeapon.forceSetPowered(true)
+        enemy.weaponSystems.single().selectedTargets.targetRoom(enemyWeaponIndex, kit.player.rooms.first())
+        enemyWeapon.timeCharged = 0f
+        val runtime = HeadlessBattleRuntime(kit.state)
+        val systemId = runtime.entityId(cloak)
+        runtime.snapshot(1)
+        fun cloakSnapshot() = runtime.snapshot(1).ships.single { !it.hostile }.systems.single { it.id == systemId }
+
+        val result = runtime.handleCommand(
+            1,
+            CoopMessage.Command(1, 1, systemId, 0, CoopCommandKind.ACTIVATE_CLOAKING, 0),
+        )
+
+        assertTrue(result.accepted)
+        assertTrue(cloak.active)
+        assertTrue(kit.player.isCloakActive)
+        assertEquals(5f, cloakSnapshot().cloakTimeRemaining!!, 0.0001f)
+        assertEquals(0.5f, cloakSnapshot().cloakAnimationTimer!!, 0.0001f)
+
+        assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
+        assertEquals(0f, enemyWeapon.timeCharged, 0.0001f)
+
+        cloak.timeRemaining = 0.001f
+        repeat(2) { assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)) }
+        assertFalse(cloak.active)
+        assertNull(cloakSnapshot().cloakTimeRemaining)
+        assertTrue(cloakSnapshot().cloakAnimationTimer!! > 0f)
+
+        enemyWeapon.timeCharged = 0f
+        assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
+        assertTrue(enemyWeapon.timeCharged > 0f)
+    }
+
+
+    @Test
+    fun twoSeatsCanHackTheSameEnemySystemIndependently() {
+        val kit = coopBattleKit("PLAYER_SHIP_COOP_HACK_TEST")
+        val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_COOP_HACK_TEST")
+        val playerHacking = kit.player.hacking!!
+        val allyHacking = ally.hacking!!
+        assertTrue(playerHacking.setPowerLevelForCommand(1))
+        assertTrue(allyHacking.setPowerLevelForCommand(1))
+        kit.player.dronesCount = 2
+        ally.dronesCount = 2
+        val enemy = kit.state.enemy!!
+        val targetSystem = enemy.weaponSystems.single()
+        val targetRoom = targetSystem.room!!
+        val runtime = HeadlessBattleRuntime(
+            kit.state,
+            seatShips = mapOf(1 to kit.player, 2 to ally),
+        )
+        runtime.snapshot(1)
+        val targetRoomId = snapshotRoomId(runtime, enemy, targetRoom)
+        val playerSystemId = runtime.entityId(playerHacking)
+        val allySystemId = runtime.entityId(allyHacking)
+        fun launchCommand(commandId: Long, systemId: Long) =
+            CoopMessage.Command(commandId, 1, systemId, 0, CoopCommandKind.TARGET_HACKING, targetRoomId)
+        fun pulseCommand(commandId: Long, systemId: Long) =
+            CoopMessage.Command(commandId, 1, systemId, 0, CoopCommandKind.ACTIVATE_HACKING, 0)
+        fun hackingSnapshot(seatId: Int, systemId: Long) = runtime.snapshot(1).ships
+            .single { it.ownerSeatId == seatId }.systems.single { it.id == systemId }
+        fun targetSnapshot() = runtime.snapshot(1).ships.single { it.hostile }
+            .systems.single { it.id == runtime.entityId(targetSystem) }
+
+        assertFalse(runtime.handleCommand(1, launchCommand(30, allySystemId)).accepted)
+        val ownRoomId = snapshotRoomId(runtime, kit.player, playerHacking.room!!)
+        assertFalse(
+            runtime.handleCommand(
+                1,
+                CoopMessage.Command(31, 1, playerSystemId, 0, CoopCommandKind.TARGET_HACKING, ownRoomId),
+            ).accepted,
+        )
+        runtime.setHold(SimulationHold.TACTICAL, true)
+        assertTrue(runtime.handleCommand(1, launchCommand(32, playerSystemId)).accepted)
+        assertTrue(runtime.handleCommand(2, launchCommand(33, allySystemId)).accepted)
+        assertEquals(targetRoomId, hackingSnapshot(1, playerSystemId).hackingPendingRoomId)
+        assertEquals(targetRoomId, hackingSnapshot(2, allySystemId).hackingPendingRoomId)
+        assertFalse(hackingSnapshot(1, playerSystemId).hackingProbeLaunched!!)
+        assertEquals(0, runtime.advance(1.0))
+        assertFalse(playerHacking.droneLaunched)
+
+        assertFalse(runtime.handleCommand(1, pulseCommand(34, playerSystemId)).accepted)
+        runtime.setHold(SimulationHold.TACTICAL, false)
+        runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)
+        assertTrue(hackingSnapshot(1, playerSystemId).hackingProbeLaunched!!)
+        assertFalse(hackingSnapshot(1, playerSystemId).hackingProbeLanded!!)
+
+        var elapsed = 0f
+        while (!(playerHacking.droneLanded && allyHacking.droneLanded) && elapsed < 10f) {
+            runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)
+            elapsed += 1.0f / HeadlessBattleRuntime.TICKS_PER_SECOND
+        }
+        assertTrue("The first probe did not land", playerHacking.droneLanded)
+        assertTrue("The second probe did not land", allyHacking.droneLanded)
+        assertEquals(setOf(playerHacking, allyHacking), targetSystem.hackingAttackers.toSet())
+        assertTrue(hackingSnapshot(1, playerSystemId).hackingProbeLanded!!)
+        assertTrue(targetSnapshot().hackedPoweredUp)
+        assertFalse(targetSnapshot().hackedActive)
+
+        assertTrue(runtime.handleCommand(1, pulseCommand(35, playerSystemId)).accepted)
+        repeat(30) { runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND) }
+        assertTrue(runtime.handleCommand(2, pulseCommand(36, allySystemId)).accepted)
+        runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)
+        assertTrue(playerHacking.active)
+        assertTrue(allyHacking.active)
+        assertTrue(targetSystem.isHackActive)
+        assertTrue(targetSnapshot().hackedActive)
+        assertTrue(hackingSnapshot(1, playerSystemId).hackingPulseTimeRemaining!! > 0f)
+        assertTrue(hackingSnapshot(2, allySystemId).hackingPulseTimeRemaining!! > 0f)
+
+        // When the first pulse ends half a second before the second, the target
+        // stays hacked rather than multiplying or cancelling the effect.
+        repeat(224) { runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND) }
+        assertFalse(playerHacking.active)
+        assertTrue(allyHacking.active)
+        assertTrue(targetSystem.isHackActive)
+        val firstCooldown = runtime.snapshot(1).ships.single { it.ownerSeatId == 1 }
+            .rooms.single { it.localRoomId == playerHacking.room!!.id }.systemDamage
+        assertNotNull(firstCooldown)
+        assertTrue(firstCooldown!!.ionTimer > 0f)
+
+        playerHacking.removeProbe()
+        runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)
+        assertEquals(listOf(allyHacking), targetSystem.hackingAttackers)
+        assertTrue(targetSystem.isHackedPoweredUp)
+        assertTrue(targetSystem.isHackActive)
     }
 
     @Test
@@ -821,6 +1040,9 @@ private const val COOP_BLUEPRINTS = """
     <crewBlueprint name="repair">
         <cost>1</cost>
     </crewBlueprint>
+    <crewBlueprint name="crystal">
+        <cost>1</cost>
+    </crewBlueprint>
     <systemBlueprint name="sensors">
         <type>sensors</type>
         <startPower>1</startPower>
@@ -830,6 +1052,20 @@ private const val COOP_BLUEPRINTS = """
     </systemBlueprint>
     <systemBlueprint name="mind">
         <type>mind</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <systemBlueprint name="cloaking">
+        <type>cloaking</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <systemBlueprint name="hacking">
+        <type>hacking</type>
         <startPower>1</startPower>
         <maxPower>3</maxPower>
         <cost>1</cost>
@@ -853,6 +1089,11 @@ private const val COOP_BLUEPRINTS = """
         <cost>1</cost>
         <upgradeCost/>
     </systemBlueprint>
+    <droneBlueprint name="DRONE_HACKING">
+        <type>HACKING</type>
+        <power>0</power>
+        <speed>500</speed>
+    </droneBlueprint>
     <droneBlueprint name="TEST_COOP_REPAIR">
         <type>REPAIR</type>
         <power>1</power>
@@ -887,6 +1128,60 @@ private const val COOP_BLUEPRINTS = """
             <weapons power="3" max="3" room="3"/>
             <drones power="1" max="1" room="4"/>
             <teleporter power="1" max="1" room="5"/>
+        </systemList>
+        <weaponList count="1" missiles="0">
+            <weapon name="TEST_COOP_LASER"/>
+        </weaponList>
+    </shipBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_COOP_MIND_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <mind power="1" max="3" room="3"/>
+        </systemList>
+    </shipBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_COOP_CLOAK_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <cloaking power="1" max="3" room="3"/>
+        </systemList>
+    </shipBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_COOP_HACK_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <weapons power="1" max="1" room="3"/>
+            <hacking power="1" max="3" room="5"/>
+        </systemList>
+    </shipBlueprint>
+    <shipBlueprint name="COOP_CLOAK_ENEMY_SHIP" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <cloaking power="1" max="3" room="3"/>
+        </systemList>
+    </shipBlueprint>
+    <shipBlueprint name="COOP_ARMED_ENEMY_SHIP" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <weapons power="1" max="1" room="3"/>
         </systemList>
         <weaponList count="1" missiles="0">
             <weapon name="TEST_COOP_LASER"/>
@@ -927,17 +1222,24 @@ private const val COOP_BLUEPRINTS = """
 </FTL>
 """
 
+private val COOP_CREW_ANIMATION_NAMES =
+    listOf("portrait", "repair", "death_right", "teleport", "power_up", "power_down") +
+            listOf("up", "down", "left", "right").flatMap { dir ->
+                listOf("shoot", "walk", "punch", "type", "fire").map { "${it}_$dir" }
+            }
+
 private val COOP_ANIMATIONS = (
-        listOf("portrait", "repair", "death_right", "teleport", "power_up", "power_down") +
-                listOf("up", "down", "left", "right").flatMap { dir ->
-                    listOf("shoot", "walk", "punch", "type", "fire").map { "${it}_$dir" }
-                }
-        ).map { "repair_$it" }.plus("fire_large").joinToString("\n", "<FTL>\n", "\n</FTL>") {
+        COOP_CREW_ANIMATION_NAMES.map { "repair_$it" } +
+                COOP_CREW_ANIMATION_NAMES.map { "crystal_$it" } +
+                listOf("fire_large", "drone_hack_fly", "drone_hack_land", "drone_hack_extend", "explosion_random")
+        ).joinToString("\n", "<FTL>\n", "\n</FTL>") {
         """<anim name="$it"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>"""
     }
 
 private const val COOP_EVENTS = """
 <FTL>
     <ship name="COOP_TARGET_ENEMY" blueprint="TEST_SHIP"/>
+    <ship name="COOP_CLOAK_ENEMY" blueprint="COOP_CLOAK_ENEMY_SHIP"/>
+    <ship name="COOP_ARMED_ENEMY" blueprint="COOP_ARMED_ENEMY_SHIP"/>
 </FTL>
 """

@@ -83,7 +83,7 @@ class FleetRewards(private val game: InGameState) {
         resources.fuel = all.fuel
         resources.missiles = all.missiles
         resources.droneParts = all.droneParts
-        resources.items += all.items
+        resources.copyItemsFrom(all)
         if (ship != null)
             BigShipRewards.salvage(game, ship, event, Random.Default)?.let { resources += it.resources }
         lines += Line(labelOf(ship), resources)

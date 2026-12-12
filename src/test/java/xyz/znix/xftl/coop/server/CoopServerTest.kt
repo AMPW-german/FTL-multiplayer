@@ -598,14 +598,20 @@ class CoopServerTest {
             assertEquals("applied", droneResult.reason)
             assertEquals(weaponResult.revision + 1, droneResult.revision)
             assertEquals(5, handled.get())
+            host.send(CoopMessage.Command(10, 1, 7, droneResult.revision, CoopCommandKind.TARGET_MIND_CONTROL, 5))
+            val mindResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(mindResult.accepted)
+            assertEquals("applied", mindResult.reason)
+            assertEquals(droneResult.revision + 1, mindResult.revision)
+            assertEquals(6, handled.get())
             host.send(CoopMessage.ReleasePause)
             val resumed = host.receive<CoopMessage.PauseState>()
-            assertEquals(revision + 7, resumed.revision)
+            assertEquals(revision + 8, resumed.revision)
             val applied = host.receive<CoopMessage.CommandResult>()
             assertEquals(6L, applied.commandId)
             assertTrue(applied.accepted)
             assertEquals("applied", applied.reason)
-            assertEquals(6, handled.get())
+            assertEquals(7, handled.get())
         }
     }
 
