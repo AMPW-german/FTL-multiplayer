@@ -41,6 +41,14 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
      */
     var authoritativeSaleHandler: ((StoreSaleSlot, Int, Blueprint) -> Unit)? = null
 
+    /**
+     * In server-authoritative games, a rearrangement drop is reported here
+     * (as source slot type/index and destination slot type/index) instead of
+     * mutating the projection ship, which the server wouldn't know about. A
+     * destination index of -1 means appending to an overflow list.
+     */
+    var authoritativeRearrangeHandler: ((StoreSaleSlot, Int, StoreSaleSlot, Int) -> Unit)? = null
+
     private val sectionFont = game.getFont("HL2", 2f)
     private val missingSystemFont = game.getFont("HL2", 3f)
     private val sellBoxFont = game.getFont("HL1", 2f)
@@ -661,9 +669,9 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
             if (augmentIndex >= 0)
                 return overflowAccess(ship.overflowAugments, augmentIndex, StoreSaleSlot.OVERFLOW_AUGMENT)
             if (target == overflowItemBox)
-                return SlotAccess({ null }, { if (it != null) ship.overflowItems += it })
+                return SlotAccess({ null }, { if (it != null) ship.overflowItems += it }, StoreSaleSlot.OVERFLOW_ITEM, -1)
             if (target == overflowAugmentBox)
-                return SlotAccess({ null }, { if (it != null) ship.overflowAugments += it as AugmentBlueprint })
+                return SlotAccess({ null }, { if (it != null) ship.overflowAugments += it as AugmentBlueprint }, StoreSaleSlot.OVERFLOW_AUGMENT, -1)
 
             // Check the sell button
             if (target == sellButton) {
@@ -687,15 +695,32 @@ class ShipEquipmentPanel(private val game: InGameState, val ship: Ship) {
         val src = getAccess(drag) ?: return
 
         val saleHandler = authoritativeSaleHandler
-        if (saleHandler != null) {
-            if (hovered != sellButton)
-                return
+        if (saleHandler != null && hovered == sellButton) {
             val saleSlot = src.saleSlot ?: return
             saleHandler(saleSlot, src.saleIndex, drag.blueprint ?: return)
             return
         }
 
         val dst = getAccess(hovered) ?: return
+
+        val rearrangeHandler = authoritativeRearrangeHandler
+        if (rearrangeHandler != null) {
+            // In server-authoritative games the projection ship isn't
+            // mutated locally; the server validates and applies the swap,
+            // and the result arrives with the next snapshot.
+            val srcSlot = src.saleSlot ?: return
+            val dstSlot = dst.saleSlot ?: return
+            if (drag.blueprint == null || src.get() == null)
+                return
+            rearrangeHandler(srcSlot, src.saleIndex, dstSlot, dst.saleIndex)
+            return
+        }
+
+        if (saleHandler != null) {
+            // Non-sale drops in server-authoritative sale-only contexts
+            // (such as the gift window) don't rearrange the projection ship.
+            return
+        }
 
         // Make sure something crazy hasn't happened
         require(drag.blueprint == src.get())

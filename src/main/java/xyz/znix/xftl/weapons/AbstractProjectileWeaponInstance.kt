@@ -178,6 +178,7 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         for ((index, room) in copiesWaitingToFireAt.withIndex()) {
             val projectile = buildProjectile(room)
             projectile.entryAngle = entryAngle
+            projectile.coopSourceShip = ship
             val spawnPos = copySpawnPositions.getOrNull(index + 1) ?: projectileSpawnPos
             val endPos = spawnPos + ship.weaponFireDirection * 5000
             projectile.setInitialPath(spawnPos, endPos)
@@ -189,6 +190,7 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     protected open fun fireFrameHit() {
         val projectile = buildProjectile(waitingToFireAt!!)
         projectile.entryAngle = entryAngle
+        projectile.coopSourceShip = ship
         launchProjectile(projectile)
 
         // For the chain ion, mark the projectile as doing more damage
@@ -244,6 +246,7 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         // We don't have any way of doing more than that.
 
         val projectile = buildProjectile(target)
+        projectile.coopSourceShip = drone.ownerShip
         target.ship.projectiles += projectile
 
         // Draw the projectile on top of the ship. By default it's

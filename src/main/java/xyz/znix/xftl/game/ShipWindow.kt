@@ -1,6 +1,7 @@
 package xyz.znix.xftl.game
 
 import xyz.znix.xftl.*
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.crew.LivingCrew
 import xyz.znix.xftl.math.ConstPoint
 import xyz.znix.xftl.math.IPoint
@@ -71,6 +72,13 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
 
     /** Server-authoritative replacement for local upgrade mutation in co-op. */
     var upgradeHandler: ShipUpgradeHandler? = null
+
+    /** Server-authoritative replacement for local equipment rearrangement in co-op. */
+    var equipmentRearrangeHandler: ((StoreSaleSlot, Int, StoreSaleSlot, Int) -> Unit)? = null
+        set(value) {
+            field = value
+            equipmentPanel.authoritativeRearrangeHandler = value
+        }
 
     private val crewDismissWidget: WidgetContainer = game.uiLoader.load("confirm").mainWidget
     private val crewDismissWidgetPos = Point(0, 0)

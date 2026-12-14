@@ -42,12 +42,14 @@ send Ready; the host's Start action is the host's commit. Changing a guest's
 hull or the difficulty clears guest readiness.
 Before start, a disconnected guest's seat expires immediately; a disconnected
 host closes the lobby. Explicit pre-start leaves use the same rules: guests are
-removed and the host closes the lobby for everyone. After start, new joins are
+removed and the host closes the lobby for everyone, disconnecting the other
+captains after their session-ended notice is sent. After start, new joins are
 rejected. An explicit non-host leave is permanent: the server removes that
 seat, hull, and crew and broadcasts the departure to the remaining captains.
 When the host explicitly leaves, the server writes the current stable state if
 possible, otherwise uses the last committed checkpoint, ends the live session
-for everyone, and returns the campaign ID as the continuation ID. Combat,
+for everyone, disconnects the other captains after sending them the
+continuation ID, and returns that campaign ID to the host. Combat,
 event, and other uncommitted progress after that checkpoint is rolled back;
 the saved lobby is immediately available for captains to reclaim by name. If
 no committed checkpoint can be written or found, the host leave is rejected.
@@ -71,9 +73,10 @@ system level, damage, repair progress, sabotage progress, ion timer, and ion
 power limit for both systems and subsystems. Ship snapshots carry each system's
 usable power and the exact ship power reserve. Crew snapshots carry complete
 authoritative skill progress and animation action/playback state, letting
-clients render accurate progression, manning effects, and locally looping
+clients render accurate progression, stock manning effects, and locally looping
 crew animations without simulating progression or exact animation frames
-themselves. Battle snapshots
+themselves. Co-op disables the XFTL Drones and Life Support manning
+extensions for every ship. Battle snapshots
 also carry the beacon's resolved backdrop images, fleet-background placement,
 environment types, nebula cloud layout, flare/pulse/asteroid animation timers,
 and Anti-Ship Battery target timing so clients render the same authoritative
@@ -114,12 +117,14 @@ This describes the backend contract only. The client hangar/setup screen and
 Ready/difficulty controls are not implemented here.
 
 Player names are unique case-insensitively within a campaign and remain fixed
-after start. To continue a saved campaign, a captain sends the continuation
+after start. To reclaim a disconnected live-session seat during its reconnect
+grace, or to continue a saved campaign, a captain sends the game/continuation
 ID (the campaign ID) and their player name; the server issues a fresh reconnect
-credential and sends the committed-revision rollback notice. Seats permanently
-removed before the host save cannot be reclaimed. This is intended
-for trusted LAN/VPN use: a reachable peer who knows a captain's name can claim
-that seat, so do not expose the listener to an untrusted network.
+credential. Saved-campaign claims also receive the committed-revision rollback
+notice. Seats permanently removed before the host save cannot be reclaimed.
+This is intended for trusted LAN/VPN use: a reachable peer who knows the game
+ID and a captain's name can claim that seat, so do not expose the listener to
+an untrusted network.
 
 Current campaign scope is intentionally incomplete, but sessions now begin on
 the stock campaign's empty starting beacon and process its event before any
@@ -135,20 +140,36 @@ opens the same hazard-escape or no-fuel event as single-player waiting
 (without the distress-beacon variant). Ballots time out and reopen without a
 majority. Stock events use
 XFTL's existing event evaluation, eligibility, resource resolution, and effect
-application through a headless dialogue path. Ship-scoped event costs and
-effects are copied to every co-op hull, so each hull pays a listed cost and
-receives the same scalar rewards and any item explicitly named by the event.
-Random item slots are independently rerolled for each hull from the same
-allowed pool; duplicates appear only when those independent rolls choose the
-same blueprint. Randomly generated crew keep the same species but receive
-distinct names and appearances per hull, while event-named crew are duplicated unchanged. Fleet
-effects such as quests, counters, map reveal, and pursuit are applied once.
+application through a headless dialogue path. Most events remain shared:
+ship-scoped event costs and effects are copied to every co-op hull, so each
+hull pays a listed cost and receives the same scalar rewards and any item
+explicitly named by the event. Random item slots are independently rerolled
+for each hull from the same allowed pool; duplicates appear only when those
+independent rolls choose the same blueprint. Randomly generated crew keep the
+same species but receive distinct names and appearances per hull, while
+event-named crew are duplicated unchanged. Fleet effects such as quests,
+counters, map reveal, and pursuit are applied once.
+Campaign-map snapshots carry the server-computed scan visibility for every
+beacon; Long Range Scanners and Chorus-piercing vision are shared across
+surviving hulls, so one scanner or scout affects every captain's map.
 Resource costs are offered only when every hull can pay; a blue option is
 eligible when any co-op hull meets its equipment requirement. Event text, legal choices,
 and typed reward previews are sent in revisioned state; a strict majority
-selects each choice, which is applied once. The current event payload includes
-prose and still needs the planned locale-independent content-ID contract before
-a client implementation. Profile-persistent ship unlock rewards are not
+selects each choice, which is applied once.
+
+Ship-local transaction events are instead presented independently to every
+surviving captain: refuelling, repair, missile and drone-part sales,
+resource barter, crew hire, reactor/system-upgrade trades, Lanius traders and
+crafting, the miner exchange, the crystal scrap offer, Slocknog's rescue, and
+the peaceful no-fuel trader/refugee events. These per-player events do not
+open an event ballot. Each captain's choices, costs, equipment requirements,
+rewards, hull repairs, crew, items, and upgrades are evaluated and applied
+only against their own hull; the campaign remains event-held until every
+recipient has closed their independent dialogue. Mixed waiting events that can
+start combat remain shared, as do quests, stores, bribes, combat avoidance,
+map/pursuit effects, and all other fleet-affecting events. The current event
+payload still carries prose rather than a planned locale-independent
+content-ID contract. Profile-persistent ship unlock rewards are not
 applied in headless sessions. Store beacons have one
 shared, persistent inventory scaled by fleet size. The server serializes
 resource and blueprint purchases, equipment sales, and hull repairs;

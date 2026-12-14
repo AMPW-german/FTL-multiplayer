@@ -97,7 +97,7 @@ open class SelectShipState @JvmOverloads constructor(
     private val shipSelector: WidgetContainer
 
     private val shipList: ShipList
-    private var shipListVisible = false
+    protected var shipListVisible = false
 
     val font = getFont("c&c")
     val fontHL2 = getFont("HL2")

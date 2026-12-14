@@ -3,6 +3,7 @@ package xyz.znix.xftl.sector
 import org.jdom2.Element
 import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.GameText
+import xyz.znix.xftl.Ship
 import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.crew.CrewBlueprint
 import xyz.znix.xftl.crew.LivingCrew
@@ -449,9 +450,11 @@ class Event(
     /**
      * Evaluate all the random values in this event's rewards, and pack them into a ResourceSet
      */
-    fun resolveResources(game: InGameState, rand: Random): ResourceSet {
+    fun resolveResources(game: InGameState, rand: Random, resourceShip: Ship? = null): ResourceSet {
+        val player = resourceShip ?: game.player
+
         // The plain resources (fuel, missiles, etc)
-        val size = game.player.type.shipSize
+        val size = player.type.shipSize
         // (the sector's number, 1 to 16, not its vanilla difficulty, 0 to 7)
         val sector = game.gameMap.nominalSectorNumber(game.currentBeacon.sector.info.columnNumber)
         val resourcesGained = ResourceSet(itemsModify.mapValues { (type, range) ->
@@ -511,7 +514,10 @@ class Event(
                 LivingCrewInfo.generateRandom(race, game)
             }
 
-            info.skills.putAll(crew.skills)
+            for ((skill, progress) in crew.skills) {
+                if (!game.isCoopMultiplayer || !skill.isExtendedManningSkill)
+                    info.skills[skill] = progress
+            }
 
             resourcesGained.crew.add(info)
         }
@@ -520,9 +526,9 @@ class Event(
         for (info in removedCrew) {
             val crew: LivingCrew
 
-            val allCrew = game.player.crew
+            val allCrew = player.crew
                 .filterIsInstance(LivingCrew::class.java)
-                .filter { it.ownerShip == game.player }
+                .filter { it.ownerShip == player }
 
             if (allCrew.isEmpty()) {
                 println("Warning: Cannot remove crewmember via event, no crew left.")
@@ -589,7 +595,7 @@ class Event(
 
         // The Scrap Recovery Arm adds 10% to any scrap gained (each one, as
         // they stack). It's added here, so the reward shown is what's given.
-        val scrapBonus = game.player.getAugmentValue(AugmentBlueprint.SCRAP_RECOVERY_ARM)
+        val scrapBonus = player.getAugmentValue(AugmentBlueprint.SCRAP_RECOVERY_ARM)
         if (resourcesGained.scrap > 0 && scrapBonus > 0f) {
             resourcesGained.scrap = (resourcesGained.scrap * (1f + scrapBonus)).roundToInt()
         }
@@ -597,7 +603,6 @@ class Event(
         // The Repair Arm repairs two hull (for a bigger ship, as much more as
         // it is bigger) every time scrap's collected, for 15% of the scrap
         // (rounded down), unless the hull's already whole
-        val player = game.player
         val repairCut = player.getAugmentValue(AugmentBlueprint.REPAIR_ARM)
         if (resourcesGained.scrap > 0 && repairCut > 0f && player.health < player.maxHealth) {
             resourcesGained.scrap = (resourcesGained.scrap * (1f - repairCut)).toInt()
@@ -605,8 +610,10 @@ class Event(
         }
 
         val coopShips = game.headlessCoopPlayerShips
-        if (coopShips.size > 1)
-            resourcesGained.prepareCoopItems(game, coopShips, rand)
+        if (coopShips.size > 1) {
+            val itemShips = resourceShip?.let(::listOf) ?: coopShips
+            resourcesGained.prepareCoopItems(game, itemShips, rand)
+        }
 
         return resourcesGained
     }

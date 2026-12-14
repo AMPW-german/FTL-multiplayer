@@ -176,7 +176,7 @@ class StoreData {
                 rareBias = profile.rareBias,
             )
             crew += fillOffersForFleet(races, itemsPerSection, fleetSize)
-                .map { LivingCrewInfo.generateRandom(it, game).also { info -> trainCrew(info, profile, progress, rand) } }
+                .map { LivingCrewInfo.generateRandom(it, game).also { info -> trainCrew(info, game, profile, progress, rand) } }
         }
     }
 
@@ -199,9 +199,11 @@ class StoreData {
      * skills [PARTIAL_SKILL_LEVELS] levels further on, and some fully learnt,
      * picked at random.
      */
-    private fun trainCrew(info: LivingCrewInfo, profile: StoreProfile, progress: Float, rand: Random) {
+    private fun trainCrew(info: LivingCrewInfo, game: InGameState, profile: StoreProfile, progress: Float, rand: Random) {
         val base = progress * CREW_LEVELS_BY_THE_END
-        val skills = Skill.entries.shuffled(rand)
+        val skills = Skill.entries
+            .filterNot { game.isCoopMultiplayer && it.isExtendedManningSkill }
+            .shuffled(rand)
         for ((i, skill) in skills.withIndex()) {
             // (each a level more, or not, at random)
             val level = (base + rand.nextFloat()).toInt()

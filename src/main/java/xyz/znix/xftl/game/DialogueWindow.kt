@@ -52,11 +52,20 @@ data class HeadlessEventSnapshot(
     val choices: List<EventChoiceSnapshot>,
 )
 
+/** Deduplicates ship loads between the simultaneous windows of a per-player co-op event. */
+class HeadlessEventShipLoadGate {
+    private val loadedEvents = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Event, Boolean>())
+
+    fun claim(event: Event): Boolean = loadedEvents.add(event)
+}
+
 class DialogueWindow private constructor(
     val game: InGameState,
     val playerShip: Ship,
     val close: () -> Unit,
     private val headless: Boolean,
+    private val headlessPersonalCoop: Boolean = false,
+    private val shipLoadGate: HeadlessEventShipLoadGate? = null,
 ) :
     Window() {
 
@@ -107,6 +116,8 @@ class DialogueWindow private constructor(
 
     private val continueEvent = EvaluatedEvent(null, game, null, 0)
 
+    private val personalResourceShip: Ship? get() = playerShip.takeIf { headlessPersonalCoop }
+
     // In debug mode, every event has an extra option to skip it.
     private val debugSkipEvent = EvaluatedEvent(null, game, null, 0, isDebugSkip = true)
 
@@ -123,7 +134,7 @@ class DialogueWindow private constructor(
         // Starting event can be null to get the window open before adding
         // a synthetic event.
         if (startingEvent != null) {
-            loadEvent(EvaluatedEvent(startingEvent, game, null, seed))
+            loadEvent(EvaluatedEvent(startingEvent, game, null, seed, resourceShip = personalResourceShip))
         } else {
             // We have to set this for serialisation, and although it should
             // never be observed, it's still worth adding the continue event
@@ -135,7 +146,8 @@ class DialogueWindow private constructor(
     private fun loadEvent(event: EvaluatedEvent) {
         extraText = ""
 
-        game.loadEventShip(event.event)
+        if (shipLoadGate == null || shipLoadGate.claim(event.event))
+            game.loadEventShip(event.event)
 
         if (event.event.isStore) {
             // This does a few things: show the store on the map, enable the store button
@@ -221,7 +233,7 @@ class DialogueWindow private constructor(
 
         val newOptions = ArrayList<EvaluatedEvent>()
         for ((idx, choice) in event.event.choices.withIndex())
-            newOptions.add(EvaluatedEvent(choice.event.resolve(), game, choice, event.choiceSeeds[idx]))
+            newOptions.add(EvaluatedEvent(choice.event.resolve(), game, choice, event.choiceSeeds[idx], resourceShip = personalResourceShip))
 
         // Walk backwards from the end of the options list, removing
         // anything that's not suitable. Aside from iteration order,
@@ -762,7 +774,7 @@ class DialogueWindow private constructor(
             return true
 
         val res = event.resources
-        val resourceShips = if (headless) {
+        val resourceShips = if (headless && !headlessPersonalCoop) {
             game.getHeadlessCoopPlayerShips().ifEmpty { listOf(playerShip) }
         } else {
             listOf(playerShip)
@@ -810,7 +822,7 @@ class DialogueWindow private constructor(
         if (XftlDebug.eventsDemo != null)
             return true
 
-        val ships = if (headless) {
+        val ships = if (headless && !headlessPersonalCoop) {
             game.getHeadlessCoopPlayerShips().ifEmpty { listOf(playerShip) }
         } else {
             listOf(playerShip)
@@ -959,8 +971,8 @@ class DialogueWindow private constructor(
     }
 
     private fun eventRewardSnapshot(resources: ResourceSet): EventRewardSnapshot {
-        val coopShips = game.headlessCoopPlayerShips
-        val itemIdsBySeat = if (headless && coopShips.size > 1 && resources.hasRandomRewardItems) {
+        val coopShips = if (headlessPersonalCoop) listOf(playerShip) else game.headlessCoopPlayerShips
+        val itemIdsBySeat = if (headless && (headlessPersonalCoop || coopShips.size > 1) && resources.hasRandomRewardItems) {
             coopShips.mapNotNull { ship ->
                 val seatId = if (ship === game.player) 1 else game.opponentFor(ship)?.coopSeatId
                 seatId?.let {
@@ -990,7 +1002,10 @@ class DialogueWindow private constructor(
             if (idx == 0) {
                 syntheticEvents.removeAt(0)
 
-                game.givePlayerResources(syntheticEvent.resources)
+                if (headlessPersonalCoop)
+                    game.giveHeadlessCoopPersonalEventResources(syntheticEvent.resources, playerShip)
+                else
+                    game.givePlayerResources(syntheticEvent.resources)
 
                 // Re-calculate the bounding boxes now the event is visible again
                 optionBoundingBoxes.clear()
@@ -1052,12 +1067,14 @@ class DialogueWindow private constructor(
     }
 
     private fun addResources(event: EvaluatedEvent) {
-        val playerShips = if (headless) {
+        val playerShips = if (headless && !headlessPersonalCoop) {
             game.getHeadlessCoopPlayerShips().ifEmpty { listOf(playerShip) }
         } else {
             listOf(playerShip)
         }
-        if (headless && playerShips.size > 1)
+        if (headlessPersonalCoop)
+            game.giveHeadlessCoopPersonalEventResources(event.resources, playerShip)
+        else if (headless && playerShips.size > 1)
             game.giveHeadlessCoopEventResources(event.resources, event.event)
         else
             game.givePlayerResources(event.resources)
@@ -1319,6 +1336,7 @@ class DialogueWindow private constructor(
          * otherwise treated like a continue option.
          */
         val isDebugSkip: Boolean = false,
+        val resourceShip: Ship? = null,
     ) {
         // The order this is used in must be deterministic, so only
         // the resources can lazy-use this.
@@ -1326,7 +1344,7 @@ class DialogueWindow private constructor(
 
         val isContinue: Boolean = eventInt == null
         val event: Event get() = eventInt ?: throw Exception("Continue does not have an event")
-        val resources by lazy { event.resolveResources(game, rand) }
+        val resources by lazy { event.resolveResources(game, rand, resourceShip) }
         val text: String? = eventInt?.text?.resolve(rand)
 
         /**
@@ -1403,10 +1421,19 @@ class DialogueWindow private constructor(
             playerShip: Ship,
             startingEvent: Event,
             seed: Int,
+            personalCoop: Boolean = false,
+            shipLoadGate: HeadlessEventShipLoadGate? = null,
             close: () -> Unit,
         ): DialogueWindow {
-            val window = DialogueWindow(game, playerShip, close, headless = true)
-            window.loadEvent(EvaluatedEvent(startingEvent, game, null, seed))
+            val window = DialogueWindow(
+                game,
+                playerShip,
+                close,
+                headless = true,
+                headlessPersonalCoop = personalCoop,
+                shipLoadGate = shipLoadGate,
+            )
+            window.loadEvent(EvaluatedEvent(startingEvent, game, null, seed, resourceShip = window.personalResourceShip))
             return window
         }
 

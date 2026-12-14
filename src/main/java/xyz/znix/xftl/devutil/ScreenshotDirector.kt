@@ -805,7 +805,7 @@ class ScreenshotDirector(
          */
         fun defaultScenarios(): List<Scenario> = listOf(
             // The main menu's new game window, as New Game opens it: the
-            // difficulty and the crew names, over the Chonkestrel
+            // difficulty and the crew names, over the retail menu artwork
             Scenario("new-game", menu = MainMenuState::showNewGameWindow),
 
             // The menus added since, numbered after the site's 18 (taken

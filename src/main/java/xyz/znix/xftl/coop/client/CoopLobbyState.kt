@@ -26,6 +26,8 @@ class CoopLobbyState(
     private var transfer = false
     private var notice = ""
     private var copyNoticeSeconds = 0f
+    private var confirmingLeave = false
+    private var leaveInProgress = false
     private val inviteFont = SILFontLoader(fontHL2).apply { scale = 2f }
 
     init {
@@ -51,6 +53,29 @@ class CoopLobbyState(
             session.send(CoopMessage.SelectHull(lastHullSent))
         }
         session.lastError?.let { notice = "${it.code}: ${it.detail}" }
+        session.leaveResult?.let { result ->
+            session.leaveResult = null
+            if (result.accepted) {
+                session.clearReconnect(main.profile)
+                session.client.close()
+                main.switchToMainMenu()
+                return
+            }
+            leaveInProgress = false
+            notice = "Leave failed: ${result.reason}"
+        }
+        session.sessionEnded?.let {
+            session.sessionEnded = null
+            session.clearReconnect(main.profile)
+            session.client.close()
+            main.switchToMainMenu()
+            return
+        }
+        if (session.client.phase == CoopClient.Phase.FAILED) {
+            session.clearReconnect(main.profile)
+            main.switchToMainMenu()
+            return
+        }
         if (session.gameStarted) {
             transfer = true
             session.gameStarted = false
@@ -75,6 +100,8 @@ class CoopLobbyState(
         }
         super.render(container, g)
         drawLobby(container, g)
+        if (confirmingLeave)
+            drawLeaveConfirmation(container, g)
     }
 
     private fun drawLobby(container: GameContainer, g: Graphics) {
@@ -120,6 +147,38 @@ class CoopLobbyState(
             }
         }
     }
+
+    private fun leaveConfirmationPanel(container: GameContainer): IntArray {
+        val width = 430
+        val height = 150
+        return intArrayOf((container.width - width) / 2, (container.height - height) / 2, width, height)
+    }
+
+    private fun drawLeaveConfirmation(container: GameContainer, g: Graphics) {
+        val (x, y, w, h) = leaveConfirmationPanel(container)
+        g.colour = Colour(0, 0, 0, 180)
+        g.fillRect(0, 0, container.width, container.height)
+        windowRenderer.render(x, y, w, h)
+        inviteFont.drawStringCentred(x.toFloat(), y + 34f, w.toFloat(), "LEAVE FLEET?", Colour.white)
+        val isOwner = session.lobby?.ownerSeatId == session.seatId
+        fontHL2.drawStringCentred(x.toFloat(), y + 66f, w.toFloat(), "Leave this multiplayer lobby?", Colour.lightGray)
+        fontHL2.drawStringCentred(
+            x.toFloat(), y + 86f, w.toFloat(),
+            if (isOwner) "Every other captain will be disconnected." else "Your seat will be released.",
+            Colour.lightGray,
+        )
+        drawLeaveButton(g, x + 65, y + 105, "YES")
+        drawLeaveButton(g, x + w - 165, y + 105, "NO")
+    }
+
+    private fun drawLeaveButton(g: Graphics, x: Int, y: Int, text: String) {
+        val hover = mousePos.x in x until x + 100 && mousePos.y in y until y + 30
+        g.colour = if (hover) Constants.UI_BUTTON_HOVER else Constants.SECTOR_CUTOUT_TEXT
+        Buttons.drawRounded(g, x, y, 100, 30, 4)
+        fontHL2.drawStringCentred(x.toFloat(), y + 22f, 100f, text, Constants.JUMP_DISABLED_TEXT)
+    }
+
+    private fun hit(mx: Int, my: Int, x: Int, y: Int, w: Int, h: Int = 30) = mx in x until x + w && my in y until y + h
 
     private fun drawSeatShip(shipBlueprintId: String, x: Int, y: Int, width: Int, height: Int) {
         val ship = ships.firstOrNull { it.name == shipBlueprintId }
@@ -168,6 +227,22 @@ class CoopLobbyState(
     }
 
     override fun mouseClicked(button: Int, x: Int, y: Int, clickCount: Int) {
+        if (confirmingLeave) {
+            if (button != Input.MOUSE_LEFT_BUTTON)
+                return
+            val (panelX, panelY, panelWidth) = leaveConfirmationPanel(main.gameContainer)
+            if (hit(x, y, panelX + 65, panelY + 105, 100)) {
+                confirmingLeave = false
+                leaveInProgress = true
+                notice = "Leaving lobby..."
+                session.send(CoopMessage.LeaveGame)
+            } else if (hit(x, y, panelX + panelWidth - 165, panelY + 105, 100)) {
+                confirmingLeave = false
+            }
+            return
+        }
+        if (leaveInProgress)
+            return
         val invite = session.inviteCode
         val (panelX, panelY, panelWidth) = invitePanel(main.gameContainer)
         val buttonWidth = 64
@@ -193,10 +268,19 @@ class CoopLobbyState(
 
     override fun keyReleased(key: Int, c: Char) {
         if (key == Input.KEY_ESCAPE) {
-            session.client.close()
-            main.switchToMainMenu()
-            return
+            if (confirmingLeave) {
+                confirmingLeave = false
+                return
+            }
+            if (leaveInProgress)
+                return
+            if (!shipListVisible && !isShipEdited) {
+                confirmingLeave = true
+                return
+            }
         }
+        if (confirmingLeave)
+            return
         if (key == Input.KEY_F1) {
             val lobby = session.lobby ?: return
             if (lobby.ownerSeatId == session.seatId) {

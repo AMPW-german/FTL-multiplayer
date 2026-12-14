@@ -1,9 +1,16 @@
 package xyz.znix.xftl.game
 
+import xyz.znix.xftl.Constants
+import xyz.znix.xftl.coop.client.coopPingColour
+import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
+import xyz.znix.xftl.coop.client.formatCoopPingHex
+import xyz.znix.xftl.coop.client.parseCoopPingHex
 import xyz.znix.xftl.f
 import xyz.znix.xftl.math.ConstPoint
 import xyz.znix.xftl.math.IPoint
+import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
+import xyz.znix.xftl.sys.Input
 import xyz.znix.xftl.ui.Label
 import xyz.znix.xftl.ui.Slider
 import xyz.znix.xftl.ui.UIKitButton
@@ -16,11 +23,31 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
     // browser version, see SaveTransfer)
     private val widgetTree: WidgetContainer = game.uiLoader.load(
         "options",
-        if (SaveTransfer.platform == null) setOf("exportSave", "importSave", "importFailed") else emptySet()
+        if (SaveTransfer.platform == null) setOf("exportSave", "importSave", "importFailed") else setOf("multiplayer")
     ).mainWidget
 
     private val soundSlider = widgetTree.byId["sound"] as Slider
     private val musicSlider = widgetTree.byId["music"] as Slider
+    private val textFont = game.getFont("JustinFont12Bold")
+    private val playerNameField = SettingField(
+        90, 42, 160, 40,
+        game.mainGame.profile.coopPlayerName.ifBlank { "Captain" },
+        validate = { it.trim().isNotEmpty() },
+        commit = { game.mainGame.profile.coopPlayerName = it.trim() },
+    )
+    private val pingColourField = SettingField(
+        90, 82, 90, 7,
+        formatCoopPingHex(parseCoopPingHex(game.mainGame.profile.coopPingColour) ?: DEFAULT_COOP_PING_RGB),
+        validate = { parseCoopPingHex(it) != null },
+        commit = { value ->
+            parseCoopPingHex(value)?.let { game.mainGame.profile.coopPingColour = formatCoopPingHex(it) }
+        },
+        accept = { it == '#' || it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' },
+    )
+    private val multiplayerFields = listOf(playerNameField, pingColourField)
+    private var focusedField: SettingField? = null
+    private var backspaceRepeatStarted = false
+    private var nextBackspaceRepeatNanos = 0L
 
     override val size: IPoint get() = widgetTree.root.size
 
@@ -161,8 +188,147 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
         g.translate(position.x.f, position.y.f)
 
         widgetTree.draw(g)
+        drawMultiplayerSettings(g)
 
         g.popTransform()
+    }
+
+    private fun drawMultiplayerSettings(g: Graphics) {
+        val section = widgetTree.byId["multiplayer"] ?: return
+        val x = section.position.x
+        val y = section.position.y
+        textFont.drawString((x + 15).f, (y + playerNameField.y + 17).f, game.translator["xftl_options_multiplayer_name"], Colour.white)
+        textFont.drawString((x + 15).f, (y + pingColourField.y + 17).f, game.translator["xftl_options_multiplayer_ping_colour"], Colour.white)
+        for (field in multiplayerFields)
+            field.draw(g, x, y, focusedField === field)
+        parseCoopPingHex(pingColourField.text)?.let { rgb ->
+            val swatchX = x + pingColourField.x + pingColourField.width + 8
+            val swatchY = y + pingColourField.y + 3
+            g.colour = coopPingColour(rgb)
+            g.fillRect(swatchX, swatchY, 18, 18)
+            g.colour = Colour.lightGray
+            g.drawRect(swatchX, swatchY, 17, 17)
+        }
+    }
+
+    override fun mouseClick(button: Int, x: Int, y: Int) {
+        if (button == Input.MOUSE_LEFT_BUTTON && widgetTree.byId.containsKey("multiplayer")) {
+            val localX = x - position.x
+            val localY = y - position.y
+            val section = widgetTree.byId.getValue("multiplayer")
+            val clicked = multiplayerFields.firstOrNull {
+                it.contains(localX, localY, section.position.x, section.position.y)
+            }
+            focusField(clicked)
+            if (clicked != null)
+                return
+        }
+        super.mouseClick(button, x, y)
+    }
+
+    override fun updateUI(x: Int, y: Int) {
+        super.updateUI(x, y)
+        updateContinuousBackspace()
+    }
+
+    override fun onTextInput(key: Int, c: Char): Boolean {
+        val field = focusedField ?: return false
+        when (key) {
+            Input.KEY_ESCAPE -> focusField(null)
+            Input.KEY_TAB -> focusField(multiplayerFields[(multiplayerFields.indexOf(field) + 1) % multiplayerFields.size])
+            Input.KEY_BACK -> {
+                field.deleteBackward()
+                resetBackspaceRepeat()
+            }
+            Input.KEY_DELETE -> field.clear()
+            else -> when {
+                Input.isEnter(key) -> focusField(null)
+                !c.isISOControl() && c != '\u0000' -> field.append(c)
+            }
+        }
+        return true
+    }
+
+    private fun focusField(field: SettingField?) {
+        focusedField = field
+        resetBackspaceRepeat()
+    }
+
+    private fun resetBackspaceRepeat() {
+        backspaceRepeatStarted = false
+        nextBackspaceRepeatNanos = 0L
+    }
+
+    private fun updateContinuousBackspace() {
+        val field = focusedField
+        if (field == null || !game.mainGame.gameContainer.input.isKeyDown(Input.KEY_BACK) || field.text.isEmpty()) {
+            resetBackspaceRepeat()
+            return
+        }
+        val now = System.nanoTime()
+        if (!backspaceRepeatStarted) {
+            backspaceRepeatStarted = true
+            nextBackspaceRepeatNanos = now + (BACKSPACE_REPEAT_DELAY_SECONDS * 1_000_000_000).toLong()
+        }
+        while (backspaceRepeatStarted && now >= nextBackspaceRepeatNanos && field.text.isNotEmpty()) {
+            field.deleteBackward()
+            nextBackspaceRepeatNanos += (BACKSPACE_REPEAT_INTERVAL_SECONDS * 1_000_000_000).toLong()
+        }
+    }
+
+    private inner class SettingField(
+        val x: Int,
+        val y: Int,
+        val width: Int,
+        private val maxLength: Int,
+        initialText: String,
+        private val validate: (String) -> Boolean,
+        private val commit: (String) -> Unit,
+        private val accept: (Char) -> Boolean = { true },
+    ) {
+        var text = initialText
+            private set
+
+        fun draw(g: Graphics, sectionX: Int, sectionY: Int, focused: Boolean) {
+            val drawX = sectionX + x
+            val drawY = sectionY + y
+            g.colour = if (focused) Constants.UI_BUTTON_HOVER else Constants.SECTOR_CUTOUT_TEXT
+            Buttons.drawRounded(g, drawX, drawY, width, 24, 3)
+            if (!validate(text)) {
+                g.colour = Colour.red
+                g.drawRect(drawX, drawY, width - 1, 23)
+            }
+            var shown = text + if (focused) "_" else ""
+            while (shown.length > 1 && textFont.getWidth(shown) > width - 10)
+                shown = shown.drop(1)
+            textFont.drawString((drawX + 5).f, (drawY + 17).f, shown, Constants.JUMP_DISABLED_TEXT)
+        }
+
+        fun contains(mouseX: Int, mouseY: Int, sectionX: Int, sectionY: Int): Boolean =
+            mouseX in sectionX + x until sectionX + x + width && mouseY in sectionY + y until sectionY + y + 24
+
+        fun append(c: Char) {
+            if (text.length >= maxLength || !accept(c))
+                return
+            text += c
+            commitIfValid()
+        }
+
+        fun deleteBackward() {
+            if (text.isEmpty())
+                return
+            text = text.dropLast(1)
+            commitIfValid()
+        }
+
+        fun clear() {
+            text = ""
+        }
+
+        private fun commitIfValid() {
+            if (validate(text))
+                commit(text)
+        }
     }
 
     override fun escapePressed() {
@@ -185,3 +351,5 @@ private const val SAVE_TRANSFER_GAP = 8
 // The least gap either side of a saved game button's label, inside its
 // border
 private const val SAVE_TRANSFER_MARGIN = 7
+private const val BACKSPACE_REPEAT_DELAY_SECONDS = 0.4f
+private const val BACKSPACE_REPEAT_INTERVAL_SECONDS = 0.03f

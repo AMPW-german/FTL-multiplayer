@@ -38,7 +38,7 @@ has succeeded before the server confirms it.
 Add a `Multiplayer` entry alongside the existing main-menu actions. It opens a
 co-op setup window with:
 
-- Server address and port, captain name, and `Create fleet` / `Join by invite`
+- Server address and port, captain name, and `Create fleet` / `Join by ID`
   actions. The default address/port should match the documented local setup,
   while remaining editable.
 - A short note that the server must already be running and that this mode is
@@ -51,9 +51,10 @@ co-op setup window with:
 - A clear connection sequence: `Connecting`, `Checking game version`, then
   `Connected`, or an actionable error with retry/back. Do not freeze rendering
   while connecting, handshaking, or reading the socket.
-- A join invite-code field and validation feedback. Create-lobby success
-  reveals the invite code with a copyable/selectable text treatment for sharing
-  out of game.
+- One room-ID field and validation feedback. It accepts a new lobby's short
+  invite code or a live/saved campaign's game ID; there is no separate
+  reconnect button. Create-lobby success reveals the invite code with a
+  copyable/selectable text treatment for sharing out of game.
 
 ### Fleet lobby
 
@@ -168,16 +169,18 @@ committed state from a local simulation.
    then send one complete `FleetGift` with the current revision. The server's
    transaction result and resource/inventory broadcasts determine the final
    display; local validation is never authorization.
-6. **Disconnect and reconnect:** On socket loss, freeze local order input,
+6. **Disconnect and reclaim:** On socket loss, freeze local order input,
    preserve the last rendered state, and show the seat's reconnect deadline
-   when `SeatReserved` is received. Reconnect with the stored credential to
-   the same game/seat and accept the new authoritative baseline/credential.
-   After a process restart, offer campaign ID and player-name seat reclaim using
-   `RestoreSeatClaim`; show `CheckpointNotice` prominently because state may
+   when `SeatReserved` is received. Do not expose a credential-based reconnect
+   button in setup. To rejoin a live session within its grace period or a saved
+   campaign, the player enters the game/continuation ID in the same room-ID
+   field used for first-time joins and uses their original captain name; send
+   `RestoreSeatClaim` and transition directly to the in-game state when
+   `GameStarted` arrives. Show `CheckpointNotice` prominently because state may
    have rolled back to the last committed checkpoint. On grace expiry, present
-   the eligible captains' resume/end vote and its resolution. After resume,
-   remove absent seats/hulls as the server reports; do not create replacement
-   hulls.
+   the eligible captains' resume/end vote
+   and its resolution. After resume, remove absent seats/hulls as the server
+   reports; do not create replacement hulls.
 7. **Leave or end:** Add an explicit leave request and a reliable server
    departure notice in the version-bumped protocol. Before sending it, confirm
    that leaving is permanent: the server immediately removes that seat and
@@ -218,9 +221,9 @@ committed state from a local simulation.
 - [ ] Add navigation/event/store/gift/pause overlays driven by the existing
   protocol messages. Keep ballots, purchases, pause, and reconnect holds as
   separate state so one overlay cannot accidentally clear another server hold.
-- [ ] Add reconnect/reclaim UI and persist only the minimum co-op reconnect
-  identity/credential needed by the client. Keep this storage separate from
-  `ContinueSave` and single-player profiles; replace credentials when
+- [ ] Add continuation reclaim through the normal room-ID join field, without a
+  separate reconnect button. Keep any reconnect credential storage separate
+  from `ContinueSave` and single-player profiles; replace credentials when
   `SeatReclaimed` supplies a fresh one.
 - [ ] Add explicit leave confirmation, leave request, and departure notice.
   Extend the protocol/server session writer to remove a voluntary leaver

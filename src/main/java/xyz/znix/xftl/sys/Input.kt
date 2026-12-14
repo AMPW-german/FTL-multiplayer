@@ -58,6 +58,7 @@ interface Input {
     companion object {
         const val MOUSE_LEFT_BUTTON: Int = GLFW.GLFW_MOUSE_BUTTON_LEFT
         const val MOUSE_RIGHT_BUTTON: Int = GLFW.GLFW_MOUSE_BUTTON_RIGHT
+        const val MOUSE_MIDDLE_BUTTON: Int = GLFW.GLFW_MOUSE_BUTTON_MIDDLE
 
         const val KEY_F1: Int = GLFW.GLFW_KEY_F1
         const val KEY_F2: Int = GLFW.GLFW_KEY_F2

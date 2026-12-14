@@ -79,6 +79,33 @@ class HeadlessGameContentTest {
         }
     }
 
+
+    @Test
+    fun everyPersonalStockEventOpensIndependentWindows() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            for (eventId in HeadlessBattleRuntime.PERSONAL_EVENT_IDS) {
+                val runtime = loaded.createFleetRuntime(
+                    "personal-event-$eventId",
+                    listOf(
+                        CoopSeatLoadout(1, loaded.defaultPlayerShipBlueprintId),
+                        CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId),
+                    ),
+                )
+                dismissHeadlessEvent(runtime)
+                val event = runtime.game.eventManager.getOrNull(eventId)?.resolve()
+                    ?: error("Missing stock event $eventId")
+                runtime.game.showEventDialogue(event, 23)
+
+                assertTrue("$eventId should be personal", runtime.isPersonalHeadlessEventActive())
+                assertNotNull("$eventId host window", runtime.headlessEventState(1))
+                assertNotNull("$eventId guest window", runtime.headlessEventState(2))
+            }
+        }
+    }
+
     @Test
     fun headlessBlueOptionIsEligibleWhenAnyPlayerHullMeetsItsRequirement() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
@@ -477,11 +504,11 @@ class HeadlessGameContentTest {
 
             val questBeacon = sector.beacons.first { it != runtime.game.currentBeacon && !it.isExit && !it.visited && !it.hasStore }
             questBeacon.hasQuest = true
-            questBeacon.nebulaOverride = Beacon.EnvironmentType.RADIATION
+            questBeacon.nebulaOverride = Beacon.EnvironmentType.ION_STORM
             val questIndex = sector.beacons.indexOf(questBeacon)
             val questBeaconSnapshot = runtime.snapshot(1).campaignMap.beacons[questIndex]
             assertTrue(questBeaconSnapshot.hasQuest)
-            assertEquals(SnapshotEnvironmentType.RADIATION, questBeaconSnapshot.nebulaType)
+            assertEquals(SnapshotEnvironmentType.ION_STORM, questBeaconSnapshot.nebulaType)
         }
     }
 
@@ -492,26 +519,34 @@ class HeadlessGameContentTest {
 
         HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
             var runtimeDifficulty: Difficulty? = null
+            fun prepareRuntime(runtime: HeadlessBattleRuntime): HeadlessBattleRuntime {
+                runtime.survivingSeatIds().forEach { seatId ->
+                    runtime.shipForSeat(seatId)!!.ftlChargeProgress = 0f
+                }
+                return runtime
+            }
             val runtimeFactory = object : CoopRuntimeFactory {
                 override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
-                    createTestBattleRuntime(
-                        loaded,
-                        gameId,
-                        (1..seatCount).map { CoopSeatLoadout(it, loaded.defaultPlayerShipBlueprintId) },
-                        Difficulty.NORMAL,
+                    prepareRuntime(
+                        createTestBattleRuntime(
+                            loaded,
+                            gameId,
+                            (1..seatCount).map { CoopSeatLoadout(it, loaded.defaultPlayerShipBlueprintId) },
+                            Difficulty.NORMAL,
+                        ),
                     )
 
                 override fun createFleet(
                     gameId: String,
                     seats: List<CoopSeatLoadout>,
-                ): HeadlessBattleRuntime = createTestBattleRuntime(loaded, gameId, seats, Difficulty.NORMAL)
+                ): HeadlessBattleRuntime = prepareRuntime(createTestBattleRuntime(loaded, gameId, seats, Difficulty.NORMAL))
 
                 override fun createFleet(
                     gameId: String,
                     seats: List<CoopSeatLoadout>,
                     difficulty: CoopDifficulty,
                 ): HeadlessBattleRuntime =
-                    createTestBattleRuntime(loaded, gameId, seats, Difficulty.valueOf(difficulty.name)).also {
+                    prepareRuntime(createTestBattleRuntime(loaded, gameId, seats, Difficulty.valueOf(difficulty.name))).also {
                         runtimeDifficulty = it.game.difficulty
                     }
             }
@@ -1324,7 +1359,10 @@ class HeadlessGameContentTest {
                     assertTrue(saveResult.hostSaved)
                     assertEquals(lobby.gameId, saveResult.continuationGameId)
                     assertEquals("FLEET_SAVED", saveResult.reason)
-                    assertEquals("HOST_LEFT", second.receiveIgnoringSessionNoise<CoopMessage.SessionEnded>().reason)
+                    val ended = second.receiveIgnoringSessionNoise<CoopMessage.SessionEnded>()
+                    assertEquals("HOST_LEFT", ended.reason)
+                    assertEquals(lobby.gameId, ended.continuationGameId)
+                    assertTrue(second.isClosed())
 
                     val checkpointPath = checkpointDirectory.resolve("${lobby.gameId}.coop.xml")
                     assertTrue(Files.isRegularFile(checkpointPath))
@@ -1336,9 +1374,16 @@ class HeadlessGameContentTest {
                     val hostSeat = host.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
                     assertEquals(saveResult.continuationGameId, hostSeat.gameId)
                     assertEquals(1, hostSeat.seatId)
-                    second.send(CoopMessage.RestoreSeatClaim(saveResult.continuationGameId, "second"))
-                    val secondSeat = second.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
+                    host.receiveIgnoringSessionNoise<CoopMessage.CheckpointNotice>()
+                    host.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
+                    val secondReclaim = connect(server.localPort)
+                    secondReclaim.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                    secondReclaim.receive<CoopMessage.HelloAccepted>()
+                    secondReclaim.send(CoopMessage.RestoreSeatClaim(saveResult.continuationGameId, "second"))
+                    val secondSeat = secondReclaim.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
                     assertEquals(2, secondSeat.seatId)
+                    secondReclaim.receiveIgnoringSessionNoise<CoopMessage.CheckpointNotice>()
+                    secondReclaim.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
 
                     third.send(CoopMessage.RestoreSeatClaim(saveResult.continuationGameId, "third"))
                     assertEquals("RESTORE_REJECTED", third.receiveIgnoringSessionNoise<CoopMessage.Error>().code)
@@ -1853,7 +1898,7 @@ class HeadlessGameContentTest {
                 0,
                 "test-build",
                 loaded.gameplayFingerprint,
-                runtimeFactory = battleRuntimeFactory(loaded),
+                runtimeFactory = battleRuntimeFactory(loaded, resetFtlCharge = true),
                 availableHullIds = loaded.playerShipBlueprintIds,
                 defaultHullId = loaded.defaultPlayerShipBlueprintId,
             ).use { server ->
@@ -2514,6 +2559,52 @@ class HeadlessGameContentTest {
     }
 
     @Test
+    fun retreatRouteCommitDuringBattleExcludesWaitingAndMovesAllHulls() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val runtime = createTestBattleRuntime(
+                loaded,
+                "campaign-retreat",
+                listOf(
+                    CoopSeatLoadout(1, loaded.defaultPlayerShipBlueprintId),
+                    CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId),
+                ),
+                Difficulty.NORMAL,
+            )
+            val game = runtime.game
+            val fleet = runtime.survivingSeatIds().map { runtime.shipForSeat(it)!! }
+            fleet.forEach { ship ->
+                ship.fuelCount = maxOf(ship.fuelCount, ship.fuelPerJump)
+                ship.engineSystems.forEach { engines ->
+                    while (engines.powerSelected < 1)
+                        engines.increasePower()
+                }
+                ship.ftlChargeProgress = 1f
+            }
+            assertTrue(runtime.hasHostileBattle())
+            assertFalse(runtime.canOpenCampaignBallot())
+            assertTrue(runtime.canOpenRetreatBallot())
+
+            val choices = runtime.retreatChoices()
+            assertTrue(choices.any { it.choiceId.startsWith("beacon:") })
+            assertFalse(choices.any { it.choiceId == CAMPAIGN_WAIT_CHOICE_ID })
+            val choice = choices.first { it.choiceId.startsWith("beacon:") }
+            val originalBeacon = game.currentBeacon
+            val fuelBefore = fleet.map { it.fuelCount }
+            val fuelCosts = fleet.map { it.fuelPerJump }
+
+            assertTrue(runtime.commitRetreatChoice(choice.choiceId))
+            assertNotSame(originalBeacon, game.currentBeacon)
+            fleet.forEachIndexed { index, ship ->
+                assertEquals(fuelBefore[index] - fuelCosts[index], ship.fuelCount)
+                assertEquals(0f, ship.ftlChargeProgress)
+            }
+        }
+    }
+
+    @Test
     fun campaignWaitCommitKeepsFleetAtBeaconAdvancesPursuitAndOpensFuelEvent() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
@@ -2859,6 +2950,141 @@ class HeadlessGameContentTest {
     }
 
     @Test
+    fun battleRetreatRequiresIdenticalVotesAndCommitsOnlyAfterSimulationResumes() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            var runtime: HeadlessBattleRuntime? = null
+
+            fun prepareGame(game: InGameState) {
+                game.setHeadlessEventHandler { _, _ -> }
+                val sector = game.currentBeacon.sector
+                val multiJumpBeacon = sector.beacons.firstOrNull { !it.isExit && it.neighbours.size >= 2 }
+                game.currentBeacon = multiJumpBeacon ?: sector.beacons.first { it.isExit }
+                game.setHeadlessEventHandler(null)
+            }
+
+            fun prepareRuntime(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                createTestBattleRuntime(
+                    loaded,
+                    gameId,
+                    seats,
+                    Difficulty.NORMAL,
+                    ::prepareGame,
+                ).also { created ->
+                    created.survivingSeatIds().forEach { seatId ->
+                        val ship = created.shipForSeat(seatId)!!
+                        ship.fuelCount = maxOf(ship.fuelCount, ship.fuelPerJump)
+                        ship.engineSystems.forEach { engines ->
+                            while (engines.powerSelected < 1)
+                                engines.increasePower()
+                        }
+                        ship.ftlChargeProgress = 1f
+                        check(ship.isFtlReady && ship.canChargeFTL)
+                    }
+                    runtime = created
+                }
+
+            val runtimeFactory = object : CoopRuntimeFactory {
+                override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                    prepareRuntime(gameId, (1..seatCount).map { CoopSeatLoadout(it, loaded.defaultPlayerShipBlueprintId) })
+
+                override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                    prepareRuntime(gameId, seats)
+
+                override fun createFleet(
+                    gameId: String,
+                    seats: List<CoopSeatLoadout>,
+                    difficulty: CoopDifficulty,
+                ): HeadlessBattleRuntime = prepareRuntime(gameId, seats)
+            }
+
+            CoopServer(
+                InetAddress.getLoopbackAddress(),
+                0,
+                "test-build",
+                loaded.gameplayFingerprint,
+                runtimeFactory = runtimeFactory,
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = loaded.defaultPlayerShipBlueprintId,
+            ).use { server ->
+                server.start()
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        host.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        guest.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                        host.receive<CoopMessage.HelloAccepted>()
+                        guest.receive<CoopMessage.HelloAccepted>()
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+
+                        host.send(CoopMessage.StartLobby)
+                        host.receive<CoopMessage.GameStarted>()
+                        guest.receive<CoopMessage.GameStarted>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        val hostBallot = host.receiveCampaignBallot()
+                        assertEquals(hostBallot, guest.receiveCampaignBallot())
+                        assertEquals(CampaignBallotKind.NAVIGATION, hostBallot.kind)
+                        assertTrue(hostBallot.choices.size >= 2)
+                        assertFalse(hostBallot.choices.any { it.choiceId == CAMPAIGN_WAIT_CHOICE_ID })
+                        val firstChoice = hostBallot.choices[0].choiceId
+                        val secondChoice = hostBallot.choices[1].choiceId
+
+                        host.send(CoopMessage.CampaignVote(hostBallot.ballotId, hostBallot.revision, firstChoice))
+                        assertTrue(host.receiveCampaignVoteResult().accepted)
+                        val firstVote = host.receiveCampaignBallot()
+                        assertEquals(firstVote, guest.receiveCampaignBallot())
+                        assertNull(firstVote.resolvedChoiceId)
+
+                        guest.send(CoopMessage.CampaignVote(firstVote.ballotId, firstVote.revision, secondChoice))
+                        val splitResult = guest.receiveCampaignVoteResult()
+                        assertTrue(splitResult.accepted)
+                        assertNull(splitResult.resolvedChoiceId)
+                        val splitVote = guest.receiveCampaignBallot()
+                        assertEquals(splitVote, host.receiveCampaignBallot())
+                        assertNull(splitVote.resolvedChoiceId)
+
+                        host.send(CoopMessage.RequestPause)
+                        assertTrue(host.receivePauseState().tacticalPaused)
+                        assertTrue(guest.receivePauseState().tacticalPaused)
+                        val beaconBeforeVote = runtime!!.game.currentBeacon
+
+                        guest.send(CoopMessage.CampaignVote(splitVote.ballotId, splitVote.revision, firstChoice))
+                        val finalResult = guest.receiveCampaignVoteResult()
+                        assertTrue(finalResult.accepted)
+                        assertEquals(firstChoice, finalResult.resolvedChoiceId)
+                        val resolved = guest.receiveCampaignBallot()
+                        assertEquals(resolved, host.receiveCampaignBallot())
+                        assertEquals(firstChoice, resolved.resolvedChoiceId)
+
+                        Thread.sleep(150)
+                        assertSame(beaconBeforeVote, runtime!!.game.currentBeacon)
+
+                        host.send(CoopMessage.ReleasePause)
+                        assertFalse(host.receivePauseState().tacticalPaused)
+                        assertFalse(guest.receivePauseState().tacticalPaused)
+                        var postJumpSnapshot = host.receiveBattleSnapshot()
+                        while (postJumpSnapshot.encounterId == 1L)
+                            postJumpSnapshot = host.receiveBattleSnapshot()
+                        assertTrue(postJumpSnapshot.encounterId > 1L)
+                        assertNotSame(beaconBeforeVote, runtime!!.game.currentBeacon)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun serverResolvesStockEventAfterStrictMajorityVote() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
@@ -3085,24 +3311,39 @@ class HeadlessGameContentTest {
         )
     }
 
-    private fun battleRuntimeFactory(content: HeadlessGameContent) = object : CoopRuntimeFactory {
-        override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
-            createTestBattleRuntime(
-                content,
-                gameId,
-                (1..seatCount).map { CoopSeatLoadout(it, content.defaultPlayerShipBlueprintId) },
-                Difficulty.NORMAL,
-            )
+    private fun battleRuntimeFactory(
+        content: HeadlessGameContent,
+        resetFtlCharge: Boolean = false,
+    ): CoopRuntimeFactory {
+        fun prepare(runtime: HeadlessBattleRuntime): HeadlessBattleRuntime {
+            if (resetFtlCharge)
+                runtime.survivingSeatIds().forEach { seatId ->
+                    runtime.shipForSeat(seatId)!!.ftlChargeProgress = 0f
+                }
+            return runtime
+        }
 
-        override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
-            createTestBattleRuntime(content, gameId, seats, Difficulty.NORMAL)
+        return object : CoopRuntimeFactory {
+            override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                prepare(
+                    createTestBattleRuntime(
+                        content,
+                        gameId,
+                        (1..seatCount).map { CoopSeatLoadout(it, content.defaultPlayerShipBlueprintId) },
+                        Difficulty.NORMAL,
+                    ),
+                )
 
-        override fun createFleet(
-            gameId: String,
-            seats: List<CoopSeatLoadout>,
-            difficulty: CoopDifficulty,
-        ): HeadlessBattleRuntime =
-            createTestBattleRuntime(content, gameId, seats, Difficulty.valueOf(difficulty.name))
+            override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                prepare(createTestBattleRuntime(content, gameId, seats, Difficulty.NORMAL))
+
+            override fun createFleet(
+                gameId: String,
+                seats: List<CoopSeatLoadout>,
+                difficulty: CoopDifficulty,
+            ): HeadlessBattleRuntime =
+                prepare(createTestBattleRuntime(content, gameId, seats, Difficulty.valueOf(difficulty.name)))
+        }
     }
 
     private fun safeCampaignRuntimeFactory(
@@ -3148,9 +3389,11 @@ class HeadlessGameContentTest {
         gameId: String,
         seats: List<CoopSeatLoadout>,
         difficulty: Difficulty,
+        prepareGame: (InGameState) -> Unit = {},
     ): HeadlessBattleRuntime {
         val primary = seats.first { it.seatId == 1 }
         val game = InGameState.forHeadlessCoopCampaign(content.content, primary.shipBlueprintId, difficulty)
+        prepareGame(game)
         val enemy = game.eventManager.getShips().sortedBy { it.name }.first()
         game.startHeadlessBattle(enemy.name, seats.size, gameId.hashCode())
         val ships = linkedMapOf(1 to game.player)
@@ -3398,6 +3641,17 @@ class HeadlessGameContentTest {
                     else -> error("Expected session-ended error, got $message")
                 }
             }
+        }
+
+        fun isClosed(): Boolean = try {
+            while (input.read() >= 0) {
+                // The server may send queued state before its final close.
+            }
+            true
+        } catch (_: java.net.SocketTimeoutException) {
+            false
+        } catch (_: java.io.IOException) {
+            true
         }
 
         override fun close() = socket.close()

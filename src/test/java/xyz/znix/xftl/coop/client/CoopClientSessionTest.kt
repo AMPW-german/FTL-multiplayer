@@ -2,12 +2,40 @@ package xyz.znix.xftl.coop.client
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.SnapshotShip
+import xyz.znix.xftl.game.SaveProfile
 
 class CoopClientSessionTest {
+    @Test
+    fun roomIdsChooseLobbyInvitesAndGameIdsChooseSeatReclaim() {
+        assertEquals(CoopJoinTarget.LOBBY_INVITE, coopJoinTarget("abcdef12"))
+        assertEquals(CoopJoinTarget.LOBBY_INVITE, coopJoinTarget("ABCDEF12"))
+        assertEquals(CoopJoinTarget.SEAT_RECLAIM, coopJoinTarget("3f6f9810-6f64-4b33-a96f-23ba82b63f4e"))
+        assertNull(coopJoinTarget("not a valid id"))
+    }
+
+    @Test
+    fun pingHexAcceptsSixDigitsWithOptionalHash() {
+        assertEquals(0xFF59BF, parseCoopPingHex("FF59BF"))
+        assertEquals(0x33AA55, parseCoopPingHex("#33aa55"))
+        assertEquals("FF59BF", formatCoopPingHex(0xFF59BF))
+        assertNull(parseCoopPingHex("pink"))
+        assertNull(parseCoopPingHex("12345"))
+        assertNull(parseCoopPingHex("1234567"))
+    }
+
+    @Test
+    fun pingColourRoundTripsThroughProfile() {
+        val profile = SaveProfile.createBlank()
+        profile.coopPingColour = "33AA55"
+
+        assertEquals("33AA55", SaveProfile.fromDocument(profile.save()).coopPingColour)
+    }
+
     @Test
     fun acceptsNewTicksEvenWhenRevisionIsUnchanged() {
         val current = snapshot(encounterId = 2, tick = 4, revision = 7)

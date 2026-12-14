@@ -10,7 +10,8 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 45
+const val COOP_PROTOCOL_VERSION = 53
+const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
 const val MAX_FRAME_BYTES = 256 * 1024
@@ -108,12 +109,19 @@ enum class CoopDifficulty {
     INSANE,
 }
 
+enum class CoopPingSurface {
+    SHIP,
+    NAVIGATION_MAP,
+    SECTOR_MAP,
+}
+
 data class LobbySeat(
     val seatId: Int,
     val playerName: String,
     val connected: Boolean,
     val shipBlueprintId: String = "PLAYER_SHIP_HARD",
     val ready: Boolean = false,
+    val colourRgb: Int = DEFAULT_COOP_PING_RGB,
 )
 data class SnapshotCellEffect(val slot: Int, val health: Float)
 data class SnapshotSystemDamage(
@@ -144,6 +152,7 @@ data class SnapshotDoor(
     val leftLocalRoomId: Int?,
     val rightLocalRoomId: Int?,
     val open: Boolean,
+    val crewOpenDemand: Boolean = false,
 )
 data class SnapshotPowerSource(val type: String, val amount: Int)
 data class SnapshotPowerLevel(val systemId: Long, val level: Int)
@@ -293,6 +302,9 @@ data class SnapshotProjectile(
     val drawUnderShip: Boolean,
     val animationTime: Float,
     val state: Int,
+    val weaponBlueprintId: String? = null,
+    val sourceShipId: Long? = null,
+    val targetShipId: Long? = null,
 )
 
 enum class SnapshotDronePathKind {
@@ -428,6 +440,7 @@ data class SnapshotBeam(
     val fireDuration: Float,
     val contactTimer: Float,
     val beamOn: Boolean,
+    val sourceShipId: Long? = null,
 )
 
 data class SnapshotShip(
@@ -496,6 +509,14 @@ enum class CampaignBeaconState {
     OVERTAKEN,
 }
 
+enum class CampaignBeaconHazardIcon {
+    NONE,
+    NORMAL,
+    EXTREME,
+    CATASTROPHIC,
+    APOCALYPTIC,
+}
+
 data class CampaignMapBeacon(
     val index: Int,
     val x: Int,
@@ -507,6 +528,18 @@ data class CampaignMapBeacon(
     val hasQuest: Boolean = false,
     val hasStore: Boolean = false,
     val nebulaType: SnapshotEnvironmentType? = null,
+    val basicInfoVisible: Boolean = false,
+    val advancedInfoVisible: Boolean = false,
+    val deceptive: Boolean = false,
+    val shipVisible: Boolean = false,
+    val hazardIcon: CampaignBeaconHazardIcon = CampaignBeaconHazardIcon.NONE,
+    val willBeOvertaken: Boolean = false,
+    val distressBeacon: Boolean = false,
+    val lastStandRepair: Boolean = false,
+    val isBase: Boolean = false,
+    val hasAntiShipBattery: Boolean = false,
+    val environmentTypes: List<SnapshotEnvironmentType> = emptyList(),
+    val chorusHeld: Boolean = false,
 )
 
 enum class CampaignSectorClass {
@@ -571,16 +604,18 @@ data class CampaignEventPresentation(
     val extraText: String,
     val rewards: EventRewardSummary?,
     val choices: List<EventChoicePresentation>,
+    val perPlayer: Boolean = false,
 )
 
 sealed interface CoopMessage {
     data class Hello(val protocolVersion: Int, val buildVersion: String, val gameplayFingerprint: String) : CoopMessage
-    data class CreateLobby(val playerName: String) : CoopMessage
-    data class JoinLobby(val inviteCode: String, val playerName: String) : CoopMessage
+    data class CreateLobby(val playerName: String, val colourRgb: Int = DEFAULT_COOP_PING_RGB) : CoopMessage
+    data class JoinLobby(val inviteCode: String, val playerName: String, val colourRgb: Int = DEFAULT_COOP_PING_RGB) : CoopMessage
     data class SelectHull(val shipBlueprintId: String) : CoopMessage
     data class SetReady(val ready: Boolean) : CoopMessage
     data class SetDifficulty(val difficulty: CoopDifficulty) : CoopMessage
     data class CampaignVote(val ballotId: Long, val expectedRevision: Long, val choiceId: String) : CoopMessage
+    data class PersonalEventChoice(val expectedRevision: Long, val choiceId: String) : CoopMessage
     data object RequestStoreInventory : CoopMessage
     data class StorePurchase(
         val actionId: Long,
@@ -613,9 +648,29 @@ sealed interface CoopMessage {
         val blueprints: List<GiftedBlueprint>,
         val crewEntityIds: List<Long>,
     ) : CoopMessage
+
+    /**
+     * A drag-and-drop rearrangement of the seat's own ship equipment:
+     * the blueprint in [srcSlot]/[srcIndex] is swapped with whatever is in
+     * [dstSlot]/[dstIndex]. A [dstIndex] of -1 appends to the overflow list,
+     * for the overflow box drop targets.
+     */
+    data class RearrangeEquipment(
+        val srcSlot: StoreSaleSlot,
+        val srcIndex: Int,
+        val dstSlot: StoreSaleSlot,
+        val dstIndex: Int,
+        /**
+         * Keep the weapons' charge and both kinds' powered state, as when
+         * dragging slots in the weapons/drones bar, rather than rebuilding
+         * them fresh as the equipment panel does. Only valid for swaps within
+         * the weapon or drone slots.
+         */
+        val preserveState: Boolean = false,
+    ) : CoopMessage
     data object StartLobby : CoopMessage
     data class Reconnect(val gameId: String, val seatId: Int, val credential: String) : CoopMessage
-    data class RestoreSeatClaim(val gameId: String, val playerName: String) : CoopMessage
+    data class RestoreSeatClaim(val gameId: String, val playerName: String, val colourRgb: Int = DEFAULT_COOP_PING_RGB) : CoopMessage
     data object LeaveGame : CoopMessage
     data object RestartGame : CoopMessage
     data object RequestPause : CoopMessage
@@ -632,6 +687,8 @@ sealed interface CoopMessage {
         val powerLevels: List<SnapshotPowerLevel> = emptyList(),
         val beamTarget: BeamTarget? = null,
     ) : CoopMessage
+    data class Ping(val surface: CoopPingSurface, val x: Float, val y: Float) : CoopMessage
+    data class SetPingColour(val colourRgb: Int) : CoopMessage
 
     data class HelloAccepted(val serverBuild: String, val gameplayFingerprint: String) : CoopMessage
     data class LobbyCreated(
@@ -663,8 +720,19 @@ sealed interface CoopMessage {
         val ships: List<SnapshotShip>,
         val campaignMap: CampaignMapSnapshot? = null,
         val environment: SnapshotEnvironment? = null,
+        val musicTrackTitle: String? = null,
+        val musicDanger: Boolean = false,
     ) : CoopMessage
     data class ShipJumpedAway(val encounterId: Long, val shipId: Long) : CoopMessage
+    data class PlayerPing(
+        val seatId: Int,
+        val playerName: String,
+        val surface: CoopPingSurface,
+        val x: Float,
+        val y: Float,
+        val colourRgb: Int,
+    ) : CoopMessage
+    data class PlayerColour(val seatId: Int, val colourRgb: Int) : CoopMessage
     data class CampaignBallotState(
         val ballotId: Long,
         val kind: CampaignBallotKind,
@@ -700,6 +768,11 @@ sealed interface CoopMessage {
         val reason: String,
         val revision: Long,
         val resolvedChoiceId: String?,
+    ) : CoopMessage
+    data class PersonalEventChoiceResult(
+        val accepted: Boolean,
+        val reason: String,
+        val revision: Long,
     ) : CoopMessage
     data class SeatReserved(val seatId: Int, val reconnectDeadlineMillis: Long) : CoopMessage
     data class SeatReclaimed(val gameId: String, val seatId: Int, val reconnectCredential: String) : CoopMessage
@@ -787,11 +860,13 @@ object CoopFrameCodec {
                 is CoopMessage.CreateLobby -> {
                     out.writeByte(2)
                     out.writeString(message.playerName)
+                    out.writePingColour(message.colourRgb)
                 }
                 is CoopMessage.JoinLobby -> {
                     out.writeByte(3)
                     out.writeString(message.inviteCode)
                     out.writeString(message.playerName)
+                    out.writePingColour(message.colourRgb)
                 }
                 CoopMessage.StartLobby -> out.writeByte(4)
                 is CoopMessage.Reconnect -> {
@@ -834,6 +909,15 @@ object CoopFrameCodec {
                         out.writeInt(beamTarget.length)
                     }
                 }
+                is CoopMessage.Ping -> {
+                    out.writeByte(24)
+                    out.writeByte(message.surface.ordinal)
+                    out.writePingCoordinates(message.x, message.y)
+                }
+                is CoopMessage.SetPingColour -> {
+                    out.writeByte(25)
+                    out.writePingColour(message.colourRgb)
+                }
                 is CoopMessage.HelloAccepted -> {
                     out.writeByte(32)
                     out.writeString(message.serverBuild)
@@ -867,6 +951,7 @@ object CoopFrameCodec {
                         out.writeBoolean(it.connected)
                         out.writeString(it.shipBlueprintId)
                         out.writeBoolean(it.ready)
+                        out.writePingColour(it.colourRgb)
                     }
                 }
                 is CoopMessage.GameStarted -> {
@@ -979,6 +1064,7 @@ object CoopFrameCodec {
                             out.writeInt(door.leftLocalRoomId ?: -1)
                             out.writeInt(door.rightLocalRoomId ?: -1)
                             out.writeBoolean(door.open)
+                            out.writeBoolean(door.crewOpenDemand)
                         }
                         out.writeShort(ship.systems.size)
                         ship.systems.forEach { system ->
@@ -1080,6 +1166,9 @@ object CoopFrameCodec {
                             out.writeBoolean(projectile.drawUnderShip)
                             out.writeFloat(projectile.animationTime)
                             out.writeInt(projectile.state)
+                            out.writeString(projectile.weaponBlueprintId ?: "")
+                            out.writeLong(projectile.sourceShipId ?: 0L)
+                            out.writeLong(projectile.targetShipId ?: 0L)
                         }
                         out.writeByte(ship.drones.size)
                         ship.drones.forEach { drone ->
@@ -1166,6 +1255,7 @@ object CoopFrameCodec {
                             out.writeFloat(beam.fireDuration)
                             out.writeFloat(beam.contactTimer)
                             out.writeBoolean(beam.beamOn)
+                            out.writeLong(beam.sourceShipId ?: 0L)
                         }
                         out.writeInt(ship.superShield)
                         out.writeInt(ship.maxSuperShield)
@@ -1228,9 +1318,26 @@ object CoopFrameCodec {
                             require(beacon.nebulaType?.isNebula != false)
                             out.writeBoolean(beacon.nebulaType != null)
                             beacon.nebulaType?.let { out.writeByte(it.ordinal) }
+                            out.writeBoolean(beacon.basicInfoVisible)
+                            out.writeBoolean(beacon.advancedInfoVisible)
+                            out.writeBoolean(beacon.deceptive)
+                            out.writeBoolean(beacon.shipVisible)
+                            out.writeByte(beacon.hazardIcon.ordinal)
+                            out.writeBoolean(beacon.willBeOvertaken)
+                            out.writeBoolean(beacon.distressBeacon)
+                            out.writeBoolean(beacon.lastStandRepair)
+                            out.writeBoolean(beacon.isBase)
+                            out.writeBoolean(beacon.hasAntiShipBattery)
+                            require(beacon.environmentTypes.size <= MAX_ENVIRONMENT_TYPES)
+                            out.writeByte(beacon.environmentTypes.size)
+                            beacon.environmentTypes.forEach { out.writeByte(it.ordinal) }
+                            out.writeBoolean(beacon.chorusHeld)
                         }
                     }
                     out.writeEnvironment(message.environment)
+                    out.writeBoolean(message.musicTrackTitle != null)
+                    message.musicTrackTitle?.let { out.writeString(it) }
+                    out.writeBoolean(message.musicDanger)
                 }
                 is CoopMessage.SeatReserved -> {
                     out.writeByte(37)
@@ -1292,6 +1399,11 @@ object CoopFrameCodec {
                     out.writeLong(message.expectedRevision)
                     out.writeString(message.choiceId)
                 }
+                is CoopMessage.PersonalEventChoice -> {
+                    out.writeByte(26)
+                    out.writeLong(message.expectedRevision)
+                    out.writeString(message.choiceId)
+                }
                 CoopMessage.RequestStoreInventory -> out.writeByte(15)
                 is CoopMessage.StorePurchase -> {
                     out.writeByte(16)
@@ -1306,6 +1418,7 @@ object CoopFrameCodec {
                     out.writeByte(18)
                     out.writeString(message.gameId)
                     out.writeString(message.playerName)
+                    out.writePingColour(message.colourRgb)
                 }
                 CoopMessage.LeaveGame -> out.writeByte(19)
                 CoopMessage.RestartGame -> out.writeByte(20)
@@ -1323,6 +1436,16 @@ object CoopFrameCodec {
                     out.writeLong(message.actionId)
                     out.writeLong(message.expectedRevision)
                     out.writeBoolean(message.repairAll)
+                }
+                is CoopMessage.RearrangeEquipment -> {
+                    require(message.srcIndex >= 0)
+                    require(message.dstIndex >= -1)
+                    out.writeByte(23)
+                    out.writeByte(message.srcSlot.ordinal)
+                    out.writeInt(message.srcIndex)
+                    out.writeByte(message.dstSlot.ordinal)
+                    out.writeInt(message.dstIndex)
+                    out.writeBoolean(message.preserveState)
                 }
                 is CoopMessage.FleetGift -> {
                     require(message.blueprints.size <= MAX_GIFT_ITEMS)
@@ -1389,6 +1512,7 @@ object CoopFrameCodec {
                         out.writeBoolean(choice.enabled)
                         out.writeEventReward(choice.rewards)
                     }
+                    out.writeBoolean(state.perPlayer)
                 }
                 is CoopMessage.StoreInventoryState -> {
                     require(message.resources.size <= 4)
@@ -1472,6 +1596,27 @@ object CoopFrameCodec {
                     out.writeLong(message.encounterId)
                     out.writeLong(message.shipId)
                 }
+                is CoopMessage.PlayerPing -> {
+                    require(message.seatId in 1..MAX_SEATS)
+                    out.writeByte(56)
+                    out.writeInt(message.seatId)
+                    out.writeString(message.playerName)
+                    out.writeByte(message.surface.ordinal)
+                    out.writePingCoordinates(message.x, message.y)
+                    out.writePingColour(message.colourRgb)
+                }
+                is CoopMessage.PlayerColour -> {
+                    require(message.seatId in 1..MAX_SEATS)
+                    out.writeByte(57)
+                    out.writeInt(message.seatId)
+                    out.writePingColour(message.colourRgb)
+                }
+                is CoopMessage.PersonalEventChoiceResult -> {
+                    out.writeByte(58)
+                    out.writeBoolean(message.accepted)
+                    out.writeString(message.reason)
+                    out.writeLong(message.revision)
+                }
                 is CoopMessage.FleetResourcesState -> {
                     require(message.seats.size <= MAX_SEATS)
                     out.writeByte(49)
@@ -1502,8 +1647,8 @@ object CoopFrameCodec {
         val input = DataInputStream(ByteArrayInputStream(bytes))
         val message = when (val type = input.readUnsignedByte()) {
             1 -> CoopMessage.Hello(input.readInt(), input.readString(), input.readString())
-            2 -> CoopMessage.CreateLobby(input.readString())
-            3 -> CoopMessage.JoinLobby(input.readString(), input.readString())
+            2 -> CoopMessage.CreateLobby(input.readString(), input.readPingColour())
+            3 -> CoopMessage.JoinLobby(input.readString(), input.readString(), input.readPingColour())
             11 -> CoopMessage.SelectHull(input.readString())
             12 -> CoopMessage.SetReady(input.readBoolean())
             13 -> CoopMessage.SetDifficulty(
@@ -1511,6 +1656,7 @@ object CoopFrameCodec {
                     ?: throw IOException("Unknown difficulty"),
             )
             14 -> CoopMessage.CampaignVote(input.readLong(), input.readLong(), input.readString())
+            26 -> CoopMessage.PersonalEventChoice(input.readLong(), input.readString())
             15 -> CoopMessage.RequestStoreInventory
             16 -> CoopMessage.StorePurchase(
                 input.readLong(),
@@ -1548,7 +1694,7 @@ object CoopFrameCodec {
                     actionId, revision, recipient, fuel, missiles, droneParts, scrap, blueprints, crewIds,
                 )
             }
-            18 -> CoopMessage.RestoreSeatClaim(input.readString(), input.readString())
+            18 -> CoopMessage.RestoreSeatClaim(input.readString(), input.readString(), input.readPingColour())
             19 -> CoopMessage.LeaveGame
             20 -> CoopMessage.RestartGame
             21 -> {
@@ -1562,6 +1708,23 @@ object CoopFrameCodec {
                 CoopMessage.StoreSell(actionId, revision, saleSlot, slot, input.readString())
             }
             22 -> CoopMessage.StoreRepair(input.readLong(), input.readLong(), input.readBoolean())
+            23 -> {
+                val srcSlot = StoreSaleSlot.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown rearrange source slot")
+                val srcIndex = input.readInt()
+                val dstSlot = StoreSaleSlot.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown rearrange destination slot")
+                val dstIndex = input.readInt()
+                if (srcIndex < 0 || dstIndex < -1)
+                    throw IOException("Invalid rearrange slot index")
+                CoopMessage.RearrangeEquipment(srcSlot, srcIndex, dstSlot, dstIndex, input.readBoolean())
+            }
+            24 -> CoopMessage.Ping(
+                input.readPingSurface(),
+                input.readPingCoordinate(),
+                input.readPingCoordinate(),
+            )
+            25 -> CoopMessage.SetPingColour(input.readPingColour())
             4 -> CoopMessage.StartLobby
             5 -> CoopMessage.Reconnect(input.readString(), input.readInt(), input.readString())
             6 -> CoopMessage.RequestPause
@@ -1618,6 +1781,7 @@ object CoopFrameCodec {
                             input.readBoolean(),
                             input.readString(),
                             input.readBoolean(),
+                            input.readPingColour(),
                         )
                     },
                     difficulty,
@@ -1725,6 +1889,7 @@ object CoopFrameCodec {
                             input.readBoolean(),
                             input.readInt().takeIf { it >= 0 },
                             input.readInt().takeIf { it >= 0 },
+                            input.readBoolean(),
                             input.readBoolean(),
                         )
                     }
@@ -1864,6 +2029,9 @@ object CoopFrameCodec {
                             input.readBoolean(),
                             input.readFloat(),
                             input.readInt(),
+                            input.readString().ifEmpty { null },
+                            input.readLong().takeIf { it != 0L },
+                            input.readLong().takeIf { it != 0L },
                         )
                     }
                     val droneCount = input.readUnsignedByte()
@@ -1971,6 +2139,7 @@ object CoopFrameCodec {
                             input.readFloat(),
                             input.readFloat(),
                             input.readBoolean(),
+                            input.readLong().takeIf { it != 0L },
                         )
                     }
                     val superShield = input.readInt()
@@ -2088,12 +2257,43 @@ object CoopFrameCodec {
                                 throw IOException("Invalid campaign beacon nebula type")
                             environmentType
                         } else null
+                        val basicInfoVisible = input.readBoolean()
+                        val advancedInfoVisible = input.readBoolean()
+                        val deceptive = input.readBoolean()
+                        val shipVisible = input.readBoolean()
+                        val hazardIcon = CampaignBeaconHazardIcon.entries.getOrNull(input.readUnsignedByte())
+                            ?: throw IOException("Unknown campaign beacon hazard icon")
+                        val willBeOvertaken = input.readBoolean()
+                        val distressBeacon = input.readBoolean()
+                        val lastStandRepair = input.readBoolean()
+                        val isBase = input.readBoolean()
+                        val hasAntiShipBattery = input.readBoolean()
+                        val environmentTypeCount = input.readUnsignedByte()
+                        if (environmentTypeCount > MAX_ENVIRONMENT_TYPES)
+                            throw IOException("Too many campaign beacon environments")
+                        val environmentTypes = List(environmentTypeCount) {
+                            SnapshotEnvironmentType.entries.getOrNull(input.readUnsignedByte())
+                                ?: throw IOException("Unknown campaign beacon environment type")
+                        }
+                        val chorusHeld = input.readBoolean()
                         CampaignMapBeacon(
                             index, x, y, state, isExit, neighbours,
                             choiceId,
                             hasQuest,
                             hasStore,
                             nebulaType,
+                            basicInfoVisible,
+                            advancedInfoVisible,
+                            deceptive,
+                            shipVisible,
+                            hazardIcon,
+                            willBeOvertaken,
+                            distressBeacon,
+                            lastStandRepair,
+                            isBase,
+                            hasAntiShipBattery,
+                            environmentTypes,
+                            chorusHeld,
                         )
                     }
                     CampaignMapSnapshot(
@@ -2110,9 +2310,13 @@ object CoopFrameCodec {
                     )
                 } else null
                 val environment = input.readEnvironment()
+                val musicTrackTitle = if (input.readBoolean()) input.readString() else null
+                val musicDanger = input.readBoolean()
                 CoopMessage.BattleSnapshot(
                     gameId, encounterId, tick, revision, phase, ships, campaignMap,
                     environment = environment,
+                    musicTrackTitle = musicTrackTitle,
+                    musicDanger = musicDanger,
                 )
             }
             44 -> {
@@ -2178,7 +2382,7 @@ object CoopFrameCodec {
                     )
                 }
                 CoopMessage.CampaignEventState(
-                    CampaignEventPresentation(open, revision, eventId, text, extraText, rewards, choices),
+                    CampaignEventPresentation(open, revision, eventId, text, extraText, rewards, choices, input.readBoolean()),
                 )
             }
             47 -> {
@@ -2277,6 +2481,23 @@ object CoopFrameCodec {
             53 -> CoopMessage.SeatDeparted(input.readInt(), input.readString())
             54 -> CoopMessage.GameRestarted(input.readString(), input.readLong(), input.readLong())
             55 -> CoopMessage.ShipJumpedAway(input.readLong(), input.readLong())
+            56 -> CoopMessage.PlayerPing(
+                input.readInt().also { if (it !in 1..MAX_SEATS) throw IOException("Invalid ping seat") },
+                input.readString(),
+                input.readPingSurface(),
+                input.readPingCoordinate(),
+                input.readPingCoordinate(),
+                input.readPingColour(),
+            )
+            57 -> CoopMessage.PlayerColour(
+                input.readInt().also { if (it !in 1..MAX_SEATS) throw IOException("Invalid colour seat") },
+                input.readPingColour(),
+            )
+            58 -> CoopMessage.PersonalEventChoiceResult(
+                input.readBoolean(),
+                input.readString(),
+                input.readLong(),
+            )
             37 -> CoopMessage.SeatReserved(input.readInt(), input.readLong())
             38 -> CoopMessage.SeatReclaimed(input.readString(), input.readInt(), input.readString())
             39 -> {
@@ -2307,6 +2528,36 @@ object CoopFrameCodec {
         if (input.available() != 0)
             throw IOException("Trailing bytes in message")
         return message
+    }
+
+    private fun DataOutputStream.writePingCoordinates(x: Float, y: Float) {
+        require(x.isFinite() && x in 0f..1f)
+        require(y.isFinite() && y in 0f..1f)
+        writeFloat(x)
+        writeFloat(y)
+    }
+
+    private fun DataOutputStream.writePingColour(rgb: Int) {
+        require(rgb in 0..0xFFFFFF)
+        writeInt(rgb)
+    }
+
+    private fun DataInputStream.readPingSurface(): CoopPingSurface =
+        CoopPingSurface.entries.getOrNull(readUnsignedByte())
+            ?: throw IOException("Unknown ping surface")
+
+    private fun DataInputStream.readPingColour(): Int {
+        val rgb = readInt()
+        if (rgb !in 0..0xFFFFFF)
+            throw IOException("Invalid ping colour")
+        return rgb
+    }
+
+    private fun DataInputStream.readPingCoordinate(): Float {
+        val value = readFloat()
+        if (!value.isFinite() || value !in 0f..1f)
+            throw IOException("Invalid ping coordinate")
+        return value
     }
 
     private fun DataOutputStream.writeCrewAnimation(animation: SnapshotCrewAnimation) {

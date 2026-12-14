@@ -23,6 +23,7 @@ class CampaignBallot(
     nowMillis: Long,
     private val timeoutMillis: Long,
     private val allVotesRequired: Boolean = false,
+    private val unanimous: Boolean = false,
 ) {
     private val eligible = eligibleSeatIds.toMutableSet()
     private val choices = choiceIds.toList()
@@ -94,6 +95,11 @@ class CampaignBallot(
     }
 
     private fun resolveMajority() {
+        if (unanimous) {
+            if (votes.keys.containsAll(eligible) && votes.values.distinct().size == 1)
+                resolvedChoiceId = votes.values.first()
+            return
+        }
         if (allVotesRequired) {
             if (!votes.keys.containsAll(eligible))
                 return

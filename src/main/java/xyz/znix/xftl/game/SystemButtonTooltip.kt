@@ -78,7 +78,7 @@ class SystemButtonTooltip(val game: InGameState, val system: AbstractSystem) : D
                 }
                 lines += "-" + game.translator[powerStateKey]
 
-                if (power > 0 && system.info.canBeManned && system.manningCrew == null) {
+                if (power > 0 && system.isManningEnabled && system.manningCrew == null) {
                     lines += "-" + game.translator["unmanned"]
                 }
 

@@ -253,17 +253,21 @@ tasks.register("runMultiplayerDev") {
             )
 
             val clientJvmArgs = application.applicationDefaultJvmArgs.toList()
+            val devPingColours = listOf("FF59BF", "35C7FF", "FFB703", "8CE99A", "C77DFF", "FF6B6B")
             repeat(instanceCount) { index ->
                 val playerNumber = index + 1
+                val environment = mutableMapOf(
+                    "ALSOFT_LOGLEVEL" to "0",
+                    "XFTL_SAVE_PATH" to devDirectory.resolve("player-$playerNumber").absolutePath,
+                    "XFTL_COOP_PLAYER_NAME" to "Player $playerNumber",
+                )
+                environment["XFTL_COOP_PING_COLOUR"] =
+                    devPingColours[(playerNumber - 1) % devPingColours.size]
                 launch(
                     "player-$playerNumber",
                     application.mainClass.get(),
                     emptyList(),
-                    mapOf(
-                        "ALSOFT_LOGLEVEL" to "0",
-                        "XFTL_SAVE_PATH" to devDirectory.resolve("player-$playerNumber").absolutePath,
-                        "XFTL_COOP_PLAYER_NAME" to "Player $playerNumber",
-                    ),
+                    environment,
                     clientJvmArgs,
                 )
             }

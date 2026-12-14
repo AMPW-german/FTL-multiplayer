@@ -483,6 +483,10 @@ class DefenceDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
 
         override val speed: Int = speedFor(weapon)
 
+        init {
+            coopSourceShip = ownerShip
+        }
+
         override val antiDroneBP: AbstractWeaponBlueprint get() = weapon
         override val antiDroneExemption: Ship get() = ownerShip
 

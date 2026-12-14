@@ -204,6 +204,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private var lastHealth: Int = -1
 
     val isWindowOpen: Boolean get() = currentWindow != null || pauseWindow != null
+    val isPauseWindowOpen: Boolean get() = pauseWindow != null
 
     /** Read-only selection access for the server-authoritative co-op command adapter. */
     val coopSelectedCrew: List<AbstractCrew> get() = selectedCrew.toList()
@@ -211,8 +212,18 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     /** The weapon slot currently awaiting a room click, for co-op command translation. */
     val coopTargetingWeapon: Int? get() = targetingSelectedWeapon
 
+    fun cancelWeaponTargeting() {
+        val listener = selectWeaponClickEvent
+        if (listener != null && game.clickEvent == listener)
+            game.clickEvent = null
+        targetingSelectedWeapon = null
+        selectWeaponClickEvent = null
+    }
+
     /** Whether a weapon aimed now will use autofire, for co-op command translation. */
     val coopAimingWithAutofire: Boolean get() = aimingWithAutofire
+
+    val coopBeamTargeting: Boolean get() = beamTargeting != null
 
     var coopCrewStationHandler: ((Boolean) -> Unit)? = null
 
@@ -227,6 +238,14 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     var coopLockdownHandler: ((CrewCrystal) -> Unit)? = null
 
     var coopShipUpgradeHandler: ShipUpgradeHandler? = null
+
+    var coopEquipmentRearrangeHandler: ((xyz.znix.xftl.coop.protocol.StoreSaleSlot, Int, xyz.znix.xftl.coop.protocol.StoreSaleSlot, Int) -> Unit)? = null
+
+    /**
+     * Server-authoritative replacement for the weapons/drones bar slot swaps
+     * in co-op, which keep the weapons' charge and powered state.
+     */
+    var coopBarSwapHandler: ((xyz.znix.xftl.coop.protocol.StoreSaleSlot, Int, xyz.znix.xftl.coop.protocol.StoreSaleSlot, Int) -> Unit)? = null
 
     var coopShipInteriorInputEnabled = true
 
@@ -594,6 +613,40 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
         val fromDrones = from.drones
         val toDrones = to.drones
+
+        val barHandler = coopBarSwapHandler
+        if (barHandler != null) {
+            // In server-authoritative games the projection ship isn't mutated
+            // locally; the server applies the swap, keeping the weapons'
+            // charge and powered state as in single-player.
+            fun flatDroneIndex(drones: Drones, slot: Int): Int {
+                var flat = slot
+                for (system in ship.droneSystems) {
+                    if (system === drones)
+                        break
+                    flat += system.drones.size
+                }
+                return flat
+            }
+            when {
+                fromDrones == null && toDrones == null ->
+                    barHandler(
+                        xyz.znix.xftl.coop.protocol.StoreSaleSlot.WEAPON, from.index,
+                        xyz.znix.xftl.coop.protocol.StoreSaleSlot.WEAPON, to.index,
+                    )
+                fromDrones != null && toDrones != null ->
+                    barHandler(
+                        xyz.znix.xftl.coop.protocol.StoreSaleSlot.DRONE, flatDroneIndex(fromDrones, from.index),
+                        xyz.znix.xftl.coop.protocol.StoreSaleSlot.DRONE, flatDroneIndex(toDrones, to.index),
+                    )
+                else -> return
+            }
+
+            // The click that started the drag picked the weapon to target with
+            targetingSelectedWeapon = null
+            return
+        }
+
         when {
             fromDrones == null && toDrones == null -> if (!swapWeapons(from.index, to.index)) return
             fromDrones != null && toDrones != null -> swapDrones(fromDrones, from.index, toDrones, to.index)
@@ -605,70 +658,10 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         updateButtons()
     }
 
-    /**
-     * Swap the weapons on hardpoints [a] and [b], keeping their charge (and
-     * a charger's stored shots and a chain weapon's count), so they can be
-     * moved mid-fight. Each one stays powered if it was, as long as the
-     * weapons system it's moved to has the power. Not while one's firing,
-     * as its shots still to go would be lost: false if they weren't swapped.
-     */
-    private fun swapWeapons(a: Int, b: Int): Boolean {
-        val weaponA = ship.hardpoints[a].weapon
-        val weaponB = ship.hardpoints[b].weapon
-        if (weaponA?.isFiring == true || weaponB?.isFiring == true)
-            return false
-        val poweredA = weaponA?.isPowered == true
-        val poweredB = weaponB?.isPowered == true
+    private fun swapWeapons(a: Int, b: Int): Boolean = ship.swapWeaponsInBar(a, b)
 
-        // Turn them both off first, so the power's free for either
-        fun systemFor(hardpoint: Int) = ship.weaponSystems.firstOrNull { it.ownsHardpoint(hardpoint) }
-        if (poweredA) systemFor(a)?.setWeaponPower(weaponA!!, false)
-        if (poweredB) systemFor(b)?.setWeaponPower(weaponB!!, false)
-
-        // New instances, as a weapon's bound to its hardpoint (where its shots
-        // start from), with the old ones' charge
-        fun moved(weapon: AbstractWeaponInstance?) = weapon?.type?.buildInstance(ship)?.also {
-            it.timeCharged = weapon.timeCharged
-            it.extraCharges = weapon.extraCharges
-            it.chainCount = weapon.chainCount
-        }
-        // (their aim's dropped: it was for the weapon that was there)
-        for (system in ship.weaponSystems) {
-            system.selectedTargets.unTarget(a)
-            system.selectedTargets.unTarget(b)
-        }
-        val newA = moved(weaponB)
-        val newB = moved(weaponA)
-        ship.hardpoints[a].weapon = newA
-        ship.hardpoints[b].weapon = newB
-        ship.cargoUpdated()
-
-        if (poweredA && newB != null) systemFor(b)?.setWeaponPower(newB, true)
-        if (poweredB && newA != null) systemFor(a)?.setWeaponPower(newA, true)
-        return true
-    }
-
-    /**
-     * Swap the drones in [dronesA]'s slot [a] and [dronesB]'s slot [b],
-     * keeping the drones themselves (so a deployed one isn't lost). Each
-     * one stays powered if it was, as long as its new system has the power.
-     */
-    private fun swapDrones(dronesA: Drones, a: Int, dronesB: Drones, b: Int) {
-        val infoA = dronesA.drones[a]
-        val infoB = dronesB.drones[b]
-        val poweredA = infoA?.powered == true
-        val poweredB = infoB?.powered == true
-
-        if (poweredA) dronesA.setDronePower(a, false)
-        if (poweredB) dronesB.setDronePower(b, false)
-
-        dronesA.drones[a] = infoB
-        dronesB.drones[b] = infoA
-        ship.cargoUpdated()
-
-        if (poweredA) dronesB.setDronePower(b, true)
-        if (poweredB) dronesA.setDronePower(a, true)
-    }
+    private fun swapDrones(dronesA: Drones, a: Int, dronesB: Drones, b: Int) =
+        ship.swapDronesInBar(dronesA, a, dronesB, b)
 
     fun mouseScroll(change: Int) {
         pauseWindow?.let { win ->
@@ -2339,6 +2332,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
 
         val drawSkills = crew == skillsHoveredCrew
+        val skills = Skill.displayOrder(game.isCoopMultiplayer)
 
         if (!drawSkills) {
             // Draw the semi-transparent background
@@ -2364,22 +2358,22 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             g.colour = Colour(colour.r, colour.g, colour.b, 0.25f)
             val columnX = x + SKILLS_COLUMN_X
             g.fillRect(x.f, y.f, SKILLS_COLUMN_X.f, CREW_BOX_HEIGHT.f)
-            g.fillRect(columnX.f, y.f, SKILLS_COLUMN_WIDTH.f, SKILLS_PANEL_HEIGHT.f)
+            g.fillRect(columnX.f, y.f, SKILLS_COLUMN_WIDTH.f, skillsPanelHeight().f)
 
             // Draw the outline, which we do with line drawing by rectangles.
             g.colour = colour
             g.fillRect(x.f, y.f, 2f, CREW_BOX_HEIGHT.f)
             g.fillRect(x.f, y.f, SKILLS_PANEL_WIDTH.f, 2f)
             g.fillRect(x.f, y + 25f, SKILLS_COLUMN_X + 2f, 2f)
-            g.fillRect(columnX.f, y + 27f, 2f, SKILLS_PANEL_HEIGHT - 27f)
-            g.fillRect(x + SKILLS_PANEL_WIDTH - 2f, y.f, 2f, SKILLS_PANEL_HEIGHT.f)
+            g.fillRect(columnX.f, y + 27f, 2f, skillsPanelHeight() - 27f)
+            g.fillRect(x + SKILLS_PANEL_WIDTH - 2f, y.f, 2f, skillsPanelHeight().f)
             // (a Crystal's column goes on down to take in its lockdown
             // button, without a line between them)
             if (!hasLockdownButton(crew))
-                g.fillRect(columnX + 2f, y + SKILLS_PANEL_HEIGHT - 2f, SKILLS_COLUMN_WIDTH - 4f, 2f)
+                g.fillRect(columnX + 2f, y + skillsPanelHeight() - 2f, SKILLS_COLUMN_WIDTH - 4f, 2f)
 
-            for (skill in Skill.DISPLAY_ORDER)
-                drawSkillBar(g, columnX + 4, y, crew, skill)
+            for ((row, skill) in skills.withIndex())
+                drawSkillBar(g, columnX + 4, y, crew, skill, row)
 
             if (crew is CrewCrystal && hasLockdownButton(crew))
                 drawLockdownButton(g, crew, x, y, colour)
@@ -2435,11 +2429,12 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 ) {
                     // Over one of the skills, what it gives them, and how
                     // far they are to the next level
-                    val skill = Skill.DISPLAY_ORDER.firstOrNull { skill ->
-                        val rowY = y + skill.displayIndex * SKILL_ROW_HEIGHT
+                    val skillRow = skills.withIndex().firstOrNull { (row, _) ->
+                        val rowY = y + row * SKILL_ROW_HEIGHT
                         mouseX in x + SKILLS_COLUMN_X until x + SKILLS_PANEL_WIDTH &&
                                 mouseY in rowY until rowY + SKILL_ROW_HEIGHT
                     }
+                    val skill = skillRow?.value
                     val lines = when (skill) {
                         // (and the key that selects them, if it's bound)
                         null -> listOfNotNull(
@@ -2453,7 +2448,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
                         else -> skillTooltip(crew, skill)
                     }
-                    val tipY = if (skill == null) y else y + skill.displayIndex * SKILL_ROW_HEIGHT
+                    val tipY = if (skillRow == null) y else y + skillRow.index * SKILL_ROW_HEIGHT
 
                     val width = TooltipConstants.widthOf(lines, tooltipFont)
                     val height = TooltipConstants.heightOf(lines)
@@ -2515,6 +2510,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
     private fun hasLockdownButton(crew: AbstractCrew): Boolean = crew is CrewCrystal && crew.playerControllable
 
+    private fun skillsPanelHeight(): Int =
+        (Skill.displayOrder(game.isCoopMultiplayer).size - 1) * SKILL_ROW_HEIGHT + 26
+
     /**
      * A Crystal's lockdown button, under its skills in the open skills
      * panel: it locks down the room the Crystal's in (see
@@ -2522,7 +2520,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
      */
     private fun drawLockdownButton(g: Graphics, crew: CrewCrystal, x: Int, y: Int, colour: Colour) {
         // The skills column goes down to take it in
-        val top = y + SKILLS_PANEL_HEIGHT
+        val top = y + skillsPanelHeight()
         g.colour = Colour(colour.r, colour.g, colour.b, 0.25f)
         val columnX = x + SKILLS_COLUMN_X
         g.fillRect(columnX.f, top.f, SKILLS_COLUMN_WIDTH.f, LOCKDOWN_BOX_HEIGHT.f)
@@ -2575,9 +2573,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private fun drawSkillBar(
         g: Graphics,
         x: Int, baseY: Int,
-        crew: LivingCrew, skill: Skill
+        crew: LivingCrew, skill: Skill, row: Int
     ) {
-        val y = baseY + skill.displayIndex * SKILL_ROW_HEIGHT // Not 26, which is the icon height
+        val y = baseY + row * SKILL_ROW_HEIGHT // Not 26, which is the icon height
         val skillLevel = crew.getSkillLevel(skill)
 
         // Draw the icon
@@ -2783,6 +2781,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             currentWindow = null
         }.also {
             it.upgradeHandler = coopShipUpgradeHandler
+            it.equipmentRearrangeHandler = coopEquipmentRearrangeHandler
         }
     }
 
@@ -3384,7 +3383,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         if (rect == null && skillsHoveredCrew == null && previousSkillsCrew != null) {
             val index = game.playerCrew.indexOf(previousSkillsCrew)
             val boxY = crewBaseY + index * crewBoxSpacing
-            val height = SKILLS_PANEL_HEIGHT + if (hasLockdownButton(previousSkillsCrew)) LOCKDOWN_BOX_HEIGHT else 0
+            val height = skillsPanelHeight() + if (hasLockdownButton(previousSkillsCrew)) LOCKDOWN_BOX_HEIGHT else 0
             val inColumn = mouseX in crewX + CREW_BOX_WIDTH until crewX + SKILLS_PANEL_WIDTH &&
                     mouseY in boxY until boxY + height
             // (and the panel's top row, beside the box it's for)
@@ -3999,7 +3998,6 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // last as tall as its icon (vanilla's six made it 146 pixels; seven,
         // with the Drones skill, 170)
         private const val SKILL_ROW_HEIGHT = 24
-        private val SKILLS_PANEL_HEIGHT = (Skill.entries.size - 1) * SKILL_ROW_HEIGHT + 26
         private const val SKILLS_COLUMN_X = 89
 
         // Wider than vanilla's (whose bar was 40 pixels), for the six levels'

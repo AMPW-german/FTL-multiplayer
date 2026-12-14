@@ -733,6 +733,8 @@ enum class Skill(
     /** Where it's shown in the skills panels, from the top (see [DISPLAY_ORDER]). */
     val displayIndex: Int get() = DISPLAY_ORDER.indexOf(this)
 
+    val isExtendedManningSkill: Boolean get() = this == DRONES || this == LIFE_SUPPORT
+
     companion object {
         /**
          * The order the skills panels show them in: the systems' first, the
@@ -740,6 +742,10 @@ enum class Skill(
          * vanilla's.
          */
         val DISPLAY_ORDER: List<Skill> = listOf(PILOTING, ENGINES, SHIELDS, WEAPONS, DRONES, LIFE_SUPPORT, REPAIRS, COMBAT)
+        val COOP_DISPLAY_ORDER: List<Skill> = DISPLAY_ORDER.filterNot { it.isExtendedManningSkill }
+
+        fun displayOrder(coopMultiplayer: Boolean): List<Skill> =
+            if (coopMultiplayer) COOP_DISPLAY_ORDER else DISPLAY_ORDER
 
         // Skills' names in older saves: the Life Support skill was called
         // Ops for a while

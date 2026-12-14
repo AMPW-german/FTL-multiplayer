@@ -1,20 +1,8 @@
 package xyz.znix.xftl.game
 
 import xyz.znix.xftl.Constants
-import xyz.znix.xftl.LazyShipBlueprint
-import xyz.znix.xftl.Ship
-import xyz.znix.xftl.XftlDebug
 import xyz.znix.xftl.coop.client.CoopFeatureFlags
 import xyz.znix.xftl.coop.client.CoopSetupState
-import xyz.znix.xftl.crew.AbstractCrew
-import xyz.znix.xftl.drones.AbstractIndoorsDrone
-import xyz.znix.xftl.crew.CrewBlueprint
-import xyz.znix.xftl.crew.LivingCrew
-import xyz.znix.xftl.crew.LivingCrewInfo
-import xyz.znix.xftl.systems.Cloaking
-import xyz.znix.xftl.systems.Teleporter
-import xyz.znix.xftl.environment.AbstractEnvironment
-import xyz.znix.xftl.environment.MixedEnvironment
 import xyz.znix.xftl.f
 import xyz.znix.xftl.hangar.SelectShipState
 import xyz.znix.xftl.math.Point
@@ -22,36 +10,25 @@ import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Cursor
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.rendering.ITooltipProvider
-import xyz.znix.xftl.sector.Beacon.EnvironmentType
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
 
 /**
- * The main menu, which the game starts in, as in FTL: the game's name, a
- * ship, in front of a random extreme hazard's backdrop (without its
- * effects), and the menu in the bottom right corner.
+ * The main menu, which the game starts in, as in FTL: the stock menu artwork
+ * and title, with the menu in the bottom right corner.
  *
- * The ship's the saved game's, just as it was saved, crew, systems and all
- * (see [savedScene]), but calm (see [calmSavedShip]); without one, it's
- * one of the big ships at random (see [menuShip]), new, full of crew manning its stations or waiting in the
- * teleporter (see [fillCrew]). Its scene (see [InGameState.forMainMenu])
- * also gives the menu the game's options, display and confirmation
- * windows.
+ * Its scene (see [InGameState.forMainMenu]) gives the menu the game's options,
+ * display and confirmation windows.
  *
  * Escape does nothing here, only closing the windows. XFTL_SKIP_MENU skips
  * the menu (see [xyz.znix.xftl.XftlDebug.skipMenu]).
  */
 class MainMenuState(private val main: MainGame, content: InGameState.GameContent) : MainGame.GameState() {
-    // The saved game's own scene, if there's one that loads, or a new
-    // game's (see menuScene)
-    private val savedScene: InGameState? = savedScene(main, content)
-    private val scene: InGameState = savedScene ?: InGameState.forMainMenu(main, content, menuShip(content))
-    private val ship: Ship get() = scene.player
+    private val scene: InGameState = InGameState.forMainMenu(main, content, STOCK_MENU_SHIP)
     private val ui: PlayerShipUI get() = scene.shipUI
 
-    private val backdrop: AbstractEnvironment
-
-    private val titleFont = scene.getFont("HL2", 5f)
+    private val backgroundImage = scene.getImg("img/main_menus/main_base2.png")
+    private val titleImage = scene.getImg("img/main_menus/main_FTL2.png")
     private val itemFont = scene.getFont("HL2", 3f)
 
     private val items: List<Item>
@@ -62,12 +39,6 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
     private var lastTooltip: ITooltipProvider? = null
 
     init {
-        if (savedScene == null)
-            fillCrew()
-        else
-            calmSavedShip()
-        backdrop = randomBackdrop()
-
         val hasSave = ContinueSave.exists()
         items = listOf(
             Item("mainmenu_continue", hasSave, this::continueClicked),
@@ -81,91 +52,6 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
             Item("mainmenu_credits", true) { showCredits() },
             Item("xftl_mainmenu_exit", true) { main.quitGame() },
         )
-    }
-
-    /**
-     * Crew the ship: the systems that can be manned are all put in (as if
-     * the player had bought them), with someone at each station, and a
-     * boarding party of [BOARDING_PARTY] waits in the teleporter, also put
-     * in; nobody stands about with nothing to do. The crew are of all the
-     * races, but the one Lanius has the cloaking room (put in too, and with
-     * no station for anyone else to come to) to themselves, as they drain
-     * the air from their room, which would suffocate anyone in it with them.
-     */
-    private fun fillCrew() {
-        val races = CREW_RACES.mapNotNull { scene.blueprintManager.getOrNull(it) as? CrewBlueprint }
-        fun newCrew() = LivingCrewInfo.generateRandom(races.random(), scene)
-
-        // The systems to man, and the teleporter, in any room still empty
-        for (slot in ship.systemSlots) {
-            val wanted = slot.system.info?.canBeManned == true ||
-                    slot.system.info == Teleporter.INFO || slot.system.info == Cloaking.INFO
-            if (wanted && !slot.isInstalled && slot.room.system == null)
-                slot.room.setSystem(slot)
-        }
-        ship.updateAvailableSystems()
-
-        val lanius = scene.blueprintManager.getOrNull(LANIUS) as? CrewBlueprint
-        val laniusRoom = if (lanius != null) ship.cloaking?.room else null
-        if (lanius != null && laniusRoom != null)
-            ship.addCrewMember(LivingCrewInfo.generateRandom(lanius, scene), false, false, laniusRoom)
-
-        for (system in ship.systems) {
-            if (ship.crew.size >= ship.maxCrew)
-                break
-            val room = system.room ?: continue
-            if (room == laniusRoom || !system.info.canBeManned)
-                continue
-            val station = system.configuration.computerPoint ?: continue
-            if (room.isSlotFree(station, AbstractCrew.SlotType.CREW))
-                ship.addCrewMember(newCrew(), false, false, room)
-        }
-
-        // The boarding party, in the teleporter
-        val teleporter = ship.teleporter?.room ?: return
-        repeat(BOARDING_PARTY) {
-            if (ship.crew.size < ship.maxCrew && teleporter.firstFreeSlot(AbstractCrew.SlotType.CREW) != null)
-                ship.addCrewMember(newCrew(), false, false, teleporter)
-        }
-    }
-
-    /**
-     * The saved ship, as it is, but without what a fight left aboard, if it
-     * was saved in one: no enemy boarders, nor the enemy's boarding drones
-     * (of either kind), nor enemies it was mind controlling, and no fires.
-     * Only the menu's copy: continuing loads the game again, all of it.
-     */
-    private fun calmSavedShip() {
-        val enemies = ship.crew.filter { crew ->
-            when (crew) {
-                // (a boarding drone's an intruder; the ship's own anti-personnel drones aren't)
-                is AbstractIndoorsDrone.Pawn -> crew.mode == AbstractCrew.SlotType.INTRUDER
-                is LivingCrew -> crew.ownerShip != ship
-                else -> false
-            }
-        }
-        // (just taken off, not killed: a drone would explode)
-        ship.crew.removeAll(enemies.toSet())
-        for (room in ship.rooms) {
-            for (enemy in enemies)
-                room.releaseCells(enemy)
-            room.fires.fill(null)
-        }
-        ship.updateCrewReservedSlots()
-        scene.updatePlayerCrew()
-    }
-
-    /**
-     * Two to four hazards of different kinds, as an extreme hazard beacon
-     * has (see [MixedEnvironment]), with any kind of nebula.
-     */
-    private fun randomBackdrop(): AbstractEnvironment {
-        val nebula = NEBULAS.random()
-        val types = listOf(nebula, EnvironmentType.ASTEROID, EnvironmentType.SUN, EnvironmentType.PULSAR)
-            .shuffled()
-            .take((2..4).random())
-        val beacon = scene.currentBeacon
-        return MixedEnvironment(scene, beacon, types.map { it.create(scene, beacon) })
     }
 
     override fun shutdown() {
@@ -207,8 +93,7 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
         g.clear(Colour.black)
         g.tooltip = null
 
-        // Just the backdrop and scenery: no flares, pulses or lightning
-        backdrop.renderBackground(container, g)
+        drawMenuBackground(container)
 
         // The credits rolling, over just the stars, with Back in the
         // bottom-left corner
@@ -218,16 +103,6 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
             return
         }
 
-        // The ship a bit left of the middle, out of the way of the menu
-        val hullCentreX = ship.hullOffset.x + ship.hullImage.width / 2
-        val hullCentreY = ship.hullOffset.y + ship.hullImage.height / 2
-        shipOffset.set(container.width * 2 / 5 - hullCentreX, container.height / 2 - hullCentreY)
-        g.pushTransform()
-        g.translate(shipOffset.x.f, shipOffset.y.f)
-        ship.render(g, true, null)
-        g.popTransform()
-
-        drawTitle(container)
         drawItems(container)
 
         ui.renderMenuWindows(container, g)
@@ -241,16 +116,24 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
         lastTooltip = g.tooltip
     }
 
-    // The game's name in the top right, a word to a line ("PROJECT" over
-    // "CHONKESTREL"), right-aligned like the menu
-    private fun drawTitle(container: GameContainer) {
-        val right = container.width - MARGIN
-        var y = TITLE_TOP + (titleFont.baselineToTop * titleFont.scale).toInt()
-        for (line in main.title.uppercase().split(' ')) {
-            titleFont.drawStringLeftAligned(right + SHADOW_OFFSET.f, y + SHADOW_OFFSET.f, line, SHADOW_COLOUR)
-            titleFont.drawStringLeftAligned(right.f, y.f, line, Colour.white)
-            y += TITLE_LINE_SPACING
-        }
+    // The stock menu artwork, scaled to cover the window, with the glow of
+    // its title overlaid where it is in the artwork
+    private fun drawMenuBackground(container: GameContainer) {
+        val scale = maxOf(
+            container.width.toFloat() / backgroundImage.width,
+            container.height.toFloat() / backgroundImage.height
+        )
+        val width = backgroundImage.width * scale
+        val height = backgroundImage.height * scale
+        val x = (container.width - width) / 2
+        val y = (container.height - height) / 2
+        backgroundImage.draw(x, y, width, height)
+        titleImage.draw(
+            x + TITLE_IMAGE_X * scale,
+            y + TITLE_IMAGE_Y * scale,
+            titleImage.width * scale,
+            titleImage.height * scale
+        )
     }
 
     // The menu, in the bottom right corner, the first item at the top, above
@@ -418,55 +301,14 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
     }
 
     companion object {
-        /**
-         * The saved game, loaded for the menu to show its ship just as it
-         * is, crew, systems and all (see [InGameState.forMainMenu]), or null
-         * if there's none, it doesn't load, or the screenshots and videos
-         * are being made (which show the default ship).
-         */
-        private fun savedScene(main: MainGame, content: InGameState.GameContent): InGameState? {
-            if (XftlDebug.recording)
-                return null
-            val save = ContinueSave.load() ?: return null
-            return try {
-                InGameState.forMainMenu(main, content, save)
-            } catch (ex: Exception) {
-                println("[menu] Couldn't load the saved game's ship to show: $ex")
-                null
-            }
-        }
-
-        /**
-         * The ship the menu shows without a saved game (see [savedScene]):
-         * one of the bigger player ships at random (such as the Chonkestrel
-         * and the race ships). The backdrop's random either way. The
-         * screenshots and video always show the default ship.
-         */
-        private fun menuShip(content: InGameState.GameContent): String {
-            val manager = content.blueprintManager
-            if (XftlDebug.recording)
-                return manager.defaultPlayerShip
-            val big = manager.blueprints.values.filterIsInstance<LazyShipBlueprint>()
-                .filter { it.name.startsWith("PLAYER_SHIP_") && it.shipSize > 1 }
-            return big.randomOrNull()?.name ?: manager.defaultPlayerShip
-        }
-
-        // The races the crew are picked from, and the Lanius, who has a room
-        // to themselves (only with Advanced Edition's data, see fillCrew)
-        private val CREW_RACES = listOf("human", "engi", "mantis", "rock", "energy", "slug", "crystal")
-        private const val LANIUS = "anaerobic"
-
-        // How many crew wait in the teleporter
-        private const val BOARDING_PARTY = 4
-
-        private val NEBULAS = listOf(
-            EnvironmentType.NEBULA, EnvironmentType.ION_STORM,
-            EnvironmentType.RADIATION, EnvironmentType.MIRAGE, EnvironmentType.DARK
-        )
+        // The stock Kestrel (A)
+        private const val STOCK_MENU_SHIP = "PLAYER_SHIP_HARD"
 
         private const val MARGIN = 60
-        private const val TITLE_TOP = 50
-        private const val TITLE_LINE_SPACING = 80
+
+        // Where the title's overlay goes in the menu artwork, which is 1280x720
+        private const val TITLE_IMAGE_X = 820
+        private const val TITLE_IMAGE_Y = 60
 
         // Leaves room for the build's version under the menu
         private const val BOTTOM_MARGIN = 50

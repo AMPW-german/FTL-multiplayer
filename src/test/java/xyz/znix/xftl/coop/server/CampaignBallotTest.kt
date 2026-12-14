@@ -63,4 +63,24 @@ class CampaignBallotTest {
         val resolved = ballot.vote(2, "beacon-a", tie.snapshot.revision)
         assertEquals("beacon-a", resolved.snapshot.resolvedChoiceId)
     }
+
+    @Test
+    fun unanimousBallotResolvesOnlyWhenEveryVoteSelectsTheSameChoice() {
+        val ballot = CampaignBallot(
+            5, setOf(1, 2, 3), listOf("beacon-a", "beacon-b"), 0, 100,
+            allVotesRequired = true,
+            unanimous = true,
+        )
+        var result = ballot.vote(1, "beacon-a", 0)
+        assertNull(result.snapshot.resolvedChoiceId)
+        result = ballot.vote(2, "beacon-a", result.snapshot.revision)
+        assertNull(result.snapshot.resolvedChoiceId)
+
+        result = ballot.vote(3, "beacon-b", result.snapshot.revision)
+        assertNull(result.snapshot.resolvedChoiceId)
+        assertEquals(3, result.snapshot.votes.size)
+
+        result = ballot.vote(3, "beacon-a", result.snapshot.revision)
+        assertEquals("beacon-a", result.snapshot.resolvedChoiceId)
+    }
 }

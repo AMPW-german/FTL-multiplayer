@@ -671,9 +671,10 @@ class ManningTask(ai: FriendlyCrewAI, room: Room) : AITask(ai, room) {
             // own skill: after the weapons, as their bonus is as big; and
             // the hacking, by the same skill, and the mind control and
             // oxygen by the Life Support skill, see Manning)
-            is Oxygen, is Drones, is Hacking -> 68
+            is Oxygen, is Drones, is Hacking -> if (room.ship.sys.isCoopMultiplayer) 1000 else 68
             is Sensors -> 69
-            is Doors, is Cloaking, is MindControl -> 70
+            is MindControl -> if (room.ship.sys.isCoopMultiplayer) 1000 else 70
+            is Doors, is Cloaking -> 70
             is Teleporter -> 71
             is Medbay -> 72
             else -> 1000

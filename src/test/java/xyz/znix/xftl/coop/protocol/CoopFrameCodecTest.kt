@@ -16,8 +16,8 @@ class CoopFrameCodecTest {
     fun roundTripsProtocolMessagesOverLengthFraming() {
         val messages = listOf(
             CoopMessage.Hello(COOP_PROTOCOL_VERSION, "build", "fingerprint"),
-            CoopMessage.CreateLobby("captain"),
-            CoopMessage.JoinLobby("invite", "guest"),
+            CoopMessage.CreateLobby("captain", 0x35C7FF),
+            CoopMessage.JoinLobby("invite", "guest", 0xFFB703),
             CoopMessage.SelectHull("PLAYER_SHIP_HARD"),
             CoopMessage.SetReady(true),
             CoopMessage.SetDifficulty(CoopDifficulty.HARD),
@@ -26,6 +26,9 @@ class CoopFrameCodecTest {
             CoopMessage.StorePurchase(4, 8, StoreOfferKind.WEAPON, 2, "LASER_BURST_1"),
             CoopMessage.StoreSell(5, 8, StoreSaleSlot.CARGO, 1, "LASER_BURST_1"),
             CoopMessage.StoreRepair(6, 8, true),
+            CoopMessage.RearrangeEquipment(StoreSaleSlot.WEAPON, 0, StoreSaleSlot.CARGO, 2),
+            CoopMessage.RearrangeEquipment(StoreSaleSlot.OVERFLOW_ITEM, 1, StoreSaleSlot.OVERFLOW_AUGMENT, -1),
+            CoopMessage.RearrangeEquipment(StoreSaleSlot.DRONE, 1, StoreSaleSlot.DRONE, 0, preserveState = true),
             CoopMessage.FleetGift(
                 5,
                 9,
@@ -44,7 +47,7 @@ class CoopFrameCodecTest {
             ),
             CoopMessage.StartLobby,
             CoopMessage.Reconnect("game", 2, "credential"),
-            CoopMessage.RestoreSeatClaim("game", "guest"),
+            CoopMessage.RestoreSeatClaim("game", "guest", 0x8CE99A),
             CoopMessage.LeaveGame,
             CoopMessage.RestartGame,
             CoopMessage.RequestPause,
@@ -72,6 +75,10 @@ class CoopFrameCodecTest {
                 15, 4, 2, 7, CoopCommandKind.TARGET_BEAM, 3,
                 beamTarget = BeamTarget(17, 23, 0.25f, 60),
             ),
+            CoopMessage.Ping(CoopPingSurface.SHIP, 0.25f, 0.75f),
+            CoopMessage.SetPingColour(0x33AA55),
+            CoopMessage.PlayerPing(2, "guest", CoopPingSurface.SECTOR_MAP, 0.5f, 0.125f, 0xFF59BF),
+            CoopMessage.PlayerColour(2, 0x123ABC),
             CoopMessage.Command(
                 13, 4, 24, 7, CoopCommandKind.SET_SYSTEM_POWER, 0,
                 listOf(SnapshotPowerLevel(24, 2), SnapshotPowerLevel(25, 0)),
@@ -85,8 +92,8 @@ class CoopFrameCodecTest {
                 1,
                 12,
                 listOf(
-                    LobbySeat(1, "captain", true, "PLAYER_SHIP_HARD"),
-                    LobbySeat(3, "guest", false, "PLAYER_SHIP_STEALTH", ready = true),
+                    LobbySeat(1, "captain", true, "PLAYER_SHIP_HARD", colourRgb = 0x35C7FF),
+                    LobbySeat(3, "guest", false, "PLAYER_SHIP_STEALTH", ready = true, colourRgb = 0xFFB703),
                 ),
                 CoopDifficulty.HARD,
             ),
@@ -121,7 +128,7 @@ class CoopFrameCodecTest {
                                 systemDamage = SnapshotSystemDamage(2, 0, 0f, 0f, 3f, null),
                             ),
                         ),
-                        listOf(SnapshotDoor(6, 3, 2, true, 0, null, true)),
+                        listOf(SnapshotDoor(6, 3, 2, true, 0, null, true, true)),
                         listOf(
                             SnapshotSystem(3, "weapons", 2, 4, 3),
                             SnapshotSystem(5, "shields", 2, 4, 3, 1, 1.25f),
@@ -181,6 +188,9 @@ class CoopFrameCodecTest {
                                 true,
                                 0.35f,
                                 4,
+                                weaponBlueprintId = "LASER_BURST_1",
+                                sourceShipId = 1,
+                                targetShipId = 2,
                             ),
                         ),
                         drones = listOf(
@@ -203,6 +213,7 @@ class CoopFrameCodecTest {
                             SnapshotBeam(
                                 26, "BEAM_1", 0, 22, 34, 35, 36, 37,
                                 0.9f, 38, 0.5f, 0.6f, 0.7f, 0.8f, true,
+                                sourceShipId = 1,
                             ),
                         ),
                         superShield = 3,
@@ -231,7 +242,28 @@ class CoopFrameCodecTest {
                     0,
                     listOf(
                         CampaignMapBeacon(0, 20, 40, CampaignBeaconState.VISITED_CLEAR, false, listOf(1), null),
-                        CampaignMapBeacon(1, 60, 70, CampaignBeaconState.UNVISITED, true, listOf(0), "beacon:0:0:1", hasQuest = true, hasStore = true, nebulaType = SnapshotEnvironmentType.NEBULA),
+                        CampaignMapBeacon(
+                            1, 60, 70, CampaignBeaconState.UNVISITED, true, listOf(0), "beacon:0:0:1",
+                            hasQuest = true,
+                            hasStore = true,
+                            nebulaType = SnapshotEnvironmentType.NEBULA,
+                            basicInfoVisible = true,
+                            advancedInfoVisible = true,
+                            deceptive = true,
+                            shipVisible = true,
+                            hazardIcon = CampaignBeaconHazardIcon.CATASTROPHIC,
+                            willBeOvertaken = true,
+                            distressBeacon = true,
+                            lastStandRepair = true,
+                            isBase = true,
+                            hasAntiShipBattery = true,
+                            environmentTypes = listOf(
+                                SnapshotEnvironmentType.NEBULA,
+                                SnapshotEnvironmentType.ASTEROID,
+                                SnapshotEnvironmentType.SUN,
+                            ),
+                            chorusHeld = true,
+                        ),
                     ),
                     nextFleetZoneX = 220,
                     fleetCenterY = 140,
@@ -265,6 +297,8 @@ class CoopFrameCodecTest {
                     ),
                     antiShipBattery = SnapshotAntiShipBattery(SnapshotAntiShipBatteryTarget.ALL, 20f, true),
                 ),
+                musicTrackTitle = "Cosmos",
+                musicDanger = true,
             ),
             CoopMessage.CampaignBallotState(
                 12,
@@ -280,6 +314,8 @@ class CoopFrameCodecTest {
                 5000,
             ),
             CoopMessage.CampaignVoteResult(12, true, "VOTE_RECORDED", 4, null),
+            CoopMessage.PersonalEventChoice(7, "choice-1"),
+            CoopMessage.PersonalEventChoiceResult(true, "CHOICE_APPLIED", 8),
             CoopMessage.CampaignEventState(
                 CampaignEventPresentation(
                     true,
@@ -309,6 +345,7 @@ class CoopFrameCodecTest {
                             EventRewardSummary(0, 0, 0, -5, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 0),
                         ),
                     ),
+                    perPlayer = true,
                 ),
             ),
             CoopMessage.StoreInventoryState(

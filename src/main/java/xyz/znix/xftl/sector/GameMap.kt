@@ -43,7 +43,7 @@ class GameMap private constructor(
     enableAE: Boolean,
     private val generatedSectorCount: Int = SECTOR_COUNT,
     private val includeXftlMidpoint: Boolean = true,
-    private val useStockSectorPools: Boolean = false,
+    private val stockCampaignRules: Boolean = false,
 ) {
     private val sectorClasses = HashMap<SectorClass, List<SectorType>>()
     private val sectorTypes = HashMap<String, SectorType>()
@@ -331,7 +331,7 @@ class GameMap private constructor(
      * sixteen-sector game, it's just the sector's number.
      */
     fun nominalSectorNumber(columnNumber: Int): Int {
-        if (useStockSectorPools)
+        if (stockCampaignRules)
             return columnNumber + 1
         if (generatedSectorCount <= 1)
             return columnNumber + 1
@@ -550,14 +550,11 @@ class GameMap private constructor(
             break
         }
 
-        // Turn some of the vanilla nebulas into XFTL's own kinds
-        if (!sector.isLastStand) {
+        // Turn some of the vanilla nebulas into XFTL's own kinds, and add
+        // more hazards further into the game. The last stand is left as it
+        // is, and stock campaigns keep their events' own single hazards.
+        if (!sector.isLastStand && !stockCampaignRules) {
             addStrangeNebulas(sector, sectorInfo, Random.Default)
-        }
-
-        // More hazards, and several at once, further into the game. The
-        // last stand is left as it is.
-        if (!sector.isLastStand) {
             addHazards(sector, sectorInfo, noHazardEvents, Random.Default, game.difficulty)
         }
         calmStart(sector)
@@ -812,8 +809,15 @@ class GameMap private constructor(
     /**
      * Deserialise a game map from XML.
      */
-    constructor(content: GameContent, elem: Element, refs: RefLoader)
-            : this(content.datafile, content.eventManager, content.enableAdvancedEdition) {
+    constructor(content: GameContent, elem: Element, refs: RefLoader, stockCampaignRules: Boolean = false)
+            : this(
+                content.datafile,
+                content.eventManager,
+                content.enableAdvancedEdition,
+                if (stockCampaignRules) VANILLA_SECTOR_COUNT else SECTOR_COUNT,
+                !stockCampaignRules,
+                stockCampaignRules,
+            ) {
 
         // This assertion lets us modify the sectors array in the constructor
         require(sectors is ArrayList)

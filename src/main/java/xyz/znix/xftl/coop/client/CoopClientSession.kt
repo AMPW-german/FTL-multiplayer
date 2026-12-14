@@ -35,6 +35,8 @@ class CoopClientSession(val client: CoopClient) {
     var gameRestarted: CoopMessage.GameRestarted? = null
     val departureNotices = ArrayDeque<CoopMessage.SeatDeparted>()
     val shipsJumpedAway = ArrayDeque<CoopMessage.ShipJumpedAway>()
+    val pings = ArrayDeque<CoopMessage.PlayerPing>()
+    val seatPingColours = mutableMapOf<Int, Int>()
     var lastError: CoopMessage.Error? = null
     val commandResults = ArrayDeque<CoopMessage.CommandResult>()
     val storeResults = ArrayDeque<CoopMessage.StoreTransactionResult>()
@@ -56,7 +58,11 @@ class CoopClientSession(val client: CoopClient) {
                     reconnectCredential = message.reconnectCredential
                 }
                 is CoopMessage.LobbyState -> {
-                    if ((lobby?.revision ?: -1) < message.revision) lobby = message
+                    if ((lobby?.revision ?: -1) < message.revision) {
+                        lobby = message
+                        seatPingColours.clear()
+                        message.seats.forEach { seatPingColours[it.seatId] = it.colourRgb }
+                    }
                     inviteCode?.let { }
                 }
                 is CoopMessage.GameStarted -> gameStarted = true
@@ -79,6 +85,8 @@ class CoopClientSession(val client: CoopClient) {
                 is CoopMessage.GameRestarted -> gameRestarted = message
                 is CoopMessage.SeatDeparted -> departureNotices.addLast(message)
                 is CoopMessage.ShipJumpedAway -> shipsJumpedAway.addLast(message)
+                is CoopMessage.PlayerPing -> pings.addLast(message)
+                is CoopMessage.PlayerColour -> seatPingColours[message.seatId] = message.colourRgb
                 is CoopMessage.CommandResult -> commandResults.addLast(message)
                 is CoopMessage.StoreTransactionResult -> storeResults.addLast(message)
                 is CoopMessage.CampaignVoteResult -> voteResults.addLast(message)
@@ -91,14 +99,20 @@ class CoopClientSession(val client: CoopClient) {
     fun send(message: CoopMessage) = client.send(message)
 
     fun rememberReconnect(profile: SaveProfile) {
-        profile.coopReconnectGameId = gameId
-        profile.coopReconnectSeatId = seatId
-        profile.coopReconnectCredential = reconnectCredential
+        if (profile.coopReconnectGameId != gameId)
+            profile.coopReconnectGameId = gameId
+        if (profile.coopReconnectSeatId != seatId)
+            profile.coopReconnectSeatId = seatId
+        if (profile.coopReconnectCredential != reconnectCredential)
+            profile.coopReconnectCredential = reconnectCredential
     }
 
     fun clearReconnect(profile: SaveProfile) {
-        profile.coopReconnectGameId = null
-        profile.coopReconnectSeatId = 0
-        profile.coopReconnectCredential = null
+        if (profile.coopReconnectGameId != null)
+            profile.coopReconnectGameId = null
+        if (profile.coopReconnectSeatId != 0)
+            profile.coopReconnectSeatId = 0
+        if (profile.coopReconnectCredential != null)
+            profile.coopReconnectCredential = null
     }
 }

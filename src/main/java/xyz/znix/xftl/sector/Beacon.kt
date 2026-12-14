@@ -15,6 +15,58 @@ import xyz.znix.xftl.savegame.SaveUtil
 import kotlin.random.Random
 
 /**
+ * The beacon-map information visible to a player, after scanning, long-range
+ * scanners and mirage deception have been taken into account.
+ */
+data class BeaconMapScan(
+    val basicInfoVisible: Boolean,
+    val advancedInfoVisible: Boolean,
+    val deceptive: Boolean,
+    val shipVisible: Boolean,
+    val hazardVisible: Boolean,
+)
+
+object BeaconMapScanner {
+    fun inspect(
+        beacon: Beacon,
+        current: Beacon,
+        neighbourVisSet: Set<Beacon>,
+        hasLongRangeScanners: Boolean,
+        seesThroughChorus: Boolean,
+        debugRevealed: Boolean = false,
+    ): BeaconMapScan {
+        val scanned = beacon.visited || beacon.sector.mapRevealed || debugRevealed
+        val basicInfoVisible = scanned || neighbourVisSet.contains(beacon)
+        // The long-range scanners only reach the beacons next to the
+        // ship, not every one it's ever been next to
+        val advancedInfoVisible = scanned || (hasLongRangeScanners && beacon in current.neighbours)
+
+        // Mirage nebulas show false ships and hazards (see Mirage), as
+        // do the Silent Capital's Chorus-held beacons. The beacons in
+        // them show them even if they haven't been scanned.
+        val deceptive = Mirage.isDeceptive(beacon, current, seesThroughChorus)
+        val showFakes = deceptive && (basicInfoVisible || beacon.nebulaType == Beacon.EnvironmentType.MIRAGE ||
+                beacon in beacon.sector.chorusHeld)
+        val hazardVisible = when {
+            deceptive -> showFakes && Mirage.showsFakeHazard(beacon)
+            else -> advancedInfoVisible && beacon.isDangerous
+        }
+        val shipVisible = when {
+            deceptive -> showFakes && Mirage.showsFakeShip(beacon)
+            else -> advancedInfoVisible && beacon.event.loadShipName != null
+        }
+
+        return BeaconMapScan(
+            basicInfoVisible,
+            advancedInfoVisible,
+            deceptive,
+            shipVisible,
+            hazardVisible,
+        )
+    }
+}
+
+/**
  * Represents a single beacon on the star map.
  */
 class Beacon(

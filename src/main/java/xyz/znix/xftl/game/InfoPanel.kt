@@ -127,7 +127,7 @@ class InfoPanel(private val game: InGameState) {
         // them, and XFTL's two (the Drones and Life Support skills) in a row of their
         // own at the bottom (see CREW_PANEL_ORDER). Each row's as tall as
         // its longer description needs, two lines at the least, as vanilla's.
-        val skills = CREW_PANEL_ORDER
+        val skills = CREW_PANEL_ORDER.filterNot { game.isCoopMultiplayer && it.isExtendedManningSkill }
         val descriptions = skills.map { skill ->
             val level = info.getSkillLevel(skill)
             val description = game.translator[skill.textKey + "_skill_infobox"]

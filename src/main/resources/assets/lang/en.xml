@@ -47,6 +47,8 @@
     <text name="xftl_options_map_fleet_forecast">Map: the fleet's next moves</text>
     <text name="xftl_options_on">ON</text>
     <text name="xftl_options_off">OFF</text>
+    <text name="xftl_options_multiplayer_name">Captain</text>
+    <text name="xftl_options_multiplayer_ping_colour">Ping Hex</text>
 
     <!-- The main menu, which also uses vanilla's mainmenu_* strings -->
     <text name="xftl_mainmenu_statistics">STATISTICS</text>

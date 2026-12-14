@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.game.Difficulty
+import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.testkit.InGameTest
 
 /**
@@ -191,6 +192,38 @@ class HazardSectorTest {
     }
 
     @Test
+    fun stockCampaignsKeepOnlyEventHazards() {
+        val kit = InGameTest(
+            sectorData = sectorData("apocalyptic", sectorNebula = "RADIATION"),
+            extraEvents = listOf(EVENT_XML)
+        )
+        val content = kit.state.content
+        val coop = InGameState.forHeadlessCoopCampaign(content, "TEST_SHIP", Difficulty.NORMAL)
+        val restored = InGameState.forHeadlessCoopCampaign(content, coop.saveGameState())
+        val eventHazards = HashSet<Beacon.EnvironmentType>()
+
+        for (state in listOf(coop, restored)) {
+            val map = state.gameMap
+            assertEquals(GameMap.VANILLA_SECTOR_COUNT, map.sectorCount)
+            val first = map.sectors.first().single()
+            val late = map.SectorInfo(map.sectors.size - 2, 0, first.type, first.sectorClass)
+
+            repeat(10) {
+                val sector = map.generateSector(late, state)
+                for (beacon in sector.beacons) {
+                    assertTrue(beacon.nebulaOverride !in GameMap.STRANGE_NEBULAS)
+                    assertTrue(beacon.sectorHazards.isEmpty())
+                    assertEquals(1, beacon.environmentTypes.size)
+                    assertTrue(beacon.environmentType !in GameMap.STRANGE_NEBULAS)
+                    eventHazards += beacon.environmentType
+                }
+            }
+        }
+        assertTrue(Beacon.EnvironmentType.NEBULA in eventHazards)
+        assertTrue(Beacon.EnvironmentType.ASTEROID in eventHazards)
+    }
+
+    @Test
     fun theStartBeaconIsCalm() {
         // Whatever the sector's start event, and however hazardous the
         // sector, the start beacon has at most a plain nebula (see
@@ -233,9 +266,9 @@ class HazardSectorTest {
 
     companion object {
         @Language("XML")
-        private fun sectorData(hazards: String, startEvent: String? = null) = """
+        private fun sectorData(hazards: String, startEvent: String? = null, sectorNebula: String? = null) = """
 <FTL>
-    <sectorDescription name="CIVILIAN_SECTOR" minSector="0" unique="false" xftlHazards="$hazards">
+    <sectorDescription name="CIVILIAN_SECTOR" minSector="0" unique="false" xftlHazards="$hazards"${sectorNebula?.let { " xftlNebula=\"$it\" xftlNebulaChance=\"1\"" } ?: ""}>
         <nameList><name>Hazards</name></nameList>
         <trackList/>
         ${startEvent?.let { "<startEvent>$it</startEvent>" } ?: ""}

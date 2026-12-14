@@ -48,6 +48,13 @@ abstract class AbstractProjectile(
     var sourceShip: Ship? = null
         private set
 
+    /**
+     * Presentation-only shooter identity for co-op snapshots. Unlike [sourceShip],
+     * this is available immediately and may identify a drone's owning ship without
+     * affecting surrender/peace hit resolution.
+     */
+    internal var coopSourceShip: Ship? = null
+
     private var hasReachedTarget: Boolean = false
     private var hasPassedShields: Boolean = false
 

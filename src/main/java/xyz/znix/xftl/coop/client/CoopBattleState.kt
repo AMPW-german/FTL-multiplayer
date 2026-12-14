@@ -8,6 +8,9 @@ import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.BeamTarget
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
+import xyz.znix.xftl.coop.protocol.CoopPingSurface
+import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.coop.protocol.SnapshotCrew
 import xyz.znix.xftl.coop.protocol.SnapshotCrewAnimation
 import xyz.znix.xftl.coop.protocol.SnapshotCloningCrew
@@ -41,7 +44,9 @@ import xyz.znix.xftl.environment.AntiShipBattery
 import xyz.znix.xftl.game.Buttons
 import xyz.znix.xftl.game.EnergySource
 import xyz.znix.xftl.game.InGameState
+import xyz.znix.xftl.game.JumpWindow
 import xyz.znix.xftl.game.MainGame
+import xyz.znix.xftl.game.SectorMapWindow
 import xyz.znix.xftl.game.ShipUpgradeHandler
 import xyz.znix.xftl.game.StoreWindow
 import xyz.znix.xftl.game.VanillaHotkeys
@@ -73,6 +78,8 @@ import xyz.znix.xftl.layout.BreachInstance
 import xyz.znix.xftl.layout.FireInstance
 import org.jdom2.Element
 import xyz.znix.xftl.savegame.ObjectRefs
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -173,6 +180,10 @@ internal fun syncCoopProjectionEquipment(
     if (changed)
         ship.sys.shipUI?.shipModified()
 }
+
+private const val PING_DURATION_SECONDS = 2.2f
+private const val PING_RING_DELAY_SECONDS = 0.14f
+private const val PING_RING_DURATION_SECONDS = 0.9f
 
 internal fun SnapshotCrewAnimation.toProjectionState(): AbstractCrew.CoopAnimationState =
     AbstractCrew.CoopAnimationState(
@@ -364,11 +375,19 @@ class CoopBattleState(
     private val content: InGameState.GameContent,
     private val session: CoopClientSession,
 ) : MainGame.GameState() {
-    private val scene = InGameState.forMainMenu(main, content, content.blueprintManager.defaultPlayerShip)
+    private val scene = InGameState.forMainMenu(main, content, content.blueprintManager.defaultPlayerShip).apply {
+        setCoopMultiplayer(true)
+    }
     private val font = scene.getFont("HL2", 2f)
     private val smallFont = scene.getFont("c&c")
     private val eventFont = scene.getFont("JustinFont11Bold")
     private val rewardRenderer = CoopEventRewardRenderer(scene)
+    private val audioDirector = CoopAudioDirector(
+        scene,
+        session.seatId,
+        { main.profile.soundVolume },
+        { main.profile.musicVolume },
+    )
     private val projections = LinkedHashMap<Long, ProjectionShip>()
     private var visualEnvironment: CoopVisualEnvironment? = null
     private var visualAntiShipBattery: AntiShipBattery? = null
@@ -377,7 +396,18 @@ class CoopBattleState(
     private var installedFleetSignature = ""
     private var selectedWeapon = 0
     private var status = ""
+    private var announcedPingColourRgb: Int? = null
     private var upgradeSessionDirty = false
+
+    private val equipmentRearrangeHandler: (StoreSaleSlot, Int, StoreSaleSlot, Int) -> Unit =
+        { srcSlot, srcIndex, dstSlot, dstIndex ->
+            session.send(CoopMessage.RearrangeEquipment(srcSlot, srcIndex, dstSlot, dstIndex))
+        }
+
+    private val barSwapHandler: (StoreSaleSlot, Int, StoreSaleSlot, Int) -> Unit =
+        { srcSlot, srcIndex, dstSlot, dstIndex ->
+            session.send(CoopMessage.RearrangeEquipment(srcSlot, srcIndex, dstSlot, dstIndex, preserveState = true))
+        }
 
     private val shipUpgradeHandler = object : ShipUpgradeHandler {
         override fun upgradeSystem(system: AbstractSystem) {
@@ -463,6 +493,11 @@ class CoopBattleState(
         }
     }
 
+    private data class ActivePing(
+        val ping: CoopMessage.PlayerPing,
+        val startedNanos: Long,
+    )
+
     private data class PendingCommand(
         val encounterId: Long,
         val entityId: Long,
@@ -478,6 +513,9 @@ class CoopBattleState(
     private val acknowledgedMindControlTargets = HashMap<Long, Pair<PendingCommand, Long>>()
     private val acknowledgedHackingTargets = HashMap<Long, Pair<PendingCommand, Long>>()
     private var commandRevision: Long? = null
+    private val activePings = ArrayList<ActivePing>()
+    private var containerWidth = 1
+    private var containerHeight = 1
     private var mouseX = 0
     private var mouseY = 0
     private var alliedViewRotation = 0
@@ -492,6 +530,8 @@ class CoopBattleState(
         scene.shipUI.coopCloakingActivationHandler = ::handleCloakingActivated
         scene.shipUI.coopLockdownHandler = ::handleLockdownActivated
         scene.shipUI.coopShipUpgradeHandler = shipUpgradeHandler
+        scene.shipUI.coopEquipmentRearrangeHandler = equipmentRearrangeHandler
+        scene.shipUI.coopBarSwapHandler = barSwapHandler
         scene.shipUI.setCoopStoreOpener(::openCoopStore)
         scene.shipUI.setCoopGiftOpener(::openCoopGift)
         scene.shipUI.setCoopStoreVisibilityProvider(::coopStoreVisible)
@@ -505,11 +545,22 @@ class CoopBattleState(
     }
 
     override fun update(container: GameContainer, delta: Float) {
+        containerWidth = container.width
+        containerHeight = container.height
         mouseX = container.input.mouseX
         mouseY = container.input.mouseY
         scene.shipUI.autofireModifierHeld = scene.isHotkeyHeld(VanillaHotkeys.WEAPON_AUTOFIRE_TARGET, container.input)
         scene.updateCoopPresentationClock(delta)
         session.update()
+        announcePingColourIfChanged()
+        val pingNow = System.nanoTime()
+        while (true) {
+            val ping = session.pings.removeFirstOrNull() ?: break
+            activePings += ActivePing(ping, pingNow)
+        }
+        activePings.removeIf {
+            (pingNow - it.startedNanos) / 1_000_000_000f > PING_DURATION_SECONDS
+        }
         if (!leaveInProgress)
             session.rememberReconnect(main.profile)
         handleSessionControlMessages()
@@ -566,6 +617,7 @@ class CoopBattleState(
         syncHackingTargets(snapshot.encounterId)
         applyFleetResources()
         applyWeaponSnapshots()
+        audioDirector.update(snapshot, delta, presentationFrozen)
 
         if (focusedShipId !in projections.keys) {
             focusedShipId = snapshot.ships.firstOrNull { it.ownerSeatId == session.seatId }?.id
@@ -663,13 +715,14 @@ class CoopBattleState(
         session.sessionEnded?.let { ended ->
             session.sessionEnded = null
             session.clearReconnect(main.profile)
+            ended.continuationGameId.ifBlank { null }?.let { main.profile.coopContinuationGameId = it }
             main.setCurrentState(
                 CoopSavedSessionState(
                     main,
                     scene,
-                    null,
+                    ended.continuationGameId.ifBlank { null },
                     "HOST LEFT",
-                    "The host saved the fleet. Ask the host for its continuation ID.",
+                    "The host saved the fleet. Original captains can enter this ID as the room ID.",
                 ),
             )
             return
@@ -693,6 +746,7 @@ class CoopBattleState(
 
     private fun resetForRestart() {
         projections.clear()
+        audioDirector.reset()
         visualEnvironment = null
         visualAntiShipBattery = null
         visualEnvironmentSnapshot = null
@@ -744,7 +798,7 @@ class CoopBattleState(
                     scene,
                     result.continuationGameId,
                     "FLEET SAVED",
-                    "The last stable checkpoint was saved. Later progress was rolled back.",
+                    "Checkpoint saved; later progress rolled back. Use this ID as the room ID.",
                 ),
             )
             return
@@ -799,9 +853,16 @@ class CoopBattleState(
 
     private fun updateTargetingShips(snapshot: CoopMessage.BattleSnapshot) {
         val allied = snapshot.ships.filter { it.ally }.mapNotNull { projections[it.id]?.ship }
-        val remote = snapshot.ships.filter { it.ally && it.ownerSeatId != session.seatId }
-            .mapNotNull { projections[it.id]?.ship }
-        scene.setCoopTargetingShips(allied, remote)
+        val remoteSnapshots = snapshot.ships.filter { it.ally && it.ownerSeatId != session.seatId }
+        val remote = remoteSnapshots.mapNotNull { projections[it.id]?.ship }
+        val remoteColours = remoteSnapshots.mapNotNull { shipSnapshot ->
+            val ship = projections[shipSnapshot.id]?.ship ?: return@mapNotNull null
+            val rgb = session.seatPingColours[shipSnapshot.ownerSeatId]
+                ?: session.lobby?.seats?.firstOrNull { it.seatId == shipSnapshot.ownerSeatId }?.colourRgb
+                ?: return@mapNotNull null
+            ship to coopPingColour(rgb, 0.75f)
+        }.toMap()
+        scene.setCoopTargetingShips(allied, remote, remoteColours)
     }
 
     private fun syncHackingTargets(encounterId: Long) {
@@ -873,6 +934,9 @@ class CoopBattleState(
         val uiProjection = local ?: focused
         if (scene.player != uiProjection.ship) {
             scene.installCoopProjectionPlayer(uiProjection.ship)
+            scene.shipUI.pauseWindowFactory = { game, close ->
+                CoopPauseWindow(game, close, session, ::requestLeave, ::requestRestart) { status = it }
+            }
             scene.shipUI.setCoopJumpMapOpener(::openCoopNavigationMap)
             scene.shipUI.setCoopStoreOpener(::openCoopStore)
             scene.shipUI.setCoopGiftOpener(::openCoopGift)
@@ -884,6 +948,8 @@ class CoopBattleState(
             scene.shipUI.coopCloakingActivationHandler = ::handleCloakingActivated
             scene.shipUI.coopLockdownHandler = ::handleLockdownActivated
             scene.shipUI.coopShipUpgradeHandler = shipUpgradeHandler
+            scene.shipUI.coopEquipmentRearrangeHandler = equipmentRearrangeHandler
+            scene.shipUI.coopBarSwapHandler = barSwapHandler
         }
         scene.setCoopFocusedProjection(focused.ship)
         scene.shipUI.coopShipInteriorInputEnabled = local != null && focused == local
@@ -1016,6 +1082,8 @@ class CoopBattleState(
     }
 
     override fun render(container: GameContainer, g: Graphics) {
+        containerWidth = container.width
+        containerHeight = container.height
         val snapshot = session.snapshot
         if (snapshot == null) {
             g.clear(Colour.black)
@@ -1032,8 +1100,110 @@ class CoopBattleState(
             drawEventAndBallots(container, g)
             drawPauseAndReconnectStatus(container, g)
         }
+        drawPings(container, g)
         if (status.isNotBlank())
             font.drawStringCentred(0f, (container.height - 8).toFloat(), container.width.toFloat(), status, Colour.white)
+    }
+
+    private fun pingPosition(container: GameContainer, ping: CoopMessage.PlayerPing): Pair<Float, Float>? {
+        if (scene.shipUI.isPauseWindowOpen)
+            return null
+        val window = scene.shipUI.openWindow
+        return when (ping.surface) {
+            CoopPingSurface.SHIP -> {
+                if (scene.shipUI.isWindowOpen) null
+                else container.width * ping.x to container.height * ping.y
+            }
+            CoopPingSurface.NAVIGATION_MAP -> {
+                val map = window as? JumpWindow
+                if (map?.isCoopNavigationMap != true) null
+                else map.position.x + map.size.x * ping.x to map.position.y + map.size.y * ping.y
+            }
+            CoopPingSurface.SECTOR_MAP -> {
+                val map = window as? SectorMapWindow<*>
+                if (map == null) null
+                else map.position.x + map.size.x * ping.x to map.position.y + map.size.y * ping.y
+            }
+        }
+    }
+
+    private fun drawPings(container: GameContainer, g: Graphics) {
+        val now = System.nanoTime()
+        for (active in activePings) {
+            val elapsed = (now - active.startedNanos) / 1_000_000_000f
+            if (elapsed > PING_DURATION_SECONDS)
+                continue
+            val (x, y) = pingPosition(container, active.ping) ?: continue
+
+            val pingR = ((active.ping.colourRgb shr 16) and 0xff) / 255f
+            val pingG = ((active.ping.colourRgb shr 8) and 0xff) / 255f
+            val pingB = (active.ping.colourRgb and 0xff) / 255f
+
+            g.lineWidth = 3f
+            for (ring in 0..2) {
+                val ringElapsed = elapsed - (ring + 1) * PING_RING_DELAY_SECONDS
+                if (ringElapsed < 0f)
+                    continue
+                val progress = ringElapsed / PING_RING_DURATION_SECONDS
+                if (progress >= 1f)
+                    continue
+                val easeOut = 1f - (1f - progress) * (1f - progress)
+                val radius = 7f + 28f * easeOut
+                g.colour = Colour(pingR, pingG, pingB, 0.95f * (1f - progress))
+                g.drawOval(x - radius, y - radius, radius * 2f, radius * 2f)
+            }
+            g.lineWidth = 1f
+
+            val labelAlpha = 1f - elapsed / PING_DURATION_SECONDS
+            val label = active.ping.playerName
+            val labelWidth = smallFont.getWidth(label) + 8
+            val labelBoxY = if (y >= 70f) y - 58f else y + 42f
+            g.colour = Colour(0f, 0f, 0f, 0.75f * labelAlpha)
+            g.fillRect(x - labelWidth / 2f, labelBoxY, labelWidth.toFloat(), 17f)
+            smallFont.drawStringCentred(
+                x, labelBoxY + 14f, 0f,
+                label, Colour(pingR, pingG, pingB, labelAlpha),
+            )
+        }
+    }
+
+    private fun trySendPing(x: Int, y: Int) {
+        if (scene.shipUI.isPauseWindowOpen)
+            return
+        val window = scene.shipUI.openWindow
+        val surface: CoopPingSurface
+        val pingX: Float
+        val pingY: Float
+        when {
+            window is JumpWindow && window.isCoopNavigationMap -> {
+                surface = CoopPingSurface.NAVIGATION_MAP
+                pingX = (x - window.position.x).toFloat() / window.size.x
+                pingY = (y - window.position.y).toFloat() / window.size.y
+            }
+            window is SectorMapWindow<*> -> {
+                surface = CoopPingSurface.SECTOR_MAP
+                pingX = (x - window.position.x).toFloat() / window.size.x
+                pingY = (y - window.position.y).toFloat() / window.size.y
+            }
+            !scene.shipUI.isWindowOpen -> {
+                surface = CoopPingSurface.SHIP
+                pingX = x.toFloat() / containerWidth
+                pingY = y.toFloat() / containerHeight
+            }
+            else -> return
+        }
+        if (pingX !in 0f..1f || pingY !in 0f..1f)
+            return
+        announcePingColourIfChanged()
+        session.send(CoopMessage.Ping(surface, pingX, pingY))
+    }
+
+    private fun announcePingColourIfChanged() {
+        val colourRgb = parseCoopPingHex(main.profile.coopPingColour) ?: DEFAULT_COOP_PING_RGB
+        if (colourRgb == announcedPingColourRgb)
+            return
+        announcedPingColourRgb = colourRgb
+        session.send(CoopMessage.SetPingColour(colourRgb))
     }
 
     private fun drawTopCoopButtons(g: Graphics) {
@@ -1261,7 +1431,7 @@ class CoopBattleState(
         smallFont.drawStringLeftAligned(
             (layout.x + layout.w - 18).toFloat(),
             layout.y + 18f,
-            "FLEET PAUSED FOR VOTE",
+            if (event.perPlayer) "PERSONAL EVENT" else "FLEET PAUSED FOR VOTE",
             Colour.lightGray,
         )
         val textX = layout.x + 18f
@@ -1298,10 +1468,16 @@ class CoopBattleState(
         }
     }
 
+    private fun sessionIdTop(voting: Boolean): Int? {
+        if (session.pause?.reconnectHold != true || session.gameId == null)
+            return null
+        return if (voting) 156 else 72
+    }
+
     private fun reconnectPanel(container: GameContainer): IntArray {
         val voting = session.reconnectVote?.takeIf { !it.resolved } != null
         val width = 430
-        val height = if (voting) 165 else 105
+        val height = sessionIdTop(voting)?.plus(68) ?: if (voting) 165 else 105
         return intArrayOf((container.width - width) / 2, 105, width, height)
     }
 
@@ -1324,6 +1500,15 @@ class CoopBattleState(
                 smallFont.drawStringCentred(x.toFloat(), y + 143f, w.toFloat(),
                     "${vote.eligibleSeatIds.size} connected captain(s) may vote", Colour.lightGray)
             }
+            val continuationGameId = session.gameId
+            if (continuationGameId != null) {
+                sessionIdTop(vote != null)?.let { top ->
+                    smallFont.drawStringCentred(x.toFloat(), y + top.toFloat(), w.toFloat(),
+                        "ROOM / SAVE ID", Colour.lightGray)
+                    font.drawStringCentred(x.toFloat(), y + top + 24f, w.toFloat(), continuationGameId, Colour.white)
+                    drawButton(g, x + w / 2 - 45, y + top + 34, 90, "COPY ID", true)
+                }
+            }
             return
         }
         val eventPaused = session.event?.presentation?.open == true
@@ -1338,7 +1523,7 @@ class CoopBattleState(
             session.lobby?.seats?.firstOrNull { it.seatId == ownerId }?.playerName
         }
         val text = when {
-            eventPaused -> "PAUSED - EVENT VOTE"
+            eventPaused -> if (session.event?.presentation?.perPlayer == true) "PAUSED - EVENT" else "PAUSED - EVENT VOTE"
             pause?.ownerSeatId == session.seatId -> {
             val pauseKey = scene.getButtonNameForHotkey(VanillaHotkeys.PAUSE, "<unbound>")
             "PAUSED - Press ESC or $pauseKey to resume"
@@ -1359,6 +1544,10 @@ class CoopBattleState(
     }
 
     override fun mousePressed(button: Int, x: Int, y: Int) {
+        if (button == Input.MOUSE_MIDDLE_BUTTON) {
+            trySendPing(x, y)
+            return
+        }
         if (button != Input.MOUSE_LEFT_BUTTON && button != Input.MOUSE_RIGHT_BUTTON) return
         if (scene.shipUI.isWindowOpen) {
             val pos = playerShipPosition()
@@ -1407,6 +1596,7 @@ class CoopBattleState(
         val systems: Map<Long, Int>,
         val weapons: Map<Int, Boolean>,
         val drones: Map<Int, Boolean>,
+        val weaponTargetKind: Map<Int, CoopCommandKind?>,
         val weaponAutofire: Map<Int, Boolean>,
         val doors: Map<Long, Boolean>,
     )
@@ -1511,6 +1701,17 @@ class CoopBattleState(
         val weapons = projection.ship.hardpoints.mapIndexedNotNull { index, hardpoint ->
             hardpoint.weapon?.let { index to it.isPowered }
         }.toMap()
+        val weaponTargetKind = projection.ship.hardpoints.mapIndexedNotNull { index, hardpoint ->
+            hardpoint.weapon?.let { weapon ->
+                val target = projection.ship.weaponsFor(weapon)?.selectedTargets?.getTarget(index)
+                val kind = when (target) {
+                    null -> null
+                    is SelectedTarget.BeamAim -> CoopCommandKind.TARGET_BEAM
+                    else -> CoopCommandKind.TARGET_ENEMY
+                }
+                index to kind
+            }
+        }.toMap()
         val weaponAutofire = projection.ship.hardpoints.mapIndexedNotNull { index, hardpoint ->
             hardpoint.weapon?.let { weapon ->
                 index to (projection.ship.weaponsFor(weapon)?.selectedTargets?.getTarget(index)?.autofire == true)
@@ -1523,7 +1724,7 @@ class CoopBattleState(
             snapshotDoor.id to door.isSetOpen
         }.toMap()
         return ControlState(
-            systems, weapons, coopDronePowerStates(projection.ship), weaponAutofire, doors,
+            systems, weapons, coopDronePowerStates(projection.ship), weaponTargetKind, weaponAutofire, doors,
         )
     }
 
@@ -1549,6 +1750,12 @@ class CoopBattleState(
             if (before.weapons[index] != weapon.isPowered) {
                 queueCommand(snap, index.toLong(), CoopCommandKind.SET_WEAPON_POWER, if (weapon.isPowered) 1L else 0L)
                 status = "Weapon power order pending"
+            }
+            val target = projection.ship.weaponsFor(weapon)?.selectedTargets?.getTarget(index)
+            val targetKind = before.weaponTargetKind[index]
+            if (targetKind != null && target == null) {
+                queueCommand(snap, index.toLong(), CoopCommandKind.CANCEL_ORDER, targetKind.ordinal.toLong())
+                status = "Weapon cancel order pending"
             }
         }
         val dronePower = coopDronePowerStates(projection.ship)
@@ -1675,6 +1882,7 @@ class CoopBattleState(
         val listener = scene.clickEvent ?: return false
         if (button == Input.MOUSE_RIGHT_BUTTON) {
             scene.clickEvent = null
+            scene.shipUI.cancelWeaponTargeting()
             return true
         }
         if (button != Input.MOUSE_LEFT_BUTTON) return false
@@ -1718,6 +1926,7 @@ class CoopBattleState(
     }
 
     private fun handleCoopCrewMove(x: Int, y: Int): Boolean {
+        if (scene.shipUI.coopBeamTargeting) return false
         val local = localProjection() ?: return false
         var projection: ProjectionShip? = null
         var room: Room? = null
@@ -1769,6 +1978,23 @@ class CoopBattleState(
         return true
     }
 
+    private fun handleContinuationIdClick(button: Int, x: Int, y: Int, container: GameContainer): Boolean {
+        if (button != Input.MOUSE_LEFT_BUTTON) return false
+        val voting = session.reconnectVote?.takeIf { !it.resolved } != null
+        val top = sessionIdTop(voting) ?: return false
+        val (panelX, panelY, panelW) = reconnectPanel(container)
+        if (!hit(x, y, panelX + panelW / 2 - 45, panelY + top + 34, 90, 28))
+            return false
+        val gameId = session.gameId ?: return true
+        try {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(gameId), null)
+            status = "Room/save ID copied"
+        } catch (_: Exception) {
+            status = "Clipboard is unavailable"
+        }
+        return true
+    }
+
     private fun handleReconnectVoteClick(button: Int, x: Int, y: Int, container: GameContainer): Boolean {
         if (button != Input.MOUSE_LEFT_BUTTON) return false
         if (session.pause?.reconnectHold != true) return false
@@ -1788,6 +2014,7 @@ class CoopBattleState(
 
     private fun handleOverlayClick(button: Int, x: Int, y: Int): Boolean {
         val container = main.gameContainer
+        if (handleContinuationIdClick(button, x, y, container)) return true
         if (handleReconnectVoteClick(button, x, y, container)) return true
         val event = session.event?.presentation?.takeIf { it.open }
         if (event != null) {
@@ -1796,9 +2023,13 @@ class CoopBattleState(
                 val inX = x in layout.x + 18 until layout.x + layout.w - 25
                 val inY = y in option.baseline - 11 until option.bottom
                 if (option.choice.enabled && inX && inY) {
-                    val ballot = session.ballot
-                    if (ballot != null)
-                        session.send(CoopMessage.CampaignVote(ballot.ballotId, ballot.revision, option.choice.choiceId))
+                    if (event.perPlayer) {
+                        session.send(CoopMessage.PersonalEventChoice(event.revision, option.choice.choiceId))
+                    } else {
+                        val ballot = session.ballot
+                        if (ballot != null)
+                            session.send(CoopMessage.CampaignVote(ballot.ballotId, ballot.revision, option.choice.choiceId))
+                    }
                     return true
                 }
             }

@@ -21,6 +21,10 @@ For each level, 0 to 5 (vanilla's three in brackets):
 | Drones    | faster drones and hacking, manning them | 10, 13, 16, 19, 22, 25 % | (none) |
 | Life Support | faster mind control and oxygen, manning them | 10, 13, 16, 19, 22, 25 % | (none) |
 
+LAN co-op disables the Drones and Life Support extensions: crews neither
+learn nor use them there, and the drones, hacking, mind control and oxygen
+systems can't be manned.
+
 **Manning the drones** (an XFTL extension: vanilla's drones system has no
 console, and vanilla has no Drones skill): while a drone's out, someone at
 the drones system's console (put at the room's edge, as for any mannable

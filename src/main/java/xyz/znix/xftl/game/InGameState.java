@@ -112,9 +112,12 @@ public class InGameState extends MainGame.GameState {
 
     private final List<Ship> coopTargetingShips = new ArrayList<>();
     private final Set<Ship> coopRemoteTargetingShips = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<Ship, Colour> coopRemoteTargetingColours = new IdentityHashMap<>();
 
     @Nullable
     private Ship coopFocusedProjection;
+
+    private boolean coopMultiplayer;
 
     /**
      * The enemy ship we last spawned wingmen for, so they're only spawned
@@ -297,6 +300,13 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * Restore a headless co-op campaign checkpoint using the eight-sector stock map rules.
+     */
+    public static InGameState forHeadlessCoopCampaign(GameContent content, Document saveGame) {
+        return new InGameState(null, content, saveGame, false, true);
+    }
+
+    /**
      * A new game, with the crew names from {@code namePreset} (see CrewNameManager),
      * or from the one XFTL_NAMES picks if it's null.
      */
@@ -307,25 +317,11 @@ public class InGameState extends MainGame.GameState {
 
     /**
      * The main menu's scene (see MainMenuState): a new game's player ship,
-     * for the menu to draw, and its windows (the options and so on) to use.
-     * It has no starting event or music, and it's never saved.
+     * for its windows (the options and so on) to use. It has no starting
+     * event or music, and it's never saved.
      */
     public static InGameState forMainMenu(MainGame mainGame, GameContent content, String playerShipName) {
         return new InGameState(mainGame, content, playerShipName, Difficulty.NORMAL, null, null, true);
-    }
-
-    /**
-     * The main menu's scene from the saved game (see MainMenuState): the
-     * game loaded as it was saved, its ship just as it is, with its crew,
-     * systems and all, but no music, and it's never saved.
-     */
-    public static InGameState forMainMenu(MainGame mainGame, GameContent content, Document saveGame) {
-        InGameState state = new InGameState(mainGame, content, saveGame, true);
-        // (not the event or store it was saved in, which would take the
-        // menu's clicks)
-        if (state.shipUI != null)
-            state.shipUI.debugCloseWindow();
-        return state;
     }
 
     private InGameState(MainGame mainGame, GameContent content, String playerShipName, Difficulty difficulty,
@@ -380,6 +376,11 @@ public class InGameState extends MainGame.GameState {
     }
 
     private InGameState(MainGame mainGame, GameContent content, Document saveGame, boolean menuScene) {
+        this(mainGame, content, saveGame, menuScene, false);
+    }
+
+    private InGameState(MainGame mainGame, GameContent content, Document saveGame, boolean menuScene,
+                        boolean stockCampaignRules) {
         this(mainGame, content);
         this.menuScene = menuScene;
 
@@ -401,7 +402,7 @@ public class InGameState extends MainGame.GameState {
         wildSpace = WildSpace.Companion.parse(root.getAttributeValue("wildSpace"));
 
         isCurrentlyLoadingSave = true;
-        loadGameState(root);
+        loadGameState(root, stockCampaignRules);
         isCurrentlyLoadingSave = false;
 
         // This just loads stuff from XML, we don't need to serialise it
@@ -1384,6 +1385,14 @@ public class InGameState extends MainGame.GameState {
         opponentsChanged();
     }
 
+    public boolean isCoopMultiplayer() {
+        return coopMultiplayer;
+    }
+
+    public void setCoopMultiplayer(boolean coopMultiplayer) {
+        this.coopMultiplayer = coopMultiplayer;
+    }
+
     /**
      * Install the local captain's projection hull as the ship represented by the desktop UI.
      * Co-op clients remain server-authoritative; this only selects which hull the
@@ -1425,10 +1434,20 @@ public class InGameState extends MainGame.GameState {
     }
 
     public void setCoopTargetingShips(Collection<? extends Ship> ships, Collection<? extends Ship> remoteShips) {
+        setCoopTargetingShips(ships, remoteShips, Collections.emptyMap());
+    }
+
+    public void setCoopTargetingShips(
+        Collection<? extends Ship> ships,
+        Collection<? extends Ship> remoteShips,
+        Map<? extends Ship, Colour> remoteColours
+    ) {
         coopTargetingShips.clear();
         coopTargetingShips.addAll(ships);
         coopRemoteTargetingShips.clear();
         coopRemoteTargetingShips.addAll(remoteShips);
+        coopRemoteTargetingColours.clear();
+        coopRemoteTargetingColours.putAll(remoteColours);
     }
 
     public void renderWeaponTargeting(Graphics g, Ship target) {
@@ -1437,7 +1456,7 @@ public class InGameState extends MainGame.GameState {
             return;
         }
         for (Ship source : coopTargetingShips) {
-            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? Constants.COOP_REMOTE_TARGET_COLOUR : null;
+            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? coopRemoteTargetingColours.getOrDefault(source, Constants.COOP_REMOTE_TARGET_COLOUR) : null;
             renderWeaponTargeting(g, target, source, remoteColour);
         }
     }
@@ -1454,7 +1473,7 @@ public class InGameState extends MainGame.GameState {
             return;
         }
         for (Ship source : coopTargetingShips) {
-            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? Constants.COOP_REMOTE_TARGET_COLOUR : null;
+            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? coopRemoteTargetingColours.getOrDefault(source, Constants.COOP_REMOTE_TARGET_COLOUR) : null;
             renderLongBeamWeaponTargeting(g, target, source, remoteColour);
         }
     }
@@ -2453,6 +2472,26 @@ public class InGameState extends MainGame.GameState {
         FightPlan plan = fightPlanFor == getEnemy() ? fightPlan : null;
         int count = plan != null ? plan.getSize() : Opponent.rampedEnemyShipCount(player.getType(), getEnemy().getType(),
                 sectorInfo.getColumnNumber(), gameMap.getSectorCount(), Random.Default);
+
+        // In a headless co-op fleet the number of enemy ships scales with the
+        // surviving captain-owned hulls in the fleet instead: disconnected
+        // captains' hulls count while they're present, destroyed ones don't.
+        // Ships scripted to fight alone still do, and co-op wingmen are
+        // vanilla-sized, as the fleet's hulls are.
+        List<Ship> coopFleet = getHeadlessCoopPlayerShips();
+        boolean coopFleetFight = coopFleet.size() > 1;
+        if (coopFleetFight) {
+            count = 1;
+            if (!getEnemy().getSpec().getAlone()) {
+                int surviving = 0;
+                for (Ship hull : coopFleet) {
+                    if (!hull.isDead())
+                        surviving++;
+                }
+                int nominalSector = gameMap.nominalSectorNumber(sectorInfo.getColumnNumber());
+                count = Opponent.coopEnemyShipCount(surviving, nominalSector, getEnemy().isAutoScout(), Random.Default);
+            }
+        }
         // The screenshots and videos want exactly the ships they asked for
         if (debugWingmanSpecs != null) {
             count = 1 + debugWingmanSpecs.size();
@@ -2472,7 +2511,8 @@ public class InGameState extends MainGame.GameState {
             EnemyShipSpec spec = getEnemy().getSpec();
             if (debugWingmanSpecs != null && i - 1 < debugWingmanSpecs.size())
                 spec = debugWingmanSpecs.get(i - 1);
-            ShipShape shape = plan != null ? plan.getShapes().get(i) : ShipShape.NORMAL;
+            ShipShape shape = !coopFleetFight && plan != null && i < plan.getShapes().size()
+                    ? plan.getShapes().get(i) : ShipShape.NORMAL;
             Ship ship = content.generator.buildShip(this, spec, sector, difficulty, null, shape);
             addWingman(ship, true);
         }
@@ -2958,7 +2998,7 @@ public class InGameState extends MainGame.GameState {
         return new Document(root);
     }
 
-    private void loadGameState(Element root) {
+    private void loadGameState(Element root, boolean stockCampaignRules) {
         RefLoader refs = new RefLoader();
 
         // If the player ship has a custom layout, load that.
@@ -3026,7 +3066,7 @@ public class InGameState extends MainGame.GameState {
         // to resolve mode before loading the sector.
         RefLoader mapRefLoader = new RefLoader();
         Element mapXML = root.getChild("gameMap");
-        gameMap = new GameMap(content, mapXML, mapRefLoader);
+        gameMap = new GameMap(content, mapXML, mapRefLoader, stockCampaignRules);
         mapRefLoader.switchToResolveMode();
 
         // Load the current sector - it looks odd to have a floating constructor,
@@ -3825,6 +3865,24 @@ public class InGameState extends MainGame.GameState {
 
         Sector currentSector = currentBeacon.getSector();
         currentSector.setFleetAdvanceModifier(currentSector.getFleetAdvanceModifier() + resources.getModifyPursuit());
+    }
+
+    /**
+     * Apply a headless co-op event outcome to only the captain's own hull.
+     * Per-player events are limited to ship-local transactions, so pursuit is
+     * deliberately not applied here.
+     */
+    public void giveHeadlessCoopPersonalEventResources(@NotNull ResourceSet resources, @NotNull Ship targetShip) {
+        ResourceSet copy = new ResourceSet();
+        for (Resource resource : Resource.values())
+            copy.set(resource, resources.get(resource) == null ? 0 : resources.get(resource));
+        copyItemsForCoopShip(resources, targetShip, copy);
+        copy.getCrew().addAll(resources.getCrew());
+        copy.getLostCrew().addAll(resources.getLostCrew());
+        copy.getIntruders().addAll(resources.getIntruders());
+        copy.getDamage().addAll(resources.getDamage());
+        copy.getUpgrades().addAll(resources.getUpgrades());
+        applyPlayerResources(copy, targetShip, false, null, null);
     }
 
     private void copyItemsForCoopShip(ResourceSet source, Ship targetShip, ResourceSet copy) {

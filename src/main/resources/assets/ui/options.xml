@@ -36,6 +36,10 @@
             <widget type="label" class="main-label" text="xftl_options_map_fleet_forecast" pLeft="83" pTop="160" id="mapFleetForecastText"/>
         </widget>
 
+        <widget type="window" w="270" h="150" pLeft="450" pTop="300" pBottom="0" id="multiplayer">
+            <title font="HL2" text="xftl_mainmenu_multiplayer" scale="2" colour="text-dark"/>
+        </widget>
+
         <widget type="window" w="400" h="150" pLeft="0" pTop="300" pBottom="0" id="audio">
             <title font="HL2" text="options_frame_audio" scale="2" colour="text-dark"/>
 

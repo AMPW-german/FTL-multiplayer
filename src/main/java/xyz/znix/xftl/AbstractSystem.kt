@@ -192,6 +192,9 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
             return room!!.crew.firstOrNull { it.currentAction == AbstractCrew.Action.MANNING } as? LivingCrew
         }
 
+    val isManningEnabled: Boolean
+        get() = info.canBeManned && (!ship.sys.isCoopMultiplayer || !Manning.isExtendedManningSystem(this))
+
     /**
      * True if there should be a white locking box around the system's power,
      * which is shown in hacking/cloaking/mind control when those systems
@@ -621,7 +624,7 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
         }
 
         // Only draw the manning icon if there isn't another status icon
-        if (showManning) {
+        if (showManning && isManningEnabled) {
             drawManningIcon(g, barX, statusIconY)
         }
     }
@@ -659,7 +662,7 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
         return configuration.computerPoint != null
                 && !isHackedPoweredUp
                 && undamagedEnergy > 0
-                && info.canBeManned
+                && isManningEnabled
                 // (ionised, but not on a cooldown, which only holds its
                 // power: the mind control and hacking can be manned while
                 // they recharge, an XFTL extension)
@@ -684,6 +687,8 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
     }
 
     fun addSkillPoint(skill: Skill) {
+        if (ship.sys.isCoopMultiplayer && skill.isExtendedManningSkill)
+            return
         manningCrew?.addSkillPoint(skill)
     }
 
@@ -693,6 +698,9 @@ abstract class AbstractSystem(val blueprint: SystemBlueprint) {
      * This accounts for manning auto-scouts.
      */
     fun getSkillLevel(skill: Skill): SkillLevel? {
+        if (ship.sys.isCoopMultiplayer && skill.isExtendedManningSkill)
+            return null
+
         // It seems there's a fake crewmember in every room?
         // This only applies to fully-repaired systems, I think.
         // https://www.reddit.com/r/ftlgame/comments/2e30zc/question_re_autoscouts/

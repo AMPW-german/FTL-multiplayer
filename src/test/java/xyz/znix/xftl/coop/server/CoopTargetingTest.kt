@@ -123,6 +123,41 @@ class CoopTargetingTest {
     }
 
     @Test
+    fun commandedSeatWeaponTargetCanBeCancelledInHeadlessRuntime() {
+        val kit = coopBattleKit()
+        val runtime = HeadlessBattleRuntime(kit.state)
+        val initial = runtime.snapshot(1)
+        val enemyRoomId = initial.ships.first { it.hostile }.rooms.first().id
+        val weaponIndex = kit.player.hardpoints.indexOfFirst { it.weapon != null }
+        assertTrue(weaponIndex >= 0)
+        val weapon = kit.player.hardpoints[weaponIndex].weapon!!
+        val weapons = kit.player.weaponsFor(weaponIndex)!!
+        if (!weapon.isPowered)
+            weapons.setWeaponPower(weapon, true)
+
+        val targetResult = runtime.handleCommand(
+            1,
+            CoopMessage.Command(
+                1, 1, weaponIndex.toLong(), 0, CoopCommandKind.TARGET_ENEMY, enemyRoomId,
+            ),
+        )
+        assertTrue(targetResult.accepted)
+        assertNotNull(weapons.selectedTargets.getTarget(weaponIndex))
+
+        val cancelResult = runtime.handleCommand(
+            1,
+            CoopMessage.Command(
+                2, 1, weaponIndex.toLong(), targetResult.revision, CoopCommandKind.CANCEL_ORDER,
+                CoopCommandKind.TARGET_ENEMY.ordinal.toLong(),
+            ),
+        )
+
+        assertTrue(cancelResult.accepted)
+        assertNull(weapons.selectedTargets.getTarget(weaponIndex))
+        assertNull(runtime.snapshot(1).ships.first { !it.hostile }.weapons.first { it.slot == weaponIndex }.targetRoomId)
+    }
+
+    @Test
     fun commandedSeatBeamWeaponFiresInHeadlessRuntime() {
         val kit = coopBattleKit()
         kit.givePlayerBP("TEST_BEAM")

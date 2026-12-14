@@ -214,6 +214,9 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         crewOpenDemand = true
     }
 
+    /** Whether any door in this group is opening for a crewmember this tick. */
+    val coopCrewOpenDemand: Boolean get() = group.any { it.crewOpenDemand }
+
     fun clearCoopProjectionOpenDemand() {
         crewOpenDemand = false
     }

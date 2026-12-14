@@ -321,6 +321,30 @@ class RealSoundManager(private val df: Datafile, context: ResourceContext) : Sou
     }
 
     /**
+     * Reconcile this client's music with the server-authoritative co-op state.
+     * Only the track title and combat/explore variant are synchronised, not
+     * the playback position.
+     */
+    fun synchronizeMusicList(tracks: List<MusicSpec>, currentTrackTitle: String?, combat: Boolean) {
+        if (tracks.isEmpty())
+            return
+
+        val target = tracks.firstOrNull { it.name == currentTrackTitle } ?: tracks.first()
+        val playlistChanged = trackList != tracks
+        if (playlistChanged) {
+            trackList.clear()
+            trackList.addAll(tracks)
+        }
+
+        if (playlistChanged || currentMusic != target) {
+            usingCombatMusic = combat
+            switchToMusic(target, combat, 0.75f, 2f)
+        } else {
+            setCombatMusic(combat)
+        }
+    }
+
+    /**
      * Stop the music, and forget the sector's playlist, for the main menu.
      * Loading or starting a game starts its sector's music again.
      */
@@ -470,6 +494,39 @@ class RealSoundManager(private val df: Datafile, context: ResourceContext) : Sou
 }
 
 /**
+ * Load every music track definition from the vanilla sound files.
+ *
+ * This is separate from [RealSoundManager] so the headless co-op server can
+ * resolve sector playlists without initialising an audio device.
+ */
+fun loadMusicSpecs(df: Datafile): Map<String, MusicSpec> {
+    val result = HashMap<String, MusicSpec>()
+    for (path in listOf("data/sounds.xml", "data/dlcSounds.xml")) {
+        val doc = df.parseXML(df[path])
+        for (elem in doc.rootElement.children) {
+            if (elem.name != "music")
+                continue
+            for (child in elem.getChildren("track")) {
+                val track = MusicSpec(child)
+                result[track.name] = track
+            }
+        }
+    }
+    return result
+}
+
+/** Measure an OGG music file's duration without playing it. */
+fun measureMusicDurationSeconds(df: Datafile, path: String): Float {
+    val input = VorbisInputStream(df, df[path])
+    val file = VorbisFile(input, null, 0)
+    try {
+        return file.time_total(-1)
+    } finally {
+        file.close()
+    }
+}
+
+/**
  * This is our representation of a sound that can be played.
  *
  * Note it doesn't represent a currently-playing sound - since
@@ -483,6 +540,15 @@ interface FTLSound {
      * Play a non-looping sound.
      */
     fun play(): SoundInstance
+
+    /**
+     * Play a non-looping sound with a volume multiplier.
+     */
+    fun play(volume: Float): SoundInstance {
+        val instance = play()
+        instance.volume = volume
+        return instance
+    }
 }
 
 private class RealFTLSound(
@@ -490,9 +556,11 @@ private class RealFTLSound(
     private val buffer: Lazy<Int>,
     private val manager: RealSoundManager
 ) : FTLSound {
-    override fun play(): SoundInstance {
+    override fun play(): SoundInstance = play(1f)
+
+    override fun play(volume: Float): SoundInstance {
         require(!spec.loop)
-        return RealSoundInstance(spec, buffer.value, manager)
+        return RealSoundInstance(spec, buffer.value, manager, volume)
     }
 
     /**
@@ -525,7 +593,8 @@ interface SoundInstance {
 private class RealSoundInstance(
     private val spec: SoundSpec,
     buffer: Int,
-    private val manager: RealSoundManager
+    private val manager: RealSoundManager,
+    initialVolume: Float = 1f,
 ) : SoundInstance {
     // This is only used by the single instance for a loop that the
     // sound manager owns and controls.
@@ -589,7 +658,7 @@ private class RealSoundInstance(
             isPausedInternal = value
         }
 
-    override var volume: Float = 1f
+    override var volume: Float = initialVolume
         set(value) {
             if (value == field)
                 return

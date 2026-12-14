@@ -44,7 +44,7 @@ class CoopSavedSessionState(
         titleFont.drawStringCentred(x.toFloat(), y + 42f, width.toFloat(), title, Colour.white)
         smallFont.drawStringCentred(x.toFloat(), y + 72f, width.toFloat(), message.take(100), Colour.lightGray)
         if (gameId != null) {
-            smallFont.drawStringCentred(x.toFloat(), y + 105f, width.toFloat(), "CONTINUATION ID", Colour.lightGray)
+            smallFont.drawStringCentred(x.toFloat(), y + 105f, width.toFloat(), "ROOM / SAVE ID", Colour.lightGray)
             font.drawStringCentred(x.toFloat(), y + 136f, width.toFloat(), gameId, Colour.white)
             drawButton(g, x + 50, y + 185, 130, if (copied) "COPIED" else "COPY ID", true)
         }

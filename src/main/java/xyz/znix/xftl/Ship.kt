@@ -2416,6 +2416,71 @@ class Ship(
     }
 
     /**
+     * Swap the weapons on hardpoints [a] and [b], keeping their charge (and
+     * a charger's stored shots and a chain weapon's count), so they can be
+     * moved mid-fight. Each one stays powered if it was, as long as the
+     * weapons system it's moved to has the power. Not while one's firing,
+     * as its shots still to go would be lost: false if they weren't swapped.
+     */
+    fun swapWeaponsInBar(a: Int, b: Int): Boolean {
+        val weaponA = hardpoints[a].weapon
+        val weaponB = hardpoints[b].weapon
+        if (weaponA?.isFiring == true || weaponB?.isFiring == true)
+            return false
+        val poweredA = weaponA?.isPowered == true
+        val poweredB = weaponB?.isPowered == true
+
+        // Turn them both off first, so the power's free for either
+        fun systemFor(hardpoint: Int) = weaponSystems.firstOrNull { it.ownsHardpoint(hardpoint) }
+        if (poweredA) systemFor(a)?.setWeaponPower(weaponA!!, false)
+        if (poweredB) systemFor(b)?.setWeaponPower(weaponB!!, false)
+
+        // New instances, as a weapon's bound to its hardpoint (where its shots
+        // start from), with the old ones' charge
+        fun moved(weapon: AbstractWeaponInstance?) = weapon?.type?.buildInstance(this)?.also {
+            it.timeCharged = weapon.timeCharged
+            it.extraCharges = weapon.extraCharges
+            it.chainCount = weapon.chainCount
+        }
+        // (their aim's dropped: it was for the weapon that was there)
+        for (system in weaponSystems) {
+            system.selectedTargets.unTarget(a)
+            system.selectedTargets.unTarget(b)
+        }
+        val newA = moved(weaponB)
+        val newB = moved(weaponA)
+        hardpoints[a].weapon = newA
+        hardpoints[b].weapon = newB
+        cargoUpdated()
+
+        if (poweredA && newB != null) systemFor(b)?.setWeaponPower(newB, true)
+        if (poweredB && newA != null) systemFor(a)?.setWeaponPower(newA, true)
+        return true
+    }
+
+    /**
+     * Swap the drones in [dronesA]'s slot [a] and [dronesB]'s slot [b],
+     * keeping the drones themselves (so a deployed one isn't lost). Each
+     * one stays powered if it was, as long as its new system has the power.
+     */
+    fun swapDronesInBar(dronesA: Drones, a: Int, dronesB: Drones, b: Int) {
+        val infoA = dronesA.drones[a]
+        val infoB = dronesB.drones[b]
+        val poweredA = infoA?.powered == true
+        val poweredB = infoB?.powered == true
+
+        if (poweredA) dronesA.setDronePower(a, false)
+        if (poweredB) dronesB.setDronePower(b, false)
+
+        dronesA.drones[a] = infoB
+        dronesB.drones[b] = infoA
+        cargoUpdated()
+
+        if (poweredA) dronesB.setDronePower(b, true)
+        if (poweredB) dronesA.setDronePower(a, true)
+    }
+
+    /**
      * For XFTL_RANDOMIZE: give each weapons system different random weapons,
      * as many as it has the power for, and fill the cargo hold with more.
      */
@@ -2536,7 +2601,7 @@ class Ship(
         }
         for (system in systems) {
             val room = system.room ?: continue
-            if (system.info.canBeManned && room.crew.isEmpty())
+            if (system.isManningEnabled && room.crew.isEmpty())
                 add(room)
         }
         while (add(null)) {

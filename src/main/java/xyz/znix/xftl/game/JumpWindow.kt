@@ -12,12 +12,15 @@ import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.rendering.Image
 import xyz.znix.xftl.rendering.StandardTooltip
 import xyz.znix.xftl.sector.Beacon
+import xyz.znix.xftl.sector.BeaconMapScanner
 import xyz.znix.xftl.sector.GameMap
 import xyz.znix.xftl.sector.Mirage
 import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.coop.protocol.CAMPAIGN_WAIT_CHOICE_ID
 import xyz.znix.xftl.coop.protocol.CampaignBallotKind
+import xyz.znix.xftl.coop.protocol.CampaignBeaconHazardIcon
 import xyz.znix.xftl.coop.protocol.CampaignBeaconState
+import xyz.znix.xftl.coop.protocol.CampaignSectorClass
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
 import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
@@ -356,27 +359,19 @@ class JumpWindow(
 
             // In debug mode, every beacon is scanned, as if the map was
             // revealed and the long-range scanners reached everywhere.
-            val isNeighbour = neighbourVisSet.contains(beacon)
-            val scanned = beacon.visited || sector.mapRevealed || XftlDebug.enabled
-            val showBasicInfo = scanned || isNeighbour
-            // The long-range scanners only reach the beacons next to the
-            // ship, not every one it's ever been next to
-            val showAdvInfo = scanned || (hasLRS && beacon in game.currentBeacon.neighbours)
-
-            // Mirage nebulas show false ships and hazards (see Mirage), as
-            // do the Silent Capital's Chorus-held beacons. The beacons in
-            // them show them even if they haven't been scanned.
-            val deceptive = Mirage.isDeceptive(beacon, game.currentBeacon, seesThroughChorus)
-            val showFakes = deceptive && (showBasicInfo || beacon.nebulaType == Beacon.EnvironmentType.MIRAGE ||
-                    beacon in sector.chorusHeld)
-            val showsHazard = when {
-                deceptive -> showFakes && Mirage.showsFakeHazard(beacon)
-                else -> showAdvInfo && beacon.isDangerous
-            }
-            val showsShip = when {
-                deceptive -> showFakes && Mirage.showsFakeShip(beacon)
-                else -> showAdvInfo && beacon.event.loadShipName != null
-            }
+            val scan = BeaconMapScanner.inspect(
+                beacon,
+                game.currentBeacon,
+                neighbourVisSet,
+                hasLRS,
+                seesThroughChorus,
+                XftlDebug.enabled,
+            )
+            val showBasicInfo = scan.basicInfoVisible
+            val showAdvInfo = scan.advancedInfoVisible
+            val deceptive = scan.deceptive
+            val showsHazard = scan.hazardVisible
+            val showsShip = scan.shipVisible
 
             // Draw the little transparent circle below nebulas, coloured by
             // the kind of nebula
@@ -552,7 +547,10 @@ class JumpWindow(
         val byIndex = map.beacons.associateBy { it.index }
         map.beacons.forEach { from ->
             from.neighbours.filter { it > from.index }.mapNotNull(byIndex::get).forEach { to ->
-                drawBeaconLine(g, Point(from.x, from.y), Point(to.x, to.y), Constants.BEACON_LINE_PLAYER)
+                val currentConnection = from.index == map.currentBeaconIndex || to.index == map.currentBeaconIndex
+                if (profile.mapShowAllConnections || currentConnection) {
+                    drawBeaconLine(g, Point(from.x, from.y), Point(to.x, to.y), Constants.BEACON_LINE_PLAYER)
+                }
             }
         }
         hoveredCoopBeacon?.takeIf { it.index != map.currentBeaconIndex }?.let { hoveredBeacon ->
@@ -578,29 +576,55 @@ class JumpWindow(
                 g.colour = NebulaEnvironment.mapCircleColour(Beacon.EnvironmentType.valueOf(nebula.name))
                 g.fillOval(centre.x - 9f, centre.y - 9f, 20f, 20f)
             }
-            beaconShadow.draw(pos)
-            when (beacon.state.name) {
-                "VISITED_CLEAR" -> beaconBlue.draw(pos)
-                "VISITED_DANGER" -> beaconDanger.draw(pos)
-                "OVERTAKEN" -> beaconOvertaken.draw(pos)
-                else -> beaconYellow.draw(pos)
+            when (beacon.hazardIcon) {
+                CampaignBeaconHazardIcon.NORMAL -> beaconEnvironmentHazard.draw(pos.x - 5, pos.y - 5)
+                CampaignBeaconHazardIcon.EXTREME ->
+                    beaconEnvironmentHazard.draw(pos.x - 5, pos.y - 5, EXTREME_HAZARD_COLOUR)
+                CampaignBeaconHazardIcon.CATASTROPHIC ->
+                    beaconEnvironmentHazard.draw(pos.x - 5, pos.y - 5, CATASTROPHIC_HAZARD_COLOUR)
+                CampaignBeaconHazardIcon.APOCALYPTIC ->
+                    beaconEnvironmentHazard.draw(pos.x - 5, pos.y - 5, APOCALYPTIC_HAZARD_COLOUR)
+                CampaignBeaconHazardIcon.NONE -> {}
             }
+
+            if (beacon.willBeOvertaken && beacon.state != CampaignBeaconState.OVERTAKEN) {
+                val baseTimer = (System.nanoTime() - flashTimerBase) / 1000000000f
+                val flashTimer = (baseTimer + beacon.index * 0.37f).rem(2)
+                val opacity = if (flashTimer < 1f) flashTimer else 2f - flashTimer
+                beaconWillOvertakeCircle.draw(
+                    pos.x + 1f, pos.y + 2f, pos.x + 31f, pos.y + 32f,
+                    0f, 0f, 40f, 40f,
+                    opacity, Colour.white
+                )
+            }
+
+            beaconShadow.draw(pos)
+            val beaconImg = when (beacon.state) {
+                CampaignBeaconState.UNVISITED -> if (beacon.shipVisible) beaconShipPresent else beaconYellow
+                CampaignBeaconState.VISITED_CLEAR -> beaconBlue
+                CampaignBeaconState.VISITED_DANGER -> beaconDanger
+                CampaignBeaconState.OVERTAKEN -> beaconOvertaken
+            }
+            beaconImg.draw(pos)
             if (beacon.index == map.currentBeaconIndex) {
                 playerShip.draw(centre.x - 8, centre.y - 32)
             }
+            if (beacon.distressBeacon && beacon.state == CampaignBeaconState.UNVISITED &&
+                beacon.basicInfoVisible && !beacon.willBeOvertaken && !beacon.deceptive)
+                drawBeaconLabel(labelWhite, Constants.SECTOR_CUTOUT_TEXT, pos, game.translator["map_icon_distress"])
+            if (beacon.lastStandRepair && beacon.state == CampaignBeaconState.UNVISITED && !beacon.willBeOvertaken)
+                drawBeaconLabel(labelWhite, Constants.SECTOR_CUTOUT_TEXT, pos, game.translator["map_icon_repair"])
             if (beacon.hasQuest && beacon.state == CampaignBeaconState.UNVISITED)
                 drawBeaconLabel(labelPurple, Constants.SECTOR_CUTOUT_TEXT_PURPLE, pos, game.translator["map_icon_quest"])
-            val scanned = beacon.state != CampaignBeaconState.UNVISITED || map.beacons.any {
-                (it.state == CampaignBeaconState.VISITED_CLEAR || it.state == CampaignBeaconState.VISITED_DANGER) &&
-                    beacon.index in it.neighbours
-            }
-            if (beacon.hasStore && scanned)
+            if (beacon.hasStore && beacon.basicInfoVisible && !beacon.deceptive)
                 drawBeaconLabel(labelWhite, Constants.SECTOR_CUTOUT_TEXT, pos, game.translator["map_icon_store"])
             if (beacon.isExit)
                 drawBeaconLabel(labelGreen, Constants.SECTOR_CUTOUT_TEXT_GREEN, pos, game.translator["map_icon_exit"])
+            if (beacon.isBase)
+                drawBeaconLabel(labelPurple, Constants.SECTOR_CUTOUT_TEXT_PURPLE, pos, game.translator["map_icon_base"])
 
             if (beacon == hoveredCoopBeacon) {
-                val text = coopBeaconDescription(map, beacon, scanned)
+                val text = coopBeaconDescription(map, beacon)
                 g.tooltip = object : StandardTooltip(game) {
                     override fun getText(): String = text
                 }
@@ -638,34 +662,83 @@ class JumpWindow(
     private fun coopBeaconDescription(
         map: CampaignMapSnapshot,
         beacon: CampaignMapBeacon,
-        scanned: Boolean,
     ): String {
         val tl = game.translator
         val lines = ArrayList<String>()
+        val visited = beacon.state == CampaignBeaconState.VISITED_CLEAR ||
+                beacon.state == CampaignBeaconState.VISITED_DANGER
+
         lines += tl[
             when {
                 beacon.index == map.currentBeaconIndex -> "map_current_loc"
+                beacon.isBase -> "map_base_loc"
                 beacon.isExit -> "map_exit_loc"
                 beacon.state == CampaignBeaconState.OVERTAKEN -> "map_fleet_loc"
-                beacon.hasQuest && beacon.state == CampaignBeaconState.UNVISITED -> "map_quest_loc"
-                beacon.hasStore && scanned && beacon.state == CampaignBeaconState.UNVISITED -> "map_merchant_loc"
-                beacon.hasStore && scanned -> "map_store_loc"
-                beacon.state != CampaignBeaconState.UNVISITED -> "map_nothing_loc"
+                beacon.willBeOvertaken -> "map_rebels_loc"
+                beacon.lastStandRepair && !visited -> "map_repair_loc"
+                beacon.hasQuest && !visited -> "map_quest_loc"
+                visited && beacon.hasStore -> "map_store_loc"
+                beacon.state == CampaignBeaconState.VISITED_DANGER -> "map_hostile_loc"
+                visited -> "map_nothing_loc"
+                !beacon.deceptive && beacon.basicInfoVisible && beacon.hasStore -> "map_merchant_loc"
+                !beacon.deceptive && beacon.basicInfoVisible && beacon.distressBeacon -> "map_distress_loc"
+                beacon.shipVisible -> "map_ship_loc"
                 else -> "map_unvisited_loc"
             }
         ]
-        beacon.nebulaType?.let { nebula ->
+
+        // The nebulas are always visible on the map, but the other hazards
+        // have to be scanned first, unless there's two at once
+        val extreme = beacon.environmentTypes.size > 1 && !beacon.deceptive
+        if (extreme)
             lines += tl[
-                when (nebula) {
-                    SnapshotEnvironmentType.ION_STORM -> if (scanned) "map_ion_loc" else "map_nebula_loc"
-                    SnapshotEnvironmentType.RADIATION -> "xftl_map_radiation_loc"
-                    SnapshotEnvironmentType.MIRAGE -> "xftl_map_mirage_loc"
-                    SnapshotEnvironmentType.DARK -> "xftl_map_dark_loc"
-                    else -> "map_nebula_loc"
+                when {
+                    beacon.environmentTypes.size >= 4 -> "xftl_map_apocalyptic_loc"
+                    beacon.environmentTypes.size >= 3 -> "xftl_map_catastrophic_loc"
+                    else -> "xftl_map_extreme_loc"
                 }
             ]
+        val nebulaSector = map.sectorMap.getOrNull(map.currentSectorIndex)?.sectorClass == CampaignSectorClass.NEBULA
+        val environmentTypes = beacon.environmentTypes.ifEmpty { listOfNotNull(beacon.nebulaType) }
+        for (environment in environmentTypes) {
+            coopEnvironmentKey(environment, beacon.advancedInfoVisible || extreme, beacon.deceptive, nebulaSector)
+                ?.let { lines += tl[it] }
         }
+
+        // An Anti-Ship Battery, once scanned: the fleet's, at a beacon it's
+        // taken, or a planet's
+        if (beacon.hasAntiShipBattery && beacon.advancedInfoVisible && !beacon.deceptive) {
+            lines += tl[if (beacon.state == CampaignBeaconState.OVERTAKEN) "map_pds_fleet" else "map_pds_loc"]
+        }
+
+        // The Silent Capital's Chorus-held beacons say so, whether or not
+        // the player can see through it
+        if (beacon.chorusHeld && beacon.state == CampaignBeaconState.UNVISITED) {
+            lines += tl["xftl_map_chorus_loc"]
+        } else if (beacon.deceptive && beacon.nebulaType != SnapshotEnvironmentType.MIRAGE) {
+            lines += tl["xftl_map_mirage_confused"]
+        }
+
         return lines.joinToString("\n\n")
+    }
+
+    private fun coopEnvironmentKey(
+        environment: SnapshotEnvironmentType,
+        showAdvInfo: Boolean,
+        deceptive: Boolean,
+        nebulaSector: Boolean,
+    ): String? {
+        return when (environment) {
+            SnapshotEnvironmentType.RADIATION -> "xftl_map_radiation_loc"
+            SnapshotEnvironmentType.MIRAGE -> "xftl_map_mirage_loc"
+            SnapshotEnvironmentType.DARK -> "xftl_map_dark_loc"
+            SnapshotEnvironmentType.ION_STORM -> if (showAdvInfo) "map_ion_loc" else "map_nebula_loc"
+            SnapshotEnvironmentType.NEBULA -> if (nebulaSector) "map_nebula_fleet_loc" else "map_nebula_loc"
+            SnapshotEnvironmentType.ASTEROID -> if (showAdvInfo && !deceptive) "map_asteroid_loc" else null
+            SnapshotEnvironmentType.SUN -> if (showAdvInfo && !deceptive) "map_sun_loc" else null
+            SnapshotEnvironmentType.PULSAR -> if (showAdvInfo && !deceptive) "map_pulsar_loc" else null
+            SnapshotEnvironmentType.NORMAL -> null
+        }
     }
 
     private fun drawCoopFleetForecast(g: Graphics, map: CampaignMapSnapshot) {
@@ -691,20 +764,22 @@ class JumpWindow(
             }
         }
 
-        val radius = Sector.DANGER_ZONE_RADIUS.f
-        g.colour = FLEET_FORECAST_COLOUR
-        for (centreX in map.futureFleetCentersX) {
-            val cx = mapBase.x + centreX
-            val cy = mapBase.y + map.fleetCenterY
-            var lastX = cx.f
-            var lastY = cy.f - radius
-            for (segment in 1..FLEET_FORECAST_SEGMENTS) {
-                val angle = PIf * segment / FLEET_FORECAST_SEGMENTS
-                val x = cx + radius * sin(angle)
-                val y = cy - radius * cos(angle)
-                g.drawLine(lastX, lastY, x, y)
-                lastX = x
-                lastY = y
+        if (profile.mapShowFleetForecast) {
+            val radius = Sector.DANGER_ZONE_RADIUS.f
+            g.colour = FLEET_FORECAST_COLOUR
+            for (centreX in map.futureFleetCentersX) {
+                val cx = mapBase.x + centreX
+                val cy = mapBase.y + map.fleetCenterY
+                var lastX = cx.f
+                var lastY = cy.f - radius
+                for (segment in 1..FLEET_FORECAST_SEGMENTS) {
+                    val angle = PIf * segment / FLEET_FORECAST_SEGMENTS
+                    val x = cx + radius * sin(angle)
+                    val y = cy - radius * cos(angle)
+                    g.drawLine(lastX, lastY, x, y)
+                    lastX = x
+                    lastY = y
+                }
             }
         }
         g.colour = Colour.white

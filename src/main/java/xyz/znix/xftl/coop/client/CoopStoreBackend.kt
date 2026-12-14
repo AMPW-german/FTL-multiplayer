@@ -105,6 +105,12 @@ class CoopStoreBackend(
         }
     }
 
+    override fun equipmentRearrangeInterceptor(): (StoreSaleSlot, Int, StoreSaleSlot, Int) -> Unit {
+        return { srcSlot, srcIndex, dstSlot, dstIndex ->
+            session.send(CoopMessage.RearrangeEquipment(srcSlot, srcIndex, dstSlot, dstIndex))
+        }
+    }
+
     private fun sendPurchase(kind: StoreOfferKind, slot: Int, itemId: String) {
         val actionId = beginTransaction() ?: return
         session.send(CoopMessage.StorePurchase(actionId, currentRevision(), kind, slot, itemId, 1))

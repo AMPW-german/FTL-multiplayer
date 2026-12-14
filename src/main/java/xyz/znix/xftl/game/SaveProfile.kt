@@ -105,6 +105,12 @@ class SaveProfile private constructor() {
             dirty = true
         }
 
+    var coopPingColour: String = "FF59BF"
+        set(value) {
+            field = value
+            dirty = true
+        }
+
     /** The last co-op server address entered by the player. */
     var coopServerAddress: String = "127.0.0.1"
         set(value) {
@@ -148,7 +154,7 @@ class SaveProfile private constructor() {
             dirty = true
         }
 
-    /** The last co-op campaign saved when its host left, for manual restoration. */
+    /** The last co-op game or continuation ID entered for manual seat reclaim. */
     var coopContinuationGameId: String? = null
         set(value) {
             field = value
@@ -353,6 +359,7 @@ class SaveProfile private constructor() {
         val coop = Element("coop")
         root.addContent(coop)
         coop.setAttribute("playerName", coopPlayerName)
+        coop.setAttribute("pingColour", coopPingColour)
         coop.setAttribute("serverAddress", coopServerAddress)
         coop.setAttribute("serverPort", coopServerPort.toString())
         coop.setAttribute("fleetPlacement", coopFleetPlacement)
@@ -442,6 +449,7 @@ class SaveProfile private constructor() {
         // (an older profile has none)
         root.getChild("coop")?.let { coop ->
             coopPlayerName = coop.getAttributeValue("playerName") ?: ""
+            coopPingColour = coop.getAttributeValue("pingColour") ?: "FF59BF"
             coopServerAddress = coop.getAttributeValue("serverAddress") ?: "127.0.0.1"
             coopServerPort = coop.getAttributeValue("serverPort")?.toIntOrNull() ?: 3035
             coopFleetPlacement = coop.getAttributeValue("fleetPlacement") ?: "RIGHT"

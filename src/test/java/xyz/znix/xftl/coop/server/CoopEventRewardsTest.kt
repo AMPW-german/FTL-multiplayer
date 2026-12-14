@@ -5,6 +5,8 @@ import org.jdom2.Element
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -312,6 +314,196 @@ class CoopEventRewardsTest {
         }
     }
 
+
+    @Test
+    fun personalTransactionEventAppliesOnlyToChoosingHull() {
+        val runtime = createPersonalTransactionRuntime()
+        val host = runtime.game.player
+        val ally = runtime.game.opponents.first { it.coopSeatId == 2 }.ship
+        host.scrap = 100
+        ally.scrap = 0
+        val hostFuelBefore = host.fuelCount
+        val allyFuelBefore = ally.fuelCount
+
+        val hostEvent = runtime.headlessEventState(1)?.second ?: error("No host personal event")
+        val allyEvent = runtime.headlessEventState(2)?.second ?: error("No ally personal event")
+        assertTrue(runtime.isPersonalHeadlessEventActive())
+        assertEquals(2, hostEvent.choices.size)
+        assertEquals(2, allyEvent.choices.size)
+        assertTrue(hostEvent.choices[0].enabled)
+        assertFalse(allyEvent.choices[0].enabled)
+
+        assertTrue(runtime.choosePersonalHeadlessEventOption(1, hostEvent.choices[0].choiceId))
+        assertEquals(100, host.scrap)
+        assertEquals(hostFuelBefore, host.fuelCount)
+        assertNotNull(runtime.headlessEventState(1))
+        assertNotNull(runtime.headlessEventState(2))
+
+        assertTrue(runtime.choosePersonalHeadlessEventOption(1, "continue"))
+        assertEquals(90, host.scrap)
+        assertEquals(hostFuelBefore + 2, host.fuelCount)
+        assertEquals(0, ally.scrap)
+        assertEquals(allyFuelBefore, ally.fuelCount)
+        assertNull(runtime.headlessEventState(1))
+        assertNotNull(runtime.headlessEventState(2))
+        assertTrue(runtime.isPersonalHeadlessEventActive())
+
+        assertTrue(runtime.choosePersonalHeadlessEventOption(2, allyEvent.choices[1].choiceId))
+        assertEquals(0, ally.scrap)
+        assertEquals(allyFuelBefore, ally.fuelCount)
+        assertFalse(runtime.hasActiveHeadlessEvent())
+    }
+
+
+    @Test
+    fun personalCrewHireAppliesOnlyToChoosingHull() {
+        val runtime = createPersonalTransactionRuntime("TAVERN_HIRE")
+        val host = runtime.game.player
+        val ally = runtime.game.opponents.first { it.coopSeatId == 2 }.ship
+        ally.scrap = 100
+        val hostCrewBefore = host.crew.size
+        val allyCrewBefore = ally.crew.size
+        val hostEvent = runtime.headlessEventState(1)?.second ?: error("No host personal event")
+        val allyEvent = runtime.headlessEventState(2)?.second ?: error("No ally personal event")
+        assertTrue(hostEvent.choices[0].enabled)
+        assertTrue(allyEvent.choices[0].enabled)
+
+        assertTrue(runtime.choosePersonalHeadlessEventOption(1, hostEvent.choices[0].choiceId))
+        assertTrue(runtime.choosePersonalHeadlessEventOption(1, "continue"))
+
+        assertEquals(hostCrewBefore + 1, host.crew.size)
+        assertEquals(allyCrewBefore, ally.crew.size)
+        assertEquals(90, host.scrap)
+        assertEquals(100, ally.scrap)
+        assertTrue(runtime.choosePersonalHeadlessEventOption(2, allyEvent.choices[1].choiceId))
+        assertEquals(allyCrewBefore, ally.crew.size)
+    }
+
+    @Test
+    fun personalRepairAppliesOnlyToChoosingHull() {
+        val runtime = createPersonalTransactionRuntime("REPAIR_STATION")
+        val host = runtime.game.player
+        val ally = runtime.game.opponents.first { it.coopSeatId == 2 }.ship
+        host.health = host.maxHealth - 10
+        ally.health = ally.maxHealth - 10
+        val hostHealthBefore = host.health
+        val allyHealthBefore = ally.health
+        val hostEvent = runtime.headlessEventState(1)?.second ?: error("No host personal event")
+        assertTrue(hostEvent.choices[0].enabled)
+
+        assertTrue(runtime.choosePersonalHeadlessEventOption(1, hostEvent.choices[0].choiceId))
+        assertTrue(runtime.choosePersonalHeadlessEventOption(1, "continue"))
+
+        assertEquals(hostHealthBefore + 5, host.health)
+        assertEquals(allyHealthBefore, ally.health)
+        assertEquals(90, host.scrap)
+    }
+
+
+    @Test
+    fun personalEventSnapshotExposesTheChoosingHullRandomItem() {
+        val kit = rewardTestKit()
+        val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        val event = rewardEvent(kit, "TEST_RANDOM_WEAPON_REWARD")
+        val before = inventoryItemNames(ally)
+        val window = DialogueWindow.forHeadless(kit.state, ally, event, 19, personalCoop = true) {}
+        val snapshot = window.headlessSnapshot() ?: error("No personal event snapshot")
+
+        assertTrue(window.headlessChoose("continue"))
+        val gained = inventoryItemNames(ally) - before
+        assertEquals(gained, snapshot.rewards.itemIdsBySeat[2])
+    }
+
+    @Test
+    fun peacefulNoFuelRefugeeEventIsPersonal() {
+        val runtime = createPersonalTransactionRuntime("NO_FUEL_REFUGEE_DAMAGED")
+        assertTrue(runtime.isPersonalHeadlessEventActive())
+        assertNotNull(runtime.headlessEventState(1))
+        assertNotNull(runtime.headlessEventState(2))
+    }
+
+    @Test
+    fun mixedNoFuelEventRemainsShared() {
+        val kit = rewardTestKit()
+        val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        val runtime = HeadlessBattleRuntime(
+            kit.state,
+            seatShips = mapOf(1 to kit.player, 2 to ally),
+        )
+        kit.state.showEventDialogue(rewardEvent(kit, "FUEL_SELLER_DISTRESS"), 19)
+
+        assertFalse(runtime.isPersonalHeadlessEventActive())
+        assertNotNull(runtime.headlessEventState())
+        assertNotNull(runtime.headlessEventState(1))
+        assertNotNull(runtime.headlessEventState(2))
+    }
+
+    @Test
+    fun serverResolvesPersonalEventChoicesIndependently() {
+        val runtimeReference = AtomicReference<HeadlessBattleRuntime>()
+        val factory = object : CoopRuntimeFactory {
+            override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                throw UnsupportedOperationException("This test uses per-seat hulls")
+
+            override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime {
+                require(seats.map { it.seatId } == listOf(1, 2))
+                return createPersonalTransactionRuntime().also(runtimeReference::set)
+            }
+        }
+
+        CoopServer(
+            InetAddress.getLoopbackAddress(),
+            0,
+            "test-build",
+            "test-fingerprint",
+            runtimeFactory = factory,
+            availableHullIds = setOf(REWARD_SHIP),
+            defaultHullId = REWARD_SHIP,
+        ).use { server ->
+            server.start()
+            TestPeer(server.localPort).use { hostPeer ->
+                TestPeer(server.localPort).use { guestPeer ->
+                    hostPeer.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", "test-fingerprint"))
+                    guestPeer.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", "test-fingerprint"))
+                    hostPeer.receiveSkipping<CoopMessage.HelloAccepted>()
+                    guestPeer.receiveSkipping<CoopMessage.HelloAccepted>()
+                    hostPeer.send(CoopMessage.CreateLobby("host"))
+                    val lobby = hostPeer.receiveSkipping<CoopMessage.LobbyCreated>()
+                    guestPeer.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                    guestPeer.receiveSkipping<CoopMessage.LobbyJoined>()
+                    guestPeer.send(CoopMessage.SetReady(true))
+                    hostPeer.send(CoopMessage.StartLobby)
+                    hostPeer.receiveSkipping<CoopMessage.GameStarted>()
+                    guestPeer.receiveSkipping<CoopMessage.GameStarted>()
+
+                    val hostEvent = hostPeer.receiveOpenCampaignEvent()
+                    val guestEvent = guestPeer.receiveOpenCampaignEvent()
+                    assertTrue(hostEvent.presentation.perPlayer)
+                    assertTrue(guestEvent.presentation.perPlayer)
+                    assertNotEquals(hostEvent.presentation.revision, guestEvent.presentation.revision)
+                    val hostBuy = hostEvent.presentation.choices[0]
+                    val guestLeave = guestEvent.presentation.choices[1]
+
+                    hostPeer.send(CoopMessage.PersonalEventChoice(hostEvent.presentation.revision, hostBuy.choiceId))
+                    assertTrue(hostPeer.receiveSkipping<CoopMessage.PersonalEventChoiceResult>().accepted)
+                    val hostContinuation = hostPeer.receiveOpenCampaignEvent()
+                    assertTrue(hostContinuation.presentation.perPlayer)
+                    hostPeer.send(CoopMessage.PersonalEventChoice(hostContinuation.presentation.revision, "continue"))
+                    assertTrue(hostPeer.receiveSkipping<CoopMessage.PersonalEventChoiceResult>().accepted)
+
+                    guestPeer.send(CoopMessage.PersonalEventChoice(guestEvent.presentation.revision, guestLeave.choiceId))
+                    assertTrue(guestPeer.receiveSkipping<CoopMessage.PersonalEventChoiceResult>().accepted)
+
+                    val runtime = runtimeReference.get()
+                    val host = runtime.game.player
+                    val ally = runtime.game.opponents.first { it.coopSeatId == 2 }.ship
+                    assertEquals(90, host.scrap)
+                    assertEquals(0, ally.scrap)
+                }
+            }
+        }
+    }
+
     private fun rewardTestKit() = InGameTest(
         extraBlueprints = listOf(REWARD_BLUEPRINTS),
         extraEvents = listOf(REWARD_EVENTS),
@@ -330,6 +522,21 @@ class CoopEventRewardsTest {
         )
         kit.state.showEventDialogue(rewardEvent(kit, "TEST_RANDOM_WEAPON_REWARD"), seed)
         check(runtime.headlessEventState() != null)
+        return runtime
+    }
+
+
+    private fun createPersonalTransactionRuntime(eventName: String = "REFUEL_STATION"): HeadlessBattleRuntime {
+        val kit = rewardTestKit()
+        val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        kit.player.scrap = 100
+        ally.scrap = 0
+        val runtime = HeadlessBattleRuntime(
+            kit.state,
+            seatShips = mapOf(1 to kit.player, 2 to ally),
+        )
+        kit.state.showEventDialogue(rewardEvent(kit, eventName), 19)
+        check(runtime.isPersonalHeadlessEventActive())
         return runtime
     }
 
@@ -413,6 +620,88 @@ class CoopEventRewardsTest {
         @Language("XML")
         private const val REWARD_EVENTS = """
 <FTL>
+
+    <event name="REFUEL_STATION">
+        <text>A small refuelling station offers to sell fuel.</text>
+        <choice>
+            <text>Buy two fuel.</text>
+            <event>
+                <text>The transfer is complete.</text>
+                <item_modify>
+                    <item type="fuel" min="2" max="2"/>
+                    <item type="scrap" min="-10" max="-10"/>
+                </item_modify>
+            </event>
+        </choice>
+        <choice>
+            <text>Leave.</text>
+            <event/>
+        </choice>
+    </event>
+
+    <event name="TAVERN_HIRE">
+        <text>A crewmember offers their services.</text>
+        <choice>
+            <text>Hire them.</text>
+            <event>
+                <text>They come aboard.</text>
+                <item_modify>
+                    <item type="scrap" min="-10" max="-10"/>
+                </item_modify>
+                <crewMember amount="1" class="human"/>
+            </event>
+        </choice>
+        <choice>
+            <text>Decline.</text>
+            <event/>
+        </choice>
+    </event>
+    <event name="REPAIR_STATION">
+        <text>A station offers hull repairs.</text>
+        <choice>
+            <text>Repair five hull.</text>
+            <event>
+                <text>The repairs are complete.</text>
+                <item_modify>
+                    <item type="scrap" min="-10" max="-10"/>
+                </item_modify>
+                <damage amount="-5"/>
+            </event>
+        </choice>
+        <choice>
+            <text>Leave.</text>
+            <event/>
+        </choice>
+    </event>
+
+    <event name="NO_FUEL_REFUGEE_DAMAGED">
+        <text>A damaged refugee ship offers fuel for scrap.</text>
+        <choice>
+            <text>Trade.</text>
+            <event>
+                <text>The trade is complete.</text>
+                <item_modify>
+                    <item type="fuel" min="3" max="3"/>
+                    <item type="scrap" min="-10" max="-10"/>
+                </item_modify>
+            </event>
+        </choice>
+        <choice>
+            <text>Decline.</text>
+            <event/>
+        </choice>
+    </event>
+    <event name="FUEL_SELLER_DISTRESS">
+        <text>An automated seller offers fuel.</text>
+        <choice>
+            <text>Buy fuel.</text>
+            <event/>
+        </choice>
+        <choice>
+            <text>Attack it.</text>
+            <event/>
+        </choice>
+    </event>
     <event name="TEST_RANDOM_WEAPON_REWARD">
         <text>You find a weapon.</text>
         <weapon name="RANDOM"/>

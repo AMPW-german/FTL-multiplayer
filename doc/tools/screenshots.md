@@ -60,7 +60,7 @@ be off the window (see `LWJGLInput`), so nothing's hovered wherever it is. It ta
 Each is saved as `<number>-<name>.png`, in this order:
 
 1. `new-game`: the main menu's new game window, as New Game opens it, with
-   the difficulty and the crew names, over the Chonkestrel. It's taken in
+   the difficulty and the crew names, over the retail menu artwork. It's taken in
    the main menu, which the screenshots go to first (the next scene
    starts a new game again).
 2. `sector-map`: the sixteen-sector map, with the second act twice as big,

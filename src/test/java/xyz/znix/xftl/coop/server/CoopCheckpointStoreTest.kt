@@ -49,7 +49,7 @@ class CoopCheckpointStoreTest {
             )
             val path = temporary.root.toPath().resolve("campaign.coop.xml")
             val store = CoopCheckpointStore(path, loaded.gameplayFingerprint)
-            val seats = listOf(CheckpointSeat(1, "captain"), CheckpointSeat(2, "guest"))
+            val seats = listOf(CheckpointSeat(1, "captain"), CheckpointSeat(2, "guest", pingColourRgb = 0x35C7FF))
 
             store.save(runtime, "checkpoint-game", seats, committedRevision = 17)
             val bytes = Files.readAllBytes(path)
@@ -59,6 +59,7 @@ class CoopCheckpointStoreTest {
             assertEquals("checkpoint-game", restored.gameId)
             assertEquals(17, restored.committedRevision)
             assertEquals(listOf("captain", "guest"), restored.seats.map { it.playerName })
+            assertEquals(0x35C7FF, restored.seats.single { it.seatId == 2 }.pingColourRgb)
             assertEquals(0, restored.seats.single { it.seatId == 2 }.opponentIndex)
             assertEquals(runtime.game.player.type.name, restored.game.player.type.name)
             assertEquals(loaded.defaultPlayerShipBlueprintId, restoredRuntime.shipForSeat(2)!!.type.name)

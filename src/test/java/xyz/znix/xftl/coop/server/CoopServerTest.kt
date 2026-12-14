@@ -14,6 +14,8 @@ import xyz.znix.xftl.coop.protocol.MAX_FRAME_BYTES
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopFrameCodec
 import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.CoopPingSurface
+import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.coop.client.CoopClient
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -61,6 +63,49 @@ class CoopServerTest {
                 assertTrue("client transport failed: ${client.failure}", created != null)
                 assertTrue("lobby state missing", lobbyState != null)
             }
+        }
+    }
+
+    @Test
+    fun pingsAreAttributedAndRelayedToEveryConnectedCaptain() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode, colourRgb = 0x33AA55)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            guest.send(CoopMessage.Ping(CoopPingSurface.NAVIGATION_MAP, 0.4f, 0.6f))
+
+            val hostPing = host.receive<CoopMessage.PlayerPing>()
+            val guestPing = guest.receive<CoopMessage.PlayerPing>()
+            assertEquals(hostPing, guestPing)
+            assertEquals(2, hostPing.seatId)
+            assertEquals("guest", hostPing.playerName)
+            assertEquals(CoopPingSurface.NAVIGATION_MAP, hostPing.surface)
+            assertEquals(0x33AA55, hostPing.colourRgb)
+            assertEquals(0.4f, hostPing.x)
+            assertEquals(0.6f, hostPing.y)
+        }
+    }
+
+    @Test
+    fun pingColourChangesAreBroadcastWithoutChangingTheGameRevision() {
+        withServer { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            guest.send(CoopMessage.SetPingColour(0x123ABC))
+
+            val hostUpdate = host.receive<CoopMessage.PlayerColour>()
+            val guestUpdate = guest.receive<CoopMessage.PlayerColour>()
+            assertEquals(hostUpdate, guestUpdate)
+            assertEquals(2, hostUpdate.seatId)
+            assertEquals(0x123ABC, hostUpdate.colourRgb)
         }
     }
 
@@ -398,7 +443,7 @@ class CoopServerTest {
     }
 
     @Test
-    fun explicitPreStartLeavesReleaseGuestsAndCloseOwnerLobbies() {
+    fun explicitPreStartLeavesReleaseGuestsAndDisconnectOwnerLobbies() {
         withServer { server ->
             val host = connect(server)
             val lobby = create(host)
@@ -436,8 +481,7 @@ class CoopServerTest {
             val ended = guest.receive<CoopMessage.SessionEnded>()
             assertEquals("HOST_LEFT_LOBBY", ended.reason)
 
-            guest.send(CoopMessage.CreateLobby("new-host"))
-            assertNotEquals(lobby.gameId, guest.receive<CoopMessage.LobbyCreated>().gameId)
+            assertTrue(guest.isClosed())
         }
     }
 
@@ -715,6 +759,7 @@ class CoopServerTest {
             val reclaimed = returning.receive<CoopMessage.SeatReclaimed>()
             assertEquals(joined.seatId, reclaimed.seatId)
             assertNotEquals(joined.reconnectCredential, reclaimed.reconnectCredential)
+            assertEquals(lobby.gameId, returning.receive<CoopMessage.GameStarted>().gameId)
             returning.receive<CoopMessage.PauseState>()
             returning.receive<CoopMessage.LobbyState>()
             host.receive<CoopMessage.PauseState>()
@@ -724,6 +769,51 @@ class CoopServerTest {
             val staleAttempt = connect(server)
             staleAttempt.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
             assertEquals("RECONNECT_REJECTED", staleAttempt.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
+    fun roomIdReclaimReturnsADisconnectedCaptainToTheStartedGame() {
+        withServer(maxConnections = 4) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            val joined = join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            guest.close()
+            assertEquals(2, host.receive<CoopMessage.SeatReserved>().seatId)
+            host.receive<CoopMessage.PauseState>()
+            host.receive<CoopMessage.LobbyState>()
+
+            val returning = connect(server)
+            returning.send(CoopMessage.RestoreSeatClaim(lobby.gameId, "guest"))
+            val reclaimed = returning.receive<CoopMessage.SeatReclaimed>()
+            assertEquals(joined.seatId, reclaimed.seatId)
+            assertEquals(lobby.gameId, returning.receive<CoopMessage.GameStarted>().gameId)
+            assertFalse(returning.receive<CoopMessage.PauseState>().reconnectHold)
+            assertEquals(listOf(1, 2), returning.receive<CoopMessage.LobbyState>().connectedSeats)
+        }
+    }
+
+    @Test
+    fun roomIdReclaimExpiresWithTheLiveSessionReconnectGrace() {
+        withServer(maxConnections = 4, reconnectGraceMillis = 100) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            guest.close()
+            host.receive<CoopMessage.SeatReserved>()
+            Thread.sleep(150)
+
+            val returning = connect(server)
+            returning.send(CoopMessage.RestoreSeatClaim(lobby.gameId, "guest"))
+            assertEquals("RESTORE_REJECTED", returning.receive<CoopMessage.Error>().code)
         }
     }
 
@@ -845,8 +935,13 @@ class CoopServerTest {
         return created
     }
 
-    private fun join(peer: TestPeer, invite: String, name: String = "guest"): CoopMessage.LobbyJoined {
-        peer.send(CoopMessage.JoinLobby(invite, name))
+    private fun join(
+        peer: TestPeer,
+        invite: String,
+        name: String = "guest",
+        colourRgb: Int = DEFAULT_COOP_PING_RGB,
+    ): CoopMessage.LobbyJoined {
+        peer.send(CoopMessage.JoinLobby(invite, name, colourRgb))
         val joined = peer.receive<CoopMessage.LobbyJoined>()
         peer.receive<CoopMessage.LobbyState>()
         return joined

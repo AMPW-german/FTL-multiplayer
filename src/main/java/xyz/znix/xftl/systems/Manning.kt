@@ -24,6 +24,9 @@ object Manning {
     // As the weapons' (Weapons.SKILL_BONUSES), and the drones'
     val SKILL_BONUSES = listOf(10, 13, 16, 19, 22, 25)
 
+    fun isExtendedManningSystem(system: AbstractSystem): Boolean =
+        system is Drones || system is Hacking || system is MindControl || system is Oxygen
+
     /**
      * How much faster [system] goes, manned with [skill]: 1 if no-one's at
      * its console, and as much faster as a weapon charges (its time cut by

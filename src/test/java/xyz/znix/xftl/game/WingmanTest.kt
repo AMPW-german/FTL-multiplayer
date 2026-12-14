@@ -307,6 +307,91 @@ class WingmanTest {
         assertEquals(null, kit.state.enemy)
     }
 
+    private fun createCoopKit(allies: Int, event: String): InGameTest {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML),
+            extraEvents = listOf(EVENT_XML),
+            playerShip = "TEST_SHIP"
+        )
+        for (seat in 2..1 + allies) {
+            kit.state.addHeadlessCoopAlly(seat, "PLAYER_SHIP_COOP_SEAT")
+        }
+        kit.state.loadEventShip(kit.state.eventManager[event].resolve())
+        return kit
+    }
+
+    @Test
+    fun testCoopSector1CrewedFightHasOneFewerEnemyThanHulls() {
+        // Two fleet hulls fight exactly one enemy in sector 1
+        val two = createCoopKit(1, "TEST_CREWED_FIGHT")
+        assertNotNull(two.state.enemy)
+        assertTrue(two.state.wingmen.isEmpty())
+
+        // Three hulls fight exactly two
+        val three = createCoopKit(2, "TEST_CREWED_FIGHT")
+        assertNotNull(three.state.enemy)
+        assertEquals(1, three.state.wingmen.size)
+
+        // Updating the game doesn't add any more
+        three.state.updateGameState(0.01f)
+        assertEquals(1, three.state.wingmen.size)
+    }
+
+    @Test
+    fun testCoopDestroyedHullsAreNotCounted() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML),
+            extraEvents = listOf(EVENT_XML),
+            playerShip = "TEST_SHIP"
+        )
+        kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_COOP_SEAT")
+        val destroyed = kit.state.addHeadlessCoopAlly(3, "PLAYER_SHIP_COOP_SEAT")
+        destroyed.health = 0
+
+        // Only two hulls survive, so the sector 1 crewed fight has one enemy
+        kit.state.loadEventShip(kit.state.eventManager["TEST_CREWED_FIGHT"].resolve())
+        assertNotNull(kit.state.enemy)
+        assertTrue(kit.state.wingmen.isEmpty())
+    }
+
+    @Test
+    fun testCoopAloneShipFightsAlone() {
+        // A scripted solo encounter stays solo even in a three-hull fleet
+        val kit = createCoopKit(2, "TEST_ALONE_FIGHT")
+        assertNotNull(kit.state.enemy)
+        assertTrue(kit.state.enemy!!.spec!!.alone)
+        assertTrue(kit.state.wingmen.isEmpty())
+    }
+
+    @Test
+    fun testCoopAutomatedSector1FightIsInBounds() {
+        // The exact count is random, but it rolls from the post-sector-1
+        // range rather than the crewed reduction (which would be exactly two)
+        val kit = createCoopKit(2, "TEST_FIGHT")
+        assertNotNull(kit.state.enemy)
+        assertTrue(kit.state.enemy!!.isAutoScout)
+        assertTrue(kit.state.wingmen.size in 0..2)
+    }
+
+    @Test
+    fun testCoopEnemyShipCount() {
+        // Sector 1 crewed fights are deterministic: one fewer than the hulls
+        assertEquals(1, Opponent.coopEnemyShipCount(1, 1, automated = false, Random(0)))
+        assertEquals(1, Opponent.coopEnemyShipCount(2, 1, automated = false, Random(0)))
+        assertEquals(2, Opponent.coopEnemyShipCount(3, 1, automated = false, Random(0)))
+        // The hull count is capped at the most enemy ships there can be
+        assertEquals(2, Opponent.coopEnemyShipCount(9, 1, automated = false, Random(0)))
+
+        // Automated ships skip the sector 1 reduction, and sector 2 rolls
+        // the full range either way: fixed seeds hit both ends of it
+        val autoSector1 = (0 until 200).map { Opponent.coopEnemyShipCount(3, 1, automated = true, Random(it)) }.toSet()
+        assertEquals(setOf(1, 2, 3), autoSector1)
+        val crewedSector2 = (0 until 200).map { Opponent.coopEnemyShipCount(3, 2, automated = false, Random(it)) }.toSet()
+        assertEquals(setOf(1, 2, 3), crewedSector2)
+        val cappedSector2 = (0 until 200).map { Opponent.coopEnemyShipCount(9, 5, automated = false, Random(it)) }.toSet()
+        assertEquals(setOf(1, 2, 3), cappedSector2)
+    }
+
     private fun acceptSurrender(kit: InGameTest) =
         kit.state.loadEventShip(kit.state.eventManager["TEST_ACCEPT_SURRENDER"].resolve())
 
@@ -470,6 +555,30 @@ class WingmanTest {
         </systemList>
     </shipBlueprint>
 
+    <!-- A vanilla-sized player ship, for extra co-op fleet hulls -->
+    <shipBlueprint name="PLAYER_SHIP_COOP_SEAT" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+        </systemList>
+    </shipBlueprint>
+
+    <!-- A crewed enemy ship, as opposed to the automated one above -->
+    <shipBlueprint name="TEST_CREWED_ENEMY_SHIP" layout="test_ship" img="test_ship">
+        <health amount="10"/>
+        <maxPower amount="10"/>
+        <crewCount amount="1" max="2" class="human"/>
+
+        <systemList>
+            <oxygen power="1" max="1" room="0" start="true"/>
+            <pilot power="1" max="1" room="1" start="true"/>
+            <engines power="1" max="1" room="2" start="true"/>
+        </systemList>
+    </shipBlueprint>
+
     <!-- The same, but as big as the player's ship -->
     <shipBlueprint name="TEST_BIG_ENEMY_SHIP" layout="test_ship" img="test_ship">
         <health amount="10"/>
@@ -512,6 +621,16 @@ class WingmanTest {
     <event name="TEST_FIGHT">
         <text>A fight.</text>
         <ship load="TEST_ENEMY" hostile="true"/>
+    </event>
+    <ship name="TEST_CREWED_ENEMY" auto_blueprint="TEST_CREWED_ENEMY_SHIP"/>
+    <ship name="TEST_ALONE_ENEMY" auto_blueprint="TEST_CREWED_ENEMY_SHIP" xftlAlone="true"/>
+    <event name="TEST_CREWED_FIGHT">
+        <text>A crewed fight.</text>
+        <ship load="TEST_CREWED_ENEMY" hostile="true"/>
+    </event>
+    <event name="TEST_ALONE_FIGHT">
+        <text>A scripted solo fight.</text>
+        <ship load="TEST_ALONE_ENEMY" hostile="true"/>
     </event>
     <ship name="TEST_BIG_ENEMY" auto_blueprint="TEST_BIG_ENEMY_SHIP"/>
     <ship name="TEST_BATTLEGROUP" auto_blueprint="TEST_ENEMY_SHIP" xftlBigBlueprint="TEST_BIG_SHIPS"/>

@@ -5,6 +5,7 @@ import org.jdom2.Element
 import org.jdom2.input.SAXBuilder
 import org.jdom2.output.Format
 import org.jdom2.output.XMLOutputter
+import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.InGameState.GameContent
 import java.nio.file.Files
@@ -15,6 +16,7 @@ data class CheckpointSeat(
     val seatId: Int,
     val playerName: String,
     val opponentIndex: Int? = null,
+    val pingColourRgb: Int = DEFAULT_COOP_PING_RGB,
 )
 
 data class RestoredCheckpoint(
@@ -144,7 +146,7 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
         require(encounterId > 0 && nextCampaignBallotId > 0 && eventRevision >= 0)
         require(seats.size in 1..3)
         require(seats.map { it.seatId }.distinct().size == seats.size)
-        require(seats.all { it.seatId in 1..3 && it.playerName.isNotBlank() })
+        require(seats.all { it.seatId in 1..3 && it.playerName.isNotBlank() && it.pingColourRgb in 0..0xFFFFFF })
         require(seats.map { it.playerName.lowercase() }.distinct().size == seats.size)
         require(ownerSeatId in seats.map { it.seatId })
         require(seats.count { it.opponentIndex == null } == 1)
@@ -164,6 +166,7 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
             val seatElement = Element("seat")
                 .setAttribute("id", seat.seatId.toString())
                 .setAttribute("name", seat.playerName)
+                .setAttribute("pingColour", seat.pingColourRgb.toString())
             seat.opponentIndex?.let { seatElement.setAttribute("opponentIndex", it.toString()) }
             root.addContent(seatElement)
         }
@@ -222,7 +225,13 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
                     ?.takeIf { it >= 0 }
                     ?: throw CheckpointCompatibilityException("Invalid checkpoint hull mapping")
             }
-            CheckpointSeat(id, name, opponentIndex)
+            val pingColourText = elem.getAttributeValue("pingColour")
+            val pingColour = when {
+                pingColourText == null -> DEFAULT_COOP_PING_RGB
+                else -> pingColourText.toIntOrNull()?.takeIf { it in 0..0xFFFFFF }
+                    ?: throw CheckpointCompatibilityException("Invalid checkpoint seat colour")
+            }
+            CheckpointSeat(id, name, opponentIndex, pingColour)
         }
         if (seats.isEmpty() || seats.size > 3 || seats.map { it.seatId }.distinct().size != seats.size ||
             seats.map { it.playerName.lowercase() }.distinct().size != seats.size ||
@@ -234,7 +243,7 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
         val gameState = root.getChild("xftlSaveGame")
             ?: throw CheckpointCompatibilityException("Checkpoint has no game state")
         val game = try {
-            InGameState(null, content, Document(gameState.clone()))
+            InGameState.forHeadlessCoopCampaign(content, Document(gameState.clone()))
         } catch (exception: Exception) {
             throw CheckpointCompatibilityException("Checkpoint game state cannot be loaded: ${exception.message}")
         }

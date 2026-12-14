@@ -39,6 +39,7 @@ interface StoreTransactionBackend {
     fun buyAugment(slot: Int, augment: AugmentBlueprint)
     fun repair(repairAll: Boolean)
     fun equipmentSaleInterceptor(): ((StoreSaleSlot, Int, Blueprint) -> Unit)? = null
+    fun equipmentRearrangeInterceptor(): ((StoreSaleSlot, Int, StoreSaleSlot, Int) -> Unit)? = null
 }
 
 class StoreWindow(
@@ -84,6 +85,7 @@ class StoreWindow(
     private val sellPanel = ShipEquipmentPanel(game, ship).apply {
         sellUI = true
         authoritativeSaleHandler = transactions.equipmentSaleInterceptor()
+        authoritativeRearrangeHandler = transactions.equipmentRearrangeInterceptor()
     }
     private val infoPanel = InfoPanel(game)
 
