@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_button.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_SLUG_ZOLTAN, 6 columns wider at column 1.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_SLUG_ZOLTAN, 4 columns wider at column 1.
 -->
 <FTL>
-<img x="-31" y="-60" w="481" h="358"/>
+<img x="-31" y="-60" w="411" h="358"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
 <weaponMounts>
-	<mount x="416" y="129" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="346" y="129" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="29" y="199" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="285" y="149" rotate="false" mirror="true" slide="up" gib="2"/>
-	<mount x="284" y="81" rotate="false" mirror="true" slide="left" gib="2"/>
-	<mount x="136" y="153" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="206" y="153" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="215" y="149" rotate="false" mirror="true" slide="up" gib="2"/>
+	<mount x="214" y="81" rotate="false" mirror="true" slide="left" gib="2"/>
+	<mount x="112" y="153" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="159" y="153" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -28,7 +28,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>240</x>
+		<x>205</x>
 		<y>13</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>240</x>
+		<x>205</x>
 		<y>179</y>
 	</gib4>
 </explosion>

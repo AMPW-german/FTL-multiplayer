@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_button.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_SLUG_REBEL, 6 rows longer at row 4.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_SLUG_REBEL, 4 rows longer at row 4.
 -->
 <FTL>
 <img x="-86" y="-60" w="346" h="580"/>
@@ -13,7 +13,7 @@
 	<mount x="207" y="100" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="65" y="172" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="280" y="172" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="45" y="305" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="45" y="270" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>

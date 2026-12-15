@@ -22,10 +22,6 @@ extensions of its own, which the Chonkestrel mod (`mods/chonkestrel`) uses.
   never fewer).
 - `<xftlDefaultShip/>` makes a ship the one picked by default in the hangar,
   and puts it first in the ship list.
-- `<xftlVanillaShip>` names the vanilla player ship a big player ship was
-  made from (`<xftlVanillaShip>PLAYER_SHIP_CIRCLE</xftlVanillaShip>`): the
-  hangar's Normal and Chonky buttons switch between the two (see
-  [race-ships.md](../game/race-ships.md#in-the-hangar)).
 
 ## Text
 
@@ -41,15 +37,10 @@ acts), `xftlAct` (only appear in act 1 or 2), `<xftlFinishEvent>` (the
 exit beacon's event), `xftlNebula` (most beacons are one kind of nebula),
 `xftlWeight` (how likely it is to be picked) and `xftlHybrids` (the pair of
 races whose hybrids it's held by, see [sectors.md](../game/sectors.md)),
-`xftlStoreDoubleChance` and `xftlStoreTripleChance` (how often its stores'
-weapons are double and triple ones, see [stores.md](../game/stores.md)), and
-their events `xftlMinShipSize` and `xftlAct`.
+and their events `xftlAct`.
 
-Events can scale their effects by the player ship's size, have choices only
-for big ships, and use big hostile ships when there are some. See
-[lore.md](../game/lore.md). A random weapon reward with `xftlCombined="true"`
-(`<weapon name="RANDOM" xftlCombined="true"/>`) is always a double one, or a
-third of the time a triple one (see [weapon-sizes.md](../game/weapon-sizes.md)).
+Events can use big hostile ships when there are some. See
+[lore.md](../game/lore.md).
 A quest with `xftlAhead="true"` (`<quest event="..." xftlAhead="true"/>`)
 goes on the way to the sector's exit, at least three jumps on and as near the
 exit as it can be, or else in the next sector (`Sector.addQuest`). One with

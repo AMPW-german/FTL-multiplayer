@@ -8,7 +8,6 @@ import xyz.znix.xftl.BlueprintManager
 import xyz.znix.xftl.Datafile
 import xyz.znix.xftl.Translator
 import xyz.znix.xftl.VanillaDatafile
-import xyz.znix.xftl.game.BlueOptions
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.InGameState.ShipKind
 import xyz.znix.xftl.modding.SlipstreamDirectoryMod
@@ -19,8 +18,8 @@ import java.io.File
 /**
  * The turncoats' offers (see doc/game/allies.md): each kind of ship that
  * turns has its own, for each part of the game and as a fight starts, with
- * its own ways of getting it for less (who's aboard, what the ship has),
- * and none for being a big ship. Anyone else gets the general one.
+ * its own ways of getting it for less (who's aboard, what the ship has).
+ * Anyone else gets the general one.
  */
 class TurncoatOffersTest {
     private val modded = Datafile(VanillaDatafile.createWithDefaultPath(), listOf(SlipstreamDirectoryMod(File("mods/chonkestrel").toPath())))
@@ -39,10 +38,8 @@ class TurncoatOffersTest {
                 val plain = events[InGameState.turncoatEventName(kind, false)] as Event
                 val early = events[InGameState.turncoatEventName(kind, true)] as Event
                 for (event in listOf(plain, early)) {
-                    // A blue option, and none for the ship's size
-                    val blues = event.choices.mapNotNull { it.req }
-                    assertTrue(event.debugId, blues.isNotEmpty())
-                    assertTrue(event.debugId, BlueOptions.SHIP_SIZE !in blues)
+                    // A blue option
+                    assertTrue(event.debugId, event.choices.any { it.req != null })
                     // Paying takes it, and refusing doesn't
                     assertTrue(event.debugId, (event.choices.first().event as Event).turncoat)
                     assertTrue(event.debugId, !(event.choices.last().event as Event).turncoat)

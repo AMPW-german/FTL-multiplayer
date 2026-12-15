@@ -9,7 +9,6 @@ import xyz.znix.xftl.BlueprintManager
 import xyz.znix.xftl.Datafile
 import xyz.znix.xftl.Translator
 import xyz.znix.xftl.VanillaDatafile
-import xyz.znix.xftl.game.LootPool
 import xyz.znix.xftl.modding.SlipstreamDirectoryMod
 import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.sector.EventList
@@ -22,8 +21,8 @@ import kotlin.random.Random
 
 /**
  * The Chonkestrel mod's three act 2 civilian sectors (the Free Colonies, the
- * Anvil Yards and the Quiet): at most one of each on a map, stores with more
- * double and triple weapons, and one quest each.
+ * Anvil Yards and the Quiet): at most one of each on a map, and one quest
+ * each.
  */
 class CivilianSectorsTest {
     private val modded = Datafile(VanillaDatafile.createWithDefaultPath(), listOf(SlipstreamDirectoryMod(MOD_DIR.toPath())))
@@ -56,9 +55,6 @@ class CivilianSectorsTest {
 
         for (type in types.values) {
             assertTrue(type.name, type.unique)
-            assertNotNull(type.name, type.storeDoubleChance)
-            assertNotNull(type.name, type.storeTripleChance)
-
             // Exactly one quest, offered by the start event so it's always
             // met, and no vanilla ones (Wild Space's own short quests aside,
             // in games that have them)
@@ -80,12 +76,12 @@ class CivilianSectorsTest {
 
     @Test
     fun testTheQuestsRewardsFitOnTheScreen() {
-        // The courier's two double or triple weapons, and a double or
-        // triple drone, if they're kept rather than weakening the Mainframe
+        // The courier's two weapons and a drone, if they're kept rather than
+        // weakening the Mainframe
         val delivery = events["XFTL_REMNANT_COURIER_DELIVERY"] as Event
         val kept = kept(delivery)
         assertEquals(
-            listOf("xftl_rand_combined_weapon", "xftl_rand_combined_weapon", "xftl_rand_combined_drone"),
+            listOf("xftl_rand_weapon", "xftl_rand_weapon", "xftl_rand_drone"),
             kept.blueprintRewards
         )
         assertEquals(null, kept.autoRewards)
@@ -108,13 +104,6 @@ class CivilianSectorsTest {
         }
 
         assertFalse((events["XFTL_QUIET_GARDEN"] as Event).givesQuest)
-
-
-        val loot = LootPool(blueprints, null)
-        val rand = Random(1)
-        val sizes = (0 until 300).map { loot.getCombinedWeapon(rand).combinedCount }
-        assertTrue(sizes.all { it in 2..3 })
-        assertTrue(3 in sizes)
     }
 
     companion object {

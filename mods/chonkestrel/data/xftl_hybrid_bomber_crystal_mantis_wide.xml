@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla crystal_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_CRYSTAL_MANTIS, 7 columns wider at column 1.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_CRYSTAL_MANTIS, 4 columns wider at column 1.
 -->
 <FTL>
-<img x="-67" y="-97" w="659" h="495"/>
+<img x="-67" y="-97" w="554" h="495"/>
 <offsets>
 	<cloak x="18" y="17"/>
 </offsets>
 <weaponMounts>
-	<mount x="372" y="130" rotate="false" mirror="true" slide="left" gib="2"/>
-	<mount x="522" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="439" y="80" rotate="false" mirror="true" slide="left" gib="2"/>
-	<mount x="574" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="163" y="198" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="224" y="198" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="285" y="198" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="267" y="130" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="417" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="334" y="80" rotate="false" mirror="true" slide="left" gib="2"/>
+	<mount x="469" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="137" y="198" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="172" y="198" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="207" y="198" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -23,13 +23,13 @@
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>46</x>
-		<y>132</y>
+		<y>53</y>
 	</gib1>
 	<gib2>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>329</x>
+		<x>277</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>329</x>
+		<x>277</x>
 		<y>247</y>
 	</gib4>
 </explosion>

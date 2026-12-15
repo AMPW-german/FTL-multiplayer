@@ -8,16 +8,8 @@ object LootDropGenerator {
         game.lootPool.getWeapon(rand)
     }
 
-    fun combinedWeaponGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
-        game.lootPool.getCombinedWeapon(rand)
-    }
-
     fun droneGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
         game.lootPool.getDrone(rand)
-    }
-
-    fun combinedDroneGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->
-        game.lootPool.getCombinedDrone(rand)
     }
 
     fun augmentGenerator(): RandomRewardItem = RandomRewardItem { game, rand, _, _ ->

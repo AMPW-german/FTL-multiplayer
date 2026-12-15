@@ -81,14 +81,7 @@
 			<ship load="ROCK_SHIP" hostile="true"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_ROCK_PREACHER_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ROCK_PREACHER_c4_text"/>
-			<autoReward level="MED">scrap_only</autoReward>
-		</event>
-	</choice>
-	<choice>
+		<choice>
 		<text id="event_XFTL_ROCK_PREACHER_c3_choice"/>
 		<event/>
 	</choice>

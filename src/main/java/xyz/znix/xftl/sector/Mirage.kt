@@ -69,8 +69,7 @@ object Mirage {
      * outside a mirage). The Mainframe's Mind disguises its weapons the same
      * way, wherever it is, unless there's a Slug aboard the player's ship,
      * who can tell what's real. It's picked from the beacon's seed, the ship and the
-     * weapon's slot, so it doesn't change during a fight. A double or triple
-     * weapon looks like another double or triple one (see [disguisesFor]).
+     * weapon's slot, so it doesn't change during a fight.
      */
     fun weaponDisguise(weapon: AbstractWeaponInstance): AbstractWeaponBlueprint? {
         val game = weapon.ship.sys
@@ -83,7 +82,7 @@ object Mirage {
         if (beacon.nebulaType != Beacon.EnvironmentType.MIRAGE && !mind)
             return null
 
-        val candidates = disguisesFor(weapon.type, disguises(game), game.blueprintManager)
+        val candidates = disguisesFor(weapon.type, disguises(game))
         if (candidates.isEmpty())
             return null
 
@@ -94,21 +93,11 @@ object Mirage {
 
     /**
      * The weapons a weapon of [type] can be disguised as, of the [weapons]
-     * that can turn up in the game: those of another kind. A double or
-     * triple weapon (see WeaponSizes) is disguised as another of the same
-     * size, made from one of them, so it's drawn with that one's image of
-     * its own, rather than a single weapon's drawn over again for each copy
-     * (which would show double or triple weapons that don't exist, such as
-     * a twin flak gun, as Advanced Edition's weapons aren't combined).
+     * that can turn up in the game: those of another kind.
      */
-    fun disguisesFor(
-        type: AbstractWeaponBlueprint, weapons: List<AbstractWeaponBlueprint>, blueprints: BlueprintManager
-    ): List<AbstractWeaponBlueprint> {
+    fun disguisesFor(type: AbstractWeaponBlueprint, weapons: List<AbstractWeaponBlueprint>): List<AbstractWeaponBlueprint> {
         val kind = weaponKind(type)
-        val others = weapons.filter { weaponKind(it) != kind }
-        if (!type.isCombined)
-            return others
-        return others.mapNotNull { WeaponSizes.combined(blueprints, it, type.combinedCount) }
+        return weapons.filter { weaponKind(it) != kind }
     }
 
     /**

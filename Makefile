@@ -1,4 +1,4 @@
-.PHONY: art run test debug rich randomize window icon release bulwarks web strange unhinged events
+.PHONY: art run test debug rich randomize window icon release web strange unhinged events
 
 # `ftl.dat`'s location: XFTL_DATAFILE if it's set, or else a copy (or a
 # link) in this directory, which git ignores
@@ -38,10 +38,8 @@ $(MOD_ORDER):
 # decides the order of their blocks in the mod's autoBlueprints.xml.append).
 # Every target that runs the game makes it first, if it's missing or a
 # script's changed since; `make art` makes it again regardless.
-# (wide_passages adds doors to the layouts of the four ship scripts, so it
-# comes after them.)
 ART = mods/chonkestrel/img/.generated
-ART_TOOLS = ship_variants hybrid_ships boss_ships weapon_sizes system_buttons drone_sizes door_sizes chonkestrel_art race_ships wide_passages hangar_art capital_art achievement_art skill_icons
+ART_TOOLS = ship_variants hybrid_ships boss_ships capital_art skill_icons
 $(ART): $(ART_TOOLS:%=tools/%.py)
 	$(MAKE) art
 
@@ -58,7 +56,7 @@ art:
 	$(ART_PYTHON) tools/make_art.py $(DATAFILE) cache/art.log $(ART_TOOLS)
 	touch $(ART)
 
-randomize debug rich run window icon bulwarks strange unhinged events: $(MOD_ORDER) $(ART)
+randomize debug rich run window icon strange unhinged events: $(MOD_ORDER) $(ART)
 
 randomize:
 	XFTL_DEBUG=1 XFTL_RANDOMIZE=1 $(RUNNER)
@@ -74,11 +72,6 @@ rich:
 run:
 	$(RUNNER)
 
-# The bulwarks' demo: a new debug game against a boss full of bulwarks, with
-# boarders turning up for them to go after (see doc/game/drone-sizes.md),
-# saved apart from the usual game
-bulwarks:
-	XFTL_DEBUG=1 XFTL_BULWARK_DEMO=1 $(PARAM1) XFTL_SAVE_DIR=$(abspath cache/bulwarks) ./gradlew run
 
 # The events viewer: a new debug game that plays an event list's events one
 # after another, with every blue option open, to read and try them (see

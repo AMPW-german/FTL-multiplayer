@@ -1274,17 +1274,17 @@ class JumpWindow(
     }
 
     private fun jumpTo(target: Beacon) {
-        jump(target)
+        val started = game.startPlayerJump {
+            // Advance the fleet pursuit *before* changing the beacon, since
+            // if we're in a nebula that slows down the fleet pursuit.
+            game.advanceFleet()
 
-        game.player.fuelCount -= game.player.fuelPerJump
-
-        // Advance the fleet pursuit *before* changing the beacon, since
-        // if we're in a nebula that slows down the fleet pursuit.
-        game.advanceFleet()
-
-        // Make sure we set the beacon after we've called the jump callback, so that the event
-        // dialogue window doesn't get closed by the callback.
-        game.currentBeacon = target
+            game.currentBeacon = target
+        }
+        if (started) {
+            game.player.fuelCount -= game.player.fuelPerJump
+            jump(target)
+        }
     }
 
     private fun waitOutOfFuel() {

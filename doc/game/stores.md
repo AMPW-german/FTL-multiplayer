@@ -12,15 +12,11 @@ them, but the rarer it is.
 | Things in each section | 6 (full) | 6 | 3 (half the shelf) | 1 or 2 |
 | Fuel, missiles and drone parts | all | three quarters | half | a quarter |
 | Rarer things likelier | no | no | yes | yes |
-| Double weapons (start to end of the game) | 3% to 15% | 10% to 30% | 25% to 50% | 50% |
-| Triple weapons | 1% | 2% | 5% | 30% |
 | Crew for hire (extra training) | none | one skill two levels on | two two levels on, one fully | two two levels on, three fully |
 
 - **Crew for hire** have every skill a level or so in further into the
   game (about level 3 of 5 by the end), and the extra training on top of
   that; see [skills.md](skills.md).
-- **Fuel** is for the player's ship's size: a store has twice as much for
-  the Chonkestrel, which takes two a jump, so as many jumps' worth.
 - **Hazardous sectors** are those whose every beacon has a hazard: the new
   nebula sectors, the Maw, the Gullet and the Belly.
 - **Stores in the sector:** the sector's store events are dropped at random
@@ -45,22 +41,13 @@ them, but the rarer it is.
   or the other, and neither replaces the other once it's in
   (`BuyableArtillery` and `Ship.findFreeSystemSlot`). A ship without a
   mount for it (most have none, see `Artillery.hardpoint`) fires it from
-  the room, with no gun drawn. It goes to six bars rather than vanilla's
-  four (150 and 300 scrap), each past four taking less off the charge: 20
-  seconds at four bars, 17 at five and 14 at six, for the Federation's
-  (`Artillery.COOLDOWN_FACTORS`). The enemies' stay at four.
+  the room, with no gun drawn. It stays at vanilla's four bars
+  (`Artillery.COOLDOWN_FACTORS`).
 - **Rarer things likelier:** each weapon, drone, augment and crew race is
   picked as likely as its rarity (1 to 5), rather than the commoner ones
   being likelier, as everywhere else.
-- **Double and triple weapons** go in place of the single one (see
-  doc/game/weapon-sizes.md). The chance of a double one rises through the game, by
-  how far through it the sector is. A sector can set its own chances
-  (`xftlStoreDoubleChance` and `xftlStoreTripleChance` in
-  sector_data.xml.append): the Chonkestrel mod's three act 2 civilian
-  sectors, the last free shipyards, have 35% double and 12% triple ones,
-  with the civilian stores' full shelves.
 - **Missiles:** there are more of them the further through the game the
-  sector is, twice as many by the end, for the double and triple weapons.
+  sector is, twice as many by the end.
 - **Crew for hire:** which of their skills they have learnt is random.
 - **Race augments:** the ones vanilla never sells (only events give them,
   their rarity is 0) can turn up in any store, as the rarest things
@@ -78,5 +65,3 @@ them, but the rarer it is.
   and boarding: taking two ships with Zoltan Shields in one fight gives
   one of their shields (`InGameState.zoltanShieldBoarded`).
 
-Rewards from events and fights aren't affected: a weapon in one is a double
-one 10% of the time.

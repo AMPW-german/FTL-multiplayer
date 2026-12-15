@@ -58,11 +58,11 @@ class Achievement(elem: Element) {
             achievements.values.filter { it.ship == shipName && it.goal != null }
 
         /**
-         * Every ship with achievements XFTL tracks, with them, in the
-         * order the file has them.
+         * Every ship with achievements, with them, in the order the file has
+         * them. Whether XFTL tracks one depends on its goal.
          */
         fun trackedByShip(): Map<String, List<Achievement>> =
-            achievements.values.filter { it.ship != null && it.goal != null }.groupBy { it.ship!! }
+            achievements.values.filter { it.ship != null }.groupBy { it.ship!! }
     }
 }
 

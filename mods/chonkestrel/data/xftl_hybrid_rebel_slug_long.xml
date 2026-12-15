@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rebel_long.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_REBEL_SLUG, 6 rows longer at row 7.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_REBEL_SLUG, 4 rows longer at row 7.
 -->
 <FTL>
 <img x="-66" y="-45" w="361" h="580"/>
@@ -13,7 +13,7 @@
 	<mount x="222" y="120" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="80" y="192" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="295" y="192" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="45" y="395" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="45" y="360" rotate="false" mirror="true" slide="left" gib="3"/>
 </weaponMounts>
 <explosion>
 	<gib1>

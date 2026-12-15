@@ -47,6 +47,14 @@ class CoopServerMainTest {
     }
 
     @Test
+    fun finalOptionIsAFlag() {
+        val parsed = parseOptions(
+            arrayOf("--bind", "127.0.0.1", "--port", "3035", "--build", "test", "--final"),
+        )
+        assertEquals("true", parsed["final"])
+    }
+
+    @Test
     fun unknownCapacityOptionIsRejected() {
         try {
             parseOptions(arrayOf("--bind", "127.0.0.1", "--port", "3035", "--build", "test", "--max-sessions"))

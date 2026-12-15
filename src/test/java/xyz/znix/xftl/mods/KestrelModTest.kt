@@ -3,7 +3,6 @@ package xyz.znix.xftl.mods
 import net.vhati.modmanager.core.ModUtilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.BlueprintManager
@@ -14,8 +13,6 @@ import xyz.znix.xftl.systems.Artillery
 import xyz.znix.xftl.systems.SystemBlueprint
 import xyz.znix.xftl.Translator
 import xyz.znix.xftl.VanillaDatafile
-import xyz.znix.xftl.hangar.EditableShip
-import xyz.znix.xftl.hangar.StartingCrew
 import xyz.znix.xftl.modding.SlipstreamDirectoryMod
 import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.sector.EventList
@@ -55,94 +52,6 @@ class KestrelModTest {
             ByteArrayInputStream(main), ByteArrayInputStream(append),
             "UTF-8", true, file, "$file.append"
         ).readBytes().toString(Charsets.UTF_8)
-    }
-
-    @Test
-    fun testChonkestrelStartingLoadout() {
-        val kestrel = SHIP_REGEX.findAll(patch("blueprints.xml"))
-            .single { it.groupValues[1] == CHONKESTREL }.groupValues[2]
-
-        // It's a ship of its own, picked by default
-        assertTrue(Regex("""layout="chonkestrel"\s+img="chonkestrel"""").containsMatchIn(kestrel))
-        assertTrue(Regex("""<xftlDefaultShip\s*/>""").containsMatchIn(kestrel))
-
-        // Two engines at two power each, a reactor of 16, one short of
-        // powering every system it starts with, and the medbay starting off
-        val engines = Regex("""<engines\s+power="(\d+)"[^>]*start="true"""").findAll(kestrel).toList()
-        assertEquals(listOf("2", "2"), engines.map { it.groupValues[1] })
-        assertTrue(Regex("""<maxPower\s+amount\s*=\s*"16"""").containsMatchIn(kestrel))
-        assertTrue(Regex("""<medbay\s[^>]*xftlStartOff="true"""").containsMatchIn(kestrel))
-
-        // It fights three vanilla ships at once
-        assertTrue(Regex("""<opponentShips>\s*3\s*</opponentShips>""").containsMatchIn(kestrel))
-        assertTrue(Regex("""<opponentShipsAtStart>\s*1\s*</opponentShipsAtStart>""").containsMatchIn(kestrel))
-
-        // Two sensors systems, one for each enemy ship, and room for a third
-        assertEquals(2, Regex("""<sensors\s[^>]*start="true"""").findAll(kestrel).count())
-        assertEquals(1, Regex("""<sensors\s[^>]*start="false"""").findAll(kestrel).count())
-
-        // Two shields systems, at two power each, from the start
-        val shields = Regex("""<shields\s+power="(\d+)"[^>]*start="true"""").findAll(kestrel).toList()
-        assertEquals(listOf("2", "2"), shields.map { it.groupValues[1] })
-
-        // Two oxygen systems from the start
-        assertEquals(2, Regex("""<oxygen\s[^>]*start="true"""").findAll(kestrel).count())
-
-        // Six crew, at the piloting, the shields, both weapons systems and
-        // both engines
-        val crewRooms = Regex("""<crewCount\s+amount="1"\s+class="human"\s+room="(\d+)"""").findAll(kestrel.substringBefore("<xftlDebug"))
-        assertEquals(listOf("0", "4", "18", "19", "13", "20"), crewRooms.map { it.groupValues[1] }.toList())
-
-        // The Kestrel's weapons in each weapons system, the Burst Laser
-        // first, with three power each, and twice its missiles
-        assertTrue(Regex("""<weaponList\s+count="4"\s+missiles="16"""").containsMatchIn(kestrel))
-        assertEquals(2, Regex("""<weapon\s+name="MISSILES_2_PLAYER"""").findAll(kestrel).count())
-        assertTrue(Regex("""<weapon\s+name="LASER_BURST_3"\s+slot="5"""").containsMatchIn(kestrel))
-        assertTrue(Regex("""<weapon\s+name="MISSILES_2_PLAYER"\s+slot="6"""").containsMatchIn(kestrel))
-        val weapons = Regex("""<weapons\s+power="(\d+)"[^>]*start="true"""").findAll(kestrel).toList()
-        assertEquals(listOf("3", "3"), weapons.map { it.groupValues[1] })
-    }
-
-    @Test
-    fun testChonkestrelLayout() {
-        val rooms = HashMap<Int, List<Int>>()
-        val doors = ArrayList<List<Int>>()
-        val lines = File(MOD_DIR, "data/chonkestrel.txt").readLines().map { it.trim() }
-        for ((i, line) in lines.withIndex()) {
-            when (line) {
-                "ROOM" -> rooms[lines[i + 1].toInt()] = lines.subList(i + 2, i + 6).map { it.toInt() }
-                "DOOR" -> doors += lines.subList(i + 1, i + 6).map { it.toInt() }
-            }
-        }
-
-        // The rooms are numbered in order, with no gaps
-        assertEquals((0 until rooms.size).toSet(), rooms.keys)
-
-        // No two rooms overlap
-        val cells = HashMap<Pair<Int, Int>, Int>()
-        for ((id, r) in rooms) {
-            val (x, y, w, h) = r
-            for (cx in x until x + w) for (cy in y until y + h) {
-                val other = cells.put(Pair(cx, cy), id)
-                assertEquals("Rooms $other and $id overlap at $cx,$cy", null, other)
-            }
-        }
-
-        // Every door is between the rooms it says it is (or a room and space)
-        for ((x, y, a, b, vertical) in doors) {
-            val sides = when (vertical) {
-                1 -> listOf(cells[Pair(x - 1, y)], cells[Pair(x, y)])
-                else -> listOf(cells[Pair(x, y - 1)], cells[Pair(x, y)])
-            }.map { it ?: -1 }
-            assertEquals("Door at $x,$y", setOf(a, b), sides.toSet())
-        }
-
-        // The split mind control rooms, with the third sensors above the top
-        // one and the doors below the bottom one
-        assertEquals(listOf(4, 3, 2, 1), rooms[9])
-        assertEquals(listOf(4, 6, 2, 1), rooms[21])
-        assertEquals(listOf(4, 2, 2, 1), rooms[26])
-        assertEquals(listOf(4, 7, 2, 1), rooms[27])
     }
 
     @Test
@@ -315,18 +224,18 @@ class KestrelModTest {
         val blueprints = patchedShipSizes("blueprints.xml")
         val bosses = patchedShipSizes("bosses.xml")
 
-        // The Chonkestrel and every version of the flagship are size two,
-        // and the vanilla Kestrel is left alone.
-        assertEquals(2, blueprints[CHONKESTREL])
+        // The vanilla Kestrel is left alone; the big player ships are gone.
         assertEquals(1, blueprints["PLAYER_SHIP_HARD"])
+        assertTrue(blueprints.keys.none { it.startsWith("PLAYER_SHIP_XFTL_") || it.startsWith("PLAYER_SHIP_CHONKESTREL") })
+
+        // Every version of the flagship is size two.
         val flagships = (blueprints + bosses).filterKeys { it.startsWith("BOSS_") }
         assertEquals(23, flagships.size)
         assertTrue(flagships.toString(), flagships.values.all { it == 2 })
 
         // The bigger versions of the vanilla ships are size two, the bosses
-        // (see doc/game/bosses.md) size three, the Mainframe's phases (see
-        // doc/game/mainframe.md) size four, and the rest of the enemy ships
-        // are vanilla-sized
+        // size three, the Mainframe's phases size four, and the rest of the
+        // enemy ships are vanilla-sized.
         val auto = patchedShipSizes("autoBlueprints.xml")
         val bigger = auto.keys.filter { it.endsWith("_LONG") || it.endsWith("_WIDE") }.toSet()
         assertTrue(bigger.size >= 19)
@@ -342,115 +251,12 @@ class KestrelModTest {
             colossal.keys
         )
         assertTrue(colossal.all { (name, size) -> size == if (name.startsWith("XFTL_BOSS_MAINFRAME")) 4 else 3 })
-        // (and the race ships and the Chonk-Tail, see doc/game/race-ships.md,
-        // size two, as the Chonkestrel)
-        val raceShips = auto.filterKeys { it in RACE_SHIPS }
-        assertEquals(RACE_SHIPS.keys, raceShips.keys)
-        assertTrue(raceShips.values.all { it == 2 })
-        assertTrue(auto.filterKeys { it !in bigger && it !in colossal && it !in RACE_SHIPS }.values.all { it == 1 })
+        assertTrue(auto.filterKeys { it !in bigger && it !in colossal }.values.all { it == 1 })
 
-        // Everything else is still vanilla-sized
-        val others = blueprints.filterKeys { !it.startsWith("BOSS_") && it != CHONKESTREL && it !in bigger }
+        // Everything else is still vanilla-sized.
+        val others = blueprints.filterKeys { !it.startsWith("BOSS_") && it !in bigger }
         assertTrue(others.isNotEmpty())
         assertTrue(others.filterValues { it != 1 }.toString(), others.values.all { it == 1 })
-    }
-
-    @Test
-    fun testRaceShips() {
-        val modded = Datafile(df, listOf(SlipstreamDirectoryMod(MOD_DIR.toPath())))
-        val blueprints = BlueprintManager(modded, true)
-        val vanilla = BlueprintManager(Datafile(df, emptyList()), true)
-
-        // The Chonkestrel is still the default ship
-        assertEquals(CHONKESTREL, blueprints.defaultPlayerShip)
-
-        for ((name, emphasis) in RACE_SHIPS) {
-            val ship = blueprints.getShip(name)
-            assertEquals(name, 2, ship.shipSize)
-            assertTrue(name, ship.isPlayerShip)
-            assertEquals(name, 3, ship.opponentShips)
-
-            // Its race's systems, as many of each as it should have (counting
-            // the ones it can buy, too)
-            val counts = ship.systems.groupingBy { it.systemName }.eachCount()
-            for ((system, count) in emphasis)
-                assertEquals("$name $system", count, counts[system] ?: 0)
-            assertTrue("$name: ${ship.systems.size}", ship.maxSystems <= ship.systems.size)
-
-            // Its weapons systems share its weapon slots, which it has mounts for
-            assertTrue(name, ship.hardpoints.size >= ship.weaponSlots!!)
-            val weaponSystems = counts["weapons"] ?: 0
-            assertTrue(name, weaponSystems >= 2 && ship.initialWeapons.size <= ship.weaponSlots!!)
-
-            // Its artillery systems (the Federation's) each fire an
-            // Artillery Beam from a mount of their own, after the weapon
-            // slots' (see Artillery.hardpoint), which doesn't slide out (the
-            // Type C's own room has vanilla's Type C beam, ARTILLERY_FED_C)
-            val artillery = ship.systems.filter { it.systemName == "artillery" }
-            assertTrue(name, artillery.all { it.weapon == "ARTILLERY_FED" || it.weapon == "ARTILLERY_FED_C" })
-            assertEquals(name, ship.weaponSlots!! + artillery.size, ship.hardpoints.size)
-            assertTrue(name, ship.hardpoints.drop(ship.weaponSlots!!).all { it.slide == null })
-
-            // Its crew start in rooms it has (the Chonkvortex has only
-            // three, as its drones do the work)
-            assertTrue(name, ship.initialCrew.all { it.room != null && it.room in ship.rooms.indices })
-            assertTrue(name, ship.initialCrew.sumOf { it.amount } in 3..ship.maxCrew)
-
-            // It's in the hangar: a player ship that isn't vanilla's, with
-            // a miniature (the ship list skips ships without one)
-            assertTrue(name, vanilla.getOrNull(name) == null)
-            assertTrue(name, File(MOD_DIR, "img/customizeUI/miniship_${ship.img}.png").isFile)
-            assertTrue(name, File(MOD_DIR, "data/${ship.layout}.txt").isFile)
-        }
-
-        // Each big ship names the vanilla player ship it was made from (the
-        // hangar's Normal and Chonky buttons switch between them), a
-        // different one each, with the same layout letter
-        val bigShips = listOf(CHONKESTREL) + RACE_SHIPS.keys
-        for (name in bigShips) {
-            val vanillaShip = blueprints.getShip(name).vanillaShip
-            assertNotNull(name, vanillaShip)
-            val original = vanilla.getOrNull(vanillaShip!!) as? LazyShipBlueprint
-            assertNotNull("$name: $vanillaShip", original)
-            assertTrue(name, original!!.name.startsWith("PLAYER_SHIP_") && original.shipSize == 1)
-            assertEquals(name, name.endsWith("_2"), vanillaShip.endsWith("_2"))
-            assertEquals(name, name.endsWith("_3"), vanillaShip.endsWith("_3"))
-            assertEquals(name, (blueprints[name] as LazyShipBlueprint).vanillaShip, vanillaShip)
-        }
-        assertEquals("PLAYER_SHIP_HARD", blueprints.getShip(CHONKESTREL).vanillaShip)
-        assertEquals(bigShips.size, bigShips.map { blueprints.getShip(it).vanillaShip }.toSet().size)
-
-        // Each Type B and C is named after its Type A, with _2 or _3 on the
-        // end, which is how the hangar pairs them up, and is made from a
-        // different ship
-        for (name in RACE_SHIPS.keys.filter { it.endsWith("_2") || it.endsWith("_3") }) {
-            val typeA = name.removeSuffix("_2").removeSuffix("_3")
-            assertTrue(name, typeA == CHONKESTREL || typeA in RACE_SHIPS)
-            assertTrue(name, blueprints.getShip(name).layout != blueprints.getShip(typeA).layout)
-        }
-
-        // The races with a vanilla Type C have a big one, made from it; the
-        // Lanius and the Crystals have none
-        assertEquals(
-            setOf("CHONKESTREL", "ENGI", "ZOLTAN", "FED", "SLUG", "MANTIS", "ROCK", "STEALTH"),
-            RACE_SHIPS.keys.filter { it.endsWith("_3") }
-                .map { it.removePrefix("PLAYER_SHIP_").removePrefix("XFTL_").removeSuffix("_3") }.toSet()
-        )
-
-        // The Chonk-Tail is doubled like the Chonkestrel: human crew mostly,
-        // and two weapons systems of four Basic Lasers each, as the Red-Tail's
-        val chonkTail = blueprints.getShip("PLAYER_SHIP_CHONKESTREL_2")
-        assertTrue(chonkTail.initialCrew.filter { it.race == "human" }.sumOf { it.amount } >= 6)
-        assertEquals(List(8) { "LASER_BURST_1" }, chonkTail.initialWeapons)
-
-        // The Stealth cruisers start with no shields, as vanilla's do, but
-        // can buy them, and with both their cloaking systems
-        for (name in listOf("PLAYER_SHIP_XFTL_STEALTH", "PLAYER_SHIP_XFTL_STEALTH_2", "PLAYER_SHIP_XFTL_STEALTH_3")) {
-            val systems = blueprints.getShip(name).systems
-            val shields = systems.filter { it.systemName == "shields" }
-            assertTrue(name, shields.isNotEmpty() && shields.none { it.availableByDefault })
-            assertTrue(name, systems.filter { it.systemName == "cloaking" }.all { it.availableByDefault })
-        }
     }
 
     @Test
@@ -466,27 +272,6 @@ class KestrelModTest {
         val artillery = modded["artillery"] as SystemBlueprint
         assertEquals(Artillery.COOLDOWN_FACTORS.size, artillery.maxPower)
         assertEquals(artillery.maxPower - 1, artillery.upgradeCost.size)
-    }
-
-    @Test
-    fun testChonkestrelHasItsOwnFiles() {
-        // Its layout and images are new files, rather than replacing the Kestrel's
-        for (file in listOf("data/chonkestrel.txt", "data/chonkestrel.xml")) {
-            assertTrue(file, File(MOD_DIR, file).isFile)
-        }
-        for (image in listOf("base", "floor", "cloak", "shields1", "gib1", "gib2", "gib3", "gib4", "gib5", "gib6")) {
-            assertTrue(image, File(MOD_DIR, "img/ship/chonkestrel_$image.png").isFile)
-        }
-        // The rooms bigger than vanilla's have their own images
-        for (image in listOf("room_medbay_big", "room_pilot_tall", "room_cloaking_wide")) {
-            assertTrue(image, File(MOD_DIR, "img/ship/interior/$image.png").isFile)
-        }
-
-        // The hangar's ship list skips ships without a miniature
-        assertTrue(File(MOD_DIR, "img/customizeUI/miniship_chonkestrel.png").isFile)
-
-        val kestrelFiles = MOD_DIR.walk().filter { it.isFile && it.name.startsWith("kestral") }.toList()
-        assertEquals(emptyList<File>(), kestrelFiles)
     }
 
     @Test
@@ -510,26 +295,6 @@ class KestrelModTest {
     }
 
     @Test
-    fun testTheStartingCrewManTheSystems() {
-        // Every big ship's starting crew start at its consoles, one to each
-        // (as the hangar shows them, see StartingCrew), but for the Mantis
-        // A and C's boarders, more than they have consoles for, who wait on
-        // a teleporter pad
-        val modded = Datafile(df, listOf(SlipstreamDirectoryMod(MOD_DIR.toPath())))
-        val blueprints = BlueprintManager(modded, true)
-        val waiting = mapOf("PLAYER_SHIP_XFTL_MANTIS" to 2, "PLAYER_SHIP_XFTL_MANTIS_3" to 1)
-        for (name in listOf(CHONKESTREL) + RACE_SHIPS.keys) {
-            val blueprint = blueprints.getShip(name)
-            val ship = EditableShip.fromBlueprint(blueprint)
-            val spots = StartingCrew.spots(blueprint, ship)
-            assertEquals(name, blueprint.initialCrew.sumOf { it.amount }, spots.size)
-            val idle = spots.filter { it.facing == null }
-            assertEquals("$name: ${idle.map { "${it.race} in room ${it.room}" }}", waiting[name] ?: 0, idle.size)
-            assertTrue(name, idle.all { ship.rooms[it.room].system?.type == "teleporter" })
-        }
-    }
-
-    @Test
     fun testCampaignSectors() {
         // Load the game's data with the mod, as the game does
         val modded = Datafile(df, listOf(SlipstreamDirectoryMod(MOD_DIR.toPath())))
@@ -537,8 +302,8 @@ class KestrelModTest {
         val translator = Translator(modded, "en")
         val events = EventManager(modded, translator, blueprints)
 
-        // The main menu's New Game (and XFTL_SKIP_MENU) starts with the Chonkestrel
-        assertEquals(CHONKESTREL, blueprints.defaultPlayerShip)
+        // The main menu's New Game (and XFTL_SKIP_MENU) starts with vanilla's Kestrel
+        assertEquals("PLAYER_SHIP_HARD", blueprints.defaultPlayerShip)
         assertEquals("PLAYER_SHIP_HARD", BlueprintManager(df.let { Datafile(it, emptyList()) }, true).defaultPlayerShip)
 
         val campaign = listOf(
@@ -652,26 +417,8 @@ class KestrelModTest {
         }
         campaignEvents.forEach { visit(events[it]) }
 
-        // The big ship events only appear for big ships, more in act 2
-        val map = GameMap(modded, events, true, Random(0))
-        val bigLists = setOf("XFTL_BIG_CIVILIAN", "XFTL_BIG_HOSTILE", "XFTL_BIG_NEBULA")
-        fun bigEvents(column: Int, size: Int) = map.sectors[column]
-            .flatMap { map.eventsFor(it, size) }.filter { it.name in bigLists }
-        assertEquals(emptyList<Any>(), (1 until GameMap.SECTOR_COUNT - 1).flatMap { bigEvents(it, 1) })
-        assertTrue((1 until GameMap.SECTOR_COUNT - 1).all { bigEvents(it, 2).isNotEmpty() })
-        if (GameMap.SECTOR_COUNT >= GameMap.MIN_SECTORS_FOR_ACTS) {
-            val actOneMax = bigEvents(1, 2).maxOf { it.count.last }
-            val actTwoMax = bigEvents(GameMap.SECTOR_COUNT - 2, 2).maxOf { it.count.last }
-            assertTrue(actOneMax < actTwoMax)
-        }
-        assertTrue(campaignEvents.count { it.startsWith("XFTL_BIG_") } >= 25)
-
-        // There aren't any size two hostile ships yet, so the battle groups
-        // are vanilla ships
-        val chonkestrel = blueprints.getShip(CHONKESTREL)
-        val group = events.getShip("XFTL_REBEL_BATTLEGROUP")
-        assertTrue(group.bigBlueprint!!.list().isEmpty())
-        assertSame(group.autoBlueprint, group.blueprintFor(chonkestrel))
+        // The events that were written for big player ships are gone.
+        assertTrue(campaignEvents.none { it.startsWith("XFTL_BIG_") })
 
         // The new sectors have names
         assertEquals("The Blockade Line", translator["sectorname_XFTL_BLOCKADE"])
@@ -694,45 +441,6 @@ class KestrelModTest {
         )
 
         private val MOD_DIR = File("mods/chonkestrel")
-        private const val CHONKESTREL = "PLAYER_SHIP_CHONKESTREL"
-
-        // The race ships (see tools/race_ships.py), and the Chonkestrel's
-        // Type B, with how many of their race's favourite systems each has
-        private val RACE_SHIPS = mapOf(
-            "PLAYER_SHIP_XFTL_ENGI" to mapOf("drones" to 3),
-            "PLAYER_SHIP_XFTL_ZOLTAN" to mapOf("shields" to 3),
-            "PLAYER_SHIP_XFTL_MANTIS" to mapOf("teleporter" to 2, "medbay" to 2),
-            "PLAYER_SHIP_XFTL_SLUG" to mapOf("sensors" to 2, "hacking" to 2, "mind" to 2),
-            "PLAYER_SHIP_XFTL_ROCK" to mapOf("weapons" to 3),
-            "PLAYER_SHIP_XFTL_LANIUS" to mapOf("oxygen" to 0, "battery" to 2, "hacking" to 2, "teleporter" to 1),
-            "PLAYER_SHIP_XFTL_CRYSTAL" to mapOf("cloaking" to 2),
-            // (and their Type B versions, from the vanilla Type B ships)
-            "PLAYER_SHIP_CHONKESTREL_2" to mapOf("weapons" to 2, "shields" to 2, "engines" to 2, "oxygen" to 2, "sensors" to 2),
-            "PLAYER_SHIP_XFTL_ENGI_2" to mapOf("drones" to 3),
-            "PLAYER_SHIP_XFTL_ZOLTAN_2" to mapOf("shields" to 3),
-            "PLAYER_SHIP_XFTL_MANTIS_2" to mapOf("teleporter" to 2, "medbay" to 2, "drones" to 2),
-            "PLAYER_SHIP_XFTL_SLUG_2" to mapOf("sensors" to 2, "hacking" to 2, "mind" to 2),
-            "PLAYER_SHIP_XFTL_ROCK_2" to mapOf("weapons" to 3),
-            "PLAYER_SHIP_XFTL_LANIUS_2" to mapOf("oxygen" to 0, "battery" to 2, "hacking" to 2, "teleporter" to 1),
-            "PLAYER_SHIP_XFTL_CRYSTAL_2" to mapOf("cloaking" to 2),
-            // (and the Federation's, with two Artillery Beams each)
-            "PLAYER_SHIP_XFTL_FED" to mapOf("artillery" to 2),
-            "PLAYER_SHIP_XFTL_FED_2" to mapOf("artillery" to 2),
-            // (and the Stealth cruisers', with two cloaking systems each)
-            "PLAYER_SHIP_XFTL_STEALTH" to mapOf("cloaking" to 2),
-            "PLAYER_SHIP_XFTL_STEALTH_2" to mapOf("cloaking" to 2),
-            // (and the Type C versions, from the vanilla Type C ships, for
-            // the races that have one)
-            "PLAYER_SHIP_CHONKESTREL_3" to mapOf("weapons" to 2, "shields" to 2, "engines" to 2, "oxygen" to 2, "sensors" to 2),
-            "PLAYER_SHIP_XFTL_ENGI_3" to mapOf("drones" to 3),
-            "PLAYER_SHIP_XFTL_ZOLTAN_3" to mapOf("shields" to 3, "battery" to 2),
-            "PLAYER_SHIP_XFTL_FED_3" to mapOf("artillery" to 2),
-            "PLAYER_SHIP_XFTL_SLUG_3" to mapOf("sensors" to 2, "hacking" to 2, "mind" to 2),
-            "PLAYER_SHIP_XFTL_MANTIS_3" to mapOf("teleporter" to 2, "medbay" to 2),
-            "PLAYER_SHIP_XFTL_ROCK_3" to mapOf("weapons" to 3),
-            "PLAYER_SHIP_XFTL_STEALTH_3" to mapOf("cloaking" to 2),
-        )
-
         private val SHIP_REGEX = Regex("""<shipBlueprint\s+name="([^"]+)"(.*?)</shipBlueprint>""", RegexOption.DOT_MATCHES_ALL)
         private val SIZE_REGEX = Regex("""<shipSize>\s*(\d+)\s*</shipSize>""")
     }

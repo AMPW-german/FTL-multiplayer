@@ -18,7 +18,6 @@ import xyz.znix.xftl.Utils;
 import xyz.znix.xftl.XftlDebug;
 import xyz.znix.xftl.devutil.DebugConsole;
 import xyz.znix.xftl.devutil.IconDirector;
-import xyz.znix.xftl.devutil.BulwarkDemo;
 import xyz.znix.xftl.devutil.EventsDemo;
 import xyz.znix.xftl.devutil.ScreenshotDirector;
 import xyz.znix.xftl.devutil.AutoplayDirector;
@@ -190,9 +189,8 @@ public class MainGame implements Game {
         } else if (XftlDebug.INSTANCE.getSkipMenu()) {
             // Skip the main menu: continue the saved game if there is one, or
             // start with the ship the hangar would pick by default (always a
-            // new one for the bulwarks' demo and the events viewer)
-            if (XftlDebug.INSTANCE.getBulwarkDemo() || XftlDebug.INSTANCE.getEventsDemo() != null
-                    || !continueSavedGame()) {
+            // new one for the events viewer)
+            if (XftlDebug.INSTANCE.getEventsDemo() != null || !continueSavedGame()) {
                 startDefaultNewGame();
             }
 
@@ -202,8 +200,6 @@ public class MainGame implements Game {
             VideoDirector.install(this, gc);
             // and XFTL_AUTOPLAY plays it by itself, to find crashes
             AutoplayDirector.install(this, gc);
-            // XFTL_BULWARK_DEMO fights a boss full of bulwarks
-            BulwarkDemo.install(this, gc);
             // XFTL_EVENTS_DEMO plays an event list's events, one by one
             EventsDemo.install(this, gc);
         } else if (commandLineArgs.debugLoad != null) {
@@ -349,7 +345,7 @@ public class MainGame implements Game {
 
     /**
      * Start a new game with the ship the hangar would pick by default (the
-     * Chonkestrel, with the mod), on normal.
+     * hangar would pick), on normal.
      */
     public void startDefaultNewGame() {
         newGameWildSpace = WildSpace.OFF;

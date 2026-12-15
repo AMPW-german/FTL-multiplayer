@@ -964,9 +964,7 @@ def ensure_drones_systems(bp, rooms, drones, long_ship=False):
         used = {int(elem.get("room")) for elem in systems}
         free = [rid for rid in rooms if rid not in used]
         if free and not (long_ship and len(systems) >= variants.MAX_LONG_SYSTEMS):
-            # (the biggest, but not a hold, if there's another: the bulwarks
-            # stand in that, see variants.with_hold)
-            room = max(free, key=lambda rid: (not variants.is_hold(rooms[rid]), rooms[rid][2] * rooms[rid][3]))
+            room = max(free, key=lambda rid: rooms[rid][2] * rooms[rid][3])
         else:
             counts = {}
             for elem in systems:
@@ -988,8 +986,7 @@ def ensure_drones_systems(bp, rooms, drones, long_ship=False):
 def ensure_doors_system(bp, rooms, long_ship=False):
     """
     Give a hybrid without a doors system a place for one, if it has a room
-    without a system to spare (the smallest, and never its hold, see
-    variants.with_hold), and on a long ship, if its window has room for the
+    without a system to spare (the smallest), and on a long ship, if its window has room for the
     icon: it's optional (start="false"), and the later enemies always get
     it (see ShipGenerator.lateDoors), to keep the player's boarders out.
     """
@@ -999,7 +996,7 @@ def ensure_doors_system(bp, rooms, long_ship=False):
     if long_ship and len(systems) >= variants.MAX_LONG_SYSTEMS:
         return
     used = {int(elem.get("room")) for elem in systems}
-    free = [rid for rid in rooms if rid not in used and not variants.is_hold(rooms[rid])]
+    free = [rid for rid in rooms if rid not in used]
     if not free:
         return
     room = min(free, key=lambda rid: rooms[rid][2] * rooms[rid][3])
@@ -1034,7 +1031,7 @@ def set_control_drones(bp, drones):
 
 
 def bigger_hybrid(front, back, name, prefix, layout, hull, cloak, origin, cloak_offset, mounts, bp, shape,
-                  seam, write=True, hold=True):
+                  seam, write=True):
     """
     The long or wide version of a hybrid, made as ship_variants makes the
     automatic versions of the vanilla ships (see auto_config_for), with both
@@ -1052,9 +1049,6 @@ def bigger_hybrid(front, back, name, prefix, layout, hull, cloak, origin, cloak_
                   hull=variants.HULL[SHAPE_MOUNTS[prefix][0]], avoid_dark=True,
                   avoid_rows=(seam - SEAM_AVOID, seam + SEAM_AVOID))
     config = variants.auto_config_for(hull, bp, name, layout, origin, shape, config)
-    if hold:
-        config = variants.with_hold(config, shape)
-
     axis = "y" if shape == "long" else "x"
     a = 1 if axis == "y" else 0
     cut, add = config["cut"], config["add"]
@@ -1142,13 +1136,7 @@ def make(parts, hybrid, write=True, prefix="XFTL_HYBRID_"):
         args = (front, back, name, prefix, layout, hull, cloak, origin, cloak_offset,
                 mounts, bp, shape, front.origin[1] + hybrid[2] * ROOM)
         try:
-            try:
-                entries.append(bigger_hybrid(*args))
-            except variants.TooTall:
-                # (a long one its hold would make too tall for its window
-                # goes without, see variants.with_hold)
-                print("  %s %s: without a hold, as it'd be too tall" % (name, shape))
-                entries.append(bigger_hybrid(*args, hold=False))
+            entries.append(bigger_hybrid(*args))
         except (AssertionError, variants.TooTall) as error:
             print("  No %s version of %s: %s" % (shape, name, error))
     return name, entries

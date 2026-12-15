@@ -32,9 +32,6 @@
 
     <text name="xftl_edit_ship">SCHIFF ÄNDERN</text>
     <text name="xftl_clear_edit_ship">VERWERFEN</text>
-    <text name="xftl_hangar_type">TYP</text>
-    <text name="xftl_hangar_normal">NORMAL</text>
-    <text name="xftl_hangar_chonky">CHONKY</text>
     <text name="xftl_options_display">Anzeige einstellen</text>
     <text name="xftl_button_back">ZURÜCK</text>
     <text name="xftl_button_reset">LÖSCHEN</text>
@@ -133,17 +130,8 @@
     <text name="xftl_reward_drones">\1 Drohnenteile</text>
     <text name="xftl_reward_nothing">nichts</text>
     <text name="xftl_max_piercing">Max. Durchdringung: \1</text>
-    <text name="xftl_weapon_combined">\1 in einer: feuert auf bis zu \1 Feindschiffe zugleich</text>
-    <text name="xftl_weapon_combined_beam">\1 in einer: ein langer Strahl durch bis zu \1 Feindschiffe</text>
-    <text name="xftl_weapon_title_x2">Doppel-\1</text>
-    <text name="xftl_weapon_title_x3">Dreifach-\1</text>
-    <text name="xftl_weapon_short_x2">\1 (x2)</text>
-    <text name="xftl_weapon_short_x3">\1 (x3)</text>
     <text name="xftl_level_manned">Bemannt</text>
-    <text name="xftl_artillery_5">17 Sekunden Abklingzeit, 2 Schiffe</text>
-    <text name="xftl_artillery_6">14 Sekunden Abklingzeit, 3 Schiffe</text>
     <text name="xftl_crew_killed">CREW GETÖTET</text>
-    <text name="xftl_mind_duration">Dauert \1 Sekunden</text>
     <text name="xftl_fleet_surrender">Ihr Kapitän spricht für die ganze Gruppe: Wenn du annimmst, ziehen sich auch die anderen Schiffe zurück.</text>
     <text name="xftl_fleet_reward_single">Das feindliche Schiff ist erledigt. Du birgst, was von ihm übrig ist.</text>
     <text name="xftl_hotkeys_crew_group">CREW-STEUERUNG</text>

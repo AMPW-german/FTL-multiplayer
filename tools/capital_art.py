@@ -16,7 +16,7 @@ fighting to get in, most of all near its torn edge: by the Mainframe it's
 whole. Where there's no hangar, the picture's transparent, so the space
 behind it shows.
 
-The hangar's the one the ship selection screen has (hangar_art.background),
+The hangar's the ship selection screen's, widened,
 the ships parked in it and all. Each column has VARIANTS pictures, so two
 beacons in the same column don't look alike (the beacon picks one, see
 xftlColumnBackdropVariants on the FINAL sector in sector_data.xml.append,
@@ -30,10 +30,18 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from hangar_art import background
-from ship_variants import MOD, Dat
+from ship_variants import MOD, Dat, insert
 
 OUT = MOD / "img" / "stars" / "xftl_capital_%d_%d.png"
+HANGAR_SOURCE = "img/customizeUI/custom_background.png"
+
+# Where the hangar's background is stretched, and by how much, to 1920x1080
+HANGAR_COLUMN = 923
+HANGAR_COLUMNS = 640
+HANGAR_ROW = 249
+HANGAR_LEFT_ROW = 175
+HANGAR_ROWS = 360
+HANGAR_LEFT_STRIP = 262
 
 # The map's columns (Sector.GRID_SIZE.x), and the pictures for each
 COLUMNS = 9
@@ -64,6 +72,19 @@ RIB_LIGHT = (96, 90, 82, 255)
 RIB_END = (36, 32, 30, 255)
 DEBRIS = (70, 66, 60, 255)
 DEBRIS_LIGHT = (120, 112, 100, 255)
+
+
+def background(dat):
+    """The capital hangar's background: vanilla's ship-selection hangar, widened."""
+    vanilla = dat.image(HANGAR_SOURCE).convert("RGBA")
+    wide = insert(vanilla, "x", HANGAR_COLUMN, HANGAR_COLUMNS, HANGAR_COLUMN - 1)
+    w, h = wide.size
+    left = insert(wide.crop((0, 0, HANGAR_LEFT_STRIP, h)), "y", HANGAR_LEFT_ROW, HANGAR_ROWS, HANGAR_LEFT_ROW - 1)
+    rest = insert(wide.crop((HANGAR_LEFT_STRIP, 0, w, h)), "y", HANGAR_ROW, HANGAR_ROWS, HANGAR_ROW - 1)
+    out = Image.new("RGBA", (w, h + HANGAR_ROWS))
+    out.paste(left, (0, 0))
+    out.paste(rest, (HANGAR_LEFT_STRIP, 0))
+    return out
 
 
 def noise1d(rng, n, octaves):

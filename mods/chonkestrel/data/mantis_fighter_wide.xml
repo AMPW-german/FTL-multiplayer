@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla mantis_fighter.xml
-    (copyright (c) 2012 by Subset Games). 7 columns wider at column 4.
+    (copyright (c) 2012 by Subset Games). 4 columns wider at column 4.
 -->
 <FTL>
-<img x="-36" y="-105" w="596" h="316"/>
+<img x="-36" y="-105" w="491" h="316"/>
 <offsets>
 	<cloak x="19" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="47" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="549" y="120" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="444" y="120" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="147" y="80" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="450" y="80" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="257" y="43" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="339" y="43" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="345" y="80" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="222" y="43" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="269" y="43" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -28,7 +28,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>298</x>
+		<x>245</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>298</x>
+		<x>245</x>
 		<y>158</y>
 	</gib4>
 </explosion>

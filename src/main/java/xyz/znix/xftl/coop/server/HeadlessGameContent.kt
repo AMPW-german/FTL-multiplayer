@@ -3,6 +3,7 @@ package xyz.znix.xftl.coop.server
 import org.jdom2.input.SAXBuilder
 import xyz.znix.xftl.Datafile
 import xyz.znix.xftl.LazyShipBlueprint
+import xyz.znix.xftl.Ship
 import xyz.znix.xftl.Translator
 import xyz.znix.xftl.VanillaDatafile
 import xyz.znix.xftl.coop.protocol.CoopDifficulty
@@ -16,6 +17,7 @@ import xyz.znix.xftl.game.ShipFamily
 import xyz.znix.xftl.game.SilentSoundManager
 import xyz.znix.xftl.sector.EventManager
 import xyz.znix.xftl.shipgen.ShipGenerator
+import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import java.nio.file.Path
 import java.security.MessageDigest
 
@@ -35,12 +37,13 @@ class HeadlessGameContent private constructor(
 
     val defaultPlayerShipBlueprintId: String get() = content.blueprintManager.defaultPlayerShip
 
-    fun createBattleRuntime(gameId: String, seatCount: Int): HeadlessBattleRuntime {
+    fun createBattleRuntime(gameId: String, seatCount: Int, finalRun: Boolean = false): HeadlessBattleRuntime {
         require(seatCount in 2..3)
         return createFleetRuntime(
             gameId,
             (1..seatCount).map { CoopSeatLoadout(it, defaultPlayerShipBlueprintId) },
             Difficulty.NORMAL,
+            finalRun,
         )
     }
 
@@ -48,6 +51,7 @@ class HeadlessGameContent private constructor(
         gameId: String,
         seats: List<CoopSeatLoadout>,
         difficulty: Difficulty = Difficulty.NORMAL,
+        finalRun: Boolean = false,
     ): HeadlessBattleRuntime {
         require(gameId.isNotBlank())
         require(seats.size in 2..3)
@@ -60,27 +64,63 @@ class HeadlessGameContent private constructor(
             content,
             orderedSeats.first { it.seatId == 1 }.shipBlueprintId,
             difficulty,
+            finalRun,
         )
         val seatShips = linkedMapOf(1 to state.player)
         orderedSeats.drop(1).forEach { seat ->
             seatShips[seat.seatId] = state.addHeadlessCoopAlly(seat.seatId, seat.shipBlueprintId)
         }
+        if (finalRun) {
+            seatShips.values.forEach(::applyFinalRunLoadout)
+            guaranteeFinalRunStores(state)
+        }
         return HeadlessBattleRuntime(state, seatShips = seatShips)
     }
 
-    fun coopRuntimeFactory(): CoopRuntimeFactory = object : CoopRuntimeFactory {
+    private fun guaranteeFinalRunStores(state: InGameState) {
+        val sector = state.currentBeacon.sector
+        val missingStores = FINAL_RUN_STORE_COUNT - sector.beacons.count { it.hasStore }
+        if (missingStores <= 0)
+            return
+
+        val eligible = sector.beacons.filter { !it.hasStore && !it.isExit }
+        val safe = eligible.filter {
+            !it.isDangerous && it.event.loadShipName == null && it.event.boarderRace == null
+        }
+        val rest = eligible - safe.toSet()
+        (safe.shuffled() + rest.shuffled()).take(missingStores).forEach { it.hasStore = true }
+    }
+
+    private fun applyFinalRunLoadout(ship: Ship) {
+        val weapons = listOf("LASER_CHAINGUN_2", "SHOTGUN", "SHOTGUN").map { id ->
+            content.blueprintManager[id] as? AbstractWeaponBlueprint
+                ?: error("Final-run weapon '$id' is missing or not a weapon")
+        }
+        val weaponSlots = ship.weaponSlots ?: ship.hardpoints.size
+        for (slot in 0 until weaponSlots) {
+            ship.hardpoints[slot].weapon = null
+        }
+        weapons.forEach { weapon ->
+            check(ship.addBlueprint(weapon, false)) {
+                "Final-run weapon '${weapon.name}' does not fit on ${ship.type.name}"
+            }
+        }
+        ship.scrap = 100_000
+    }
+
+    fun coopRuntimeFactory(finalRun: Boolean = false): CoopRuntimeFactory = object : CoopRuntimeFactory {
         override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
-            createBattleRuntime(gameId, seatCount)
+            createBattleRuntime(gameId, seatCount, finalRun)
 
         override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
-            createFleetRuntime(gameId, seats)
+            createFleetRuntime(gameId, seats, finalRun = finalRun)
 
         override fun createFleet(
             gameId: String,
             seats: List<CoopSeatLoadout>,
             difficulty: CoopDifficulty,
         ): HeadlessBattleRuntime =
-            createFleetRuntime(gameId, seats, Difficulty.valueOf(difficulty.name))
+            createFleetRuntime(gameId, seats, Difficulty.valueOf(difficulty.name), finalRun)
 
         override fun restoreCheckpoint(file: Path, gameplayFingerprint: String): RestoredCheckpoint =
             CoopCheckpointStore(file, gameplayFingerprint).load(content)
@@ -91,6 +131,8 @@ class HeadlessGameContent private constructor(
     }
 
     companion object {
+        private const val FINAL_RUN_STORE_COUNT = 6
+
         fun load(ftlDat: Path, enableAdvancedEdition: Boolean): HeadlessGameContent {
             require(ftlDat.toFile().isFile) { "ftl.dat not found: $ftlDat" }
             val vanilla = VanillaDatafile(ftlDat.toFile())

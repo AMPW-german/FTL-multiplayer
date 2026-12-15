@@ -2,17 +2,13 @@ package xyz.znix.xftl.game
 
 import xyz.znix.xftl.SILFontLoader
 
-/**
- * Fitting items' short names into the boxes they're shown in, such as a
- * combined weapon's (see xyz.znix.xftl.weapons.WeaponSizes), whose "(x2)" or
- * "(x3)" can make it too long.
- */
+/** Fitting items' short names into the boxes they're shown in. */
 object ShortNames {
     /**
      * [name], fitted into [maxLines] lines of [maxWidth] pixels in [font]:
      * as it is if it fits, or else with its long words cut down to their
      * first three letters and a full stop ("Halberd" to "Hal."), from left
-     * to right, until it does. The "(x2)" stays as it is.
+     * to right, until it does. Parenthesized suffixes stay as they are.
      */
     fun fit(name: String, font: SILFontLoader, maxWidth: Int, maxLines: Int): String {
         fun fits(text: String) = font.wrapString(text, maxWidth).size <= maxLines

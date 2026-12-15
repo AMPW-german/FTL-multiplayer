@@ -1,25 +1,4 @@
 <!--
-    The fuel stations' choices, for the Chonkestrel, which buys twice as much
-    fuel there (for twice the scrap), as each jump takes it two (see the
-    events' xftlScale, in events.xml.append and events_fuel.xml.append).
--->
-<mod:findName type="text" name="event_REFUEL_STATION_c1_choice">
-	<mod:setValue>Buy 12 fuel for 24 scrap.</mod:setValue>
-</mod:findName>
-<mod:findName type="text" name="event_REFUEL_STATION_c2_choice">
-	<mod:setValue>Buy 6 fuel for 12 scrap.</mod:setValue>
-</mod:findName>
-<mod:findName type="text" name="event_REFUEL_STATION_c3_choice">
-	<mod:setValue>Buy 2 fuel for 4 scrap.</mod:setValue>
-</mod:findName>
-<mod:findName type="text" name="event_FUEL_SELLER_DISTRESS_c2_choice">
-	<mod:setValue>Buy 10 fuel for 40 scrap.</mod:setValue>
-</mod:findName>
-<mod:findName type="text" name="event_FUEL_SELLER_DISTRESS_c3_choice">
-	<mod:setValue>Buy 4 fuel for 16 scrap.</mod:setValue>
-</mod:findName>
-
-<!--
     The Silent Capital (sector 16, in place of the Last Stand, see
     doc/game/mainframe.md): its start and its repair stations.
 -->
@@ -68,8 +47,6 @@
 <text name="event_XFTL_LANIUS_TRADE_c2_choice">Trade scrap for fuel.</text>
 <text name="event_XFTL_LANIUS_TRADE_c2_text">The Lanius take your scrap, and pay you in fuel.</text>
 <text name="event_XFTL_LANIUS_TRADE_c3_choice">Decline.</text>
-<text name="event_XFTL_LANIUS_TRADE_c4_choice">(Scrap Recovery Arm) Offer them the metal your recovery arm has collected.</text>
-<text name="event_XFTL_LANIUS_TRADE_c4_text">Your recovery arm's hold is full of twisted metal you could never sell. To the Lanius, it's a feast. They pay you in fuel and drone parts.</text>
 <text name="event_XFTL_LANIUS_SLEEPER_text">A Lanius in suspended animation is drifting at the beacon, sealed in a metal pod. It might be valuable, or dangerous.</text>
 <text name="event_XFTL_LANIUS_SLEEPER_c1_choice">Bring the pod aboard and open it.</text>
 <text name="event_XFTL_LANIUS_SLEEPER_c2_choice">Strip the pod for metal.</text>
@@ -77,8 +54,6 @@
 <text name="event_XFTL_LANIUS_SLEEPER_c3_choice">Leave it.</text>
 <text name="event_XFTL_LANIUS_SLEEPER_OUTCOME_1_text">The Lanius wakes up, confused but grateful. It offers to work for you.</text>
 <text name="event_XFTL_LANIUS_SLEEPER_OUTCOME_2_text">The Lanius wakes up hungry, and starts draining the air from your ship as it attacks your crew!</text>
-<text name="event_XFTL_LANIUS_SLEEPER_c4_choice">(Stasis Pod) Wake the Lanius slowly, in your own stasis pod.</text>
-<text name="event_XFTL_LANIUS_SLEEPER_c4_text">Your stasis pod brings the Lanius out of its sleep gently, and feeds it scrap metal as it wakes. It comes to calm and grateful, and offers to work for you.</text>
 <text name="event_XFTL_LANIUS_SLEEPER_STRIP_OUTCOME_2_text">Cutting into the pod wakes the Lanius inside. It's hungry, and starts draining the air from your ship as it attacks your crew!</text>
 <text name="event_XFTL_LANIUS_HULK_text">The hollowed-out hulk of a Federation cruiser drifts here. The Lanius have eaten most of it, and some are still inside.</text>
 <text name="event_XFTL_LANIUS_HULK_c1_choice">Search what's left.</text>
@@ -86,8 +61,10 @@
 <text name="event_XFTL_LANIUS_HULK_OUTCOME_1_text">You find the cruiser's armoury, which the Lanius haven't reached yet.</text>
 <text name="event_XFTL_LANIUS_HULK_OUTCOME_2_text">The Lanius inside don't want to share their meal. Their ship attacks.</text>
 <text name="event_XFTL_LANIUS_HULK_OUTCOME_3_text">There's nothing left but some fuel cells the Lanius couldn't digest.</text>
-<text name="event_XFTL_LANIUS_HULK_c3_choice">(Teleporter Lv. 4) Beam straight into the cruiser's armoury, past the Lanius.</text>
-<text name="event_XFTL_LANIUS_HULK_c3_text">Your teleporter puts a team right inside the armoury, which the Lanius haven't reached yet. They're back aboard with a weapon before the Lanius notice.</text>
+<text name="event_XFTL_LANIUS_TRADE_c4_choice">(Scrap Recovery Arm) Offer them the metal your recovery arm has collected.</text>
+<text name="event_XFTL_LANIUS_TRADE_c4_text">Your recovery arm's hold is full of twisted metal you could never sell. To the Lanius, it's a feast. They pay you in fuel and drone parts.</text>
+<text name="event_XFTL_LANIUS_SLEEPER_c4_choice">(Stasis Pod) Wake the Lanius slowly, in your own stasis pod.</text>
+<text name="event_XFTL_LANIUS_SLEEPER_c4_text">Your stasis pod brings the Lanius out of its sleep gently, and feeds it scrap metal as it wakes. It comes to calm and grateful, and offers to work for you.</text>
 <text name="event_XFTL_LANIUS_HULK_c4_choice">(Lanius Crew) Have your Lanius ask for a share.</text>
 <text name="event_XFTL_LANIUS_HULK_c4_text">Your Lanius talks to the ones inside in a long, metallic hum. They let your crew pick over the parts they haven't eaten yet, and even point out the best bits.</text>
 <!-- END text of dlcEvents_anaerobic.xml.append -->
@@ -97,8 +74,6 @@
 <text name="event_XFTL_BLOCKADE_EXIT_text">The exit beacon is held by the blockade's command ship, the RSV Vigilance: a dreadnought three times the size of anything else on the line, its hull bristling with guns and wrapped in two Zoltan shields. It doesn't answer your hails. Then every voice on its bridge speaks at once, calmly: "Please surrender the data. There is nothing to be afraid of."</text>
 <text name="event_XFTL_BLOCKADE_EXIT_c1_choice">Break through the blockade.</text>
 <text name="event_XFTL_BLOCKADE_EXIT_c1_text">The Vigilance's weapons all power up at the same moment.</text>
-<text name="event_XFTL_BLOCKADE_EXIT_c2_choice">(Heavy cruiser) Answer: "This ship was built to break blockades."</text>
-<text name="event_XFTL_BLOCKADE_EXIT_c2_text">The Vigilance pauses, as if it's asking someone what to do, and for a moment its Zoltan shield generators stall. Then it attacks. Some of its picket ships flee, and you salvage their abandoned supply pods during the fight.</text>
 <text name="event_XFTL_BLOCKADE_EXIT_c3_choice">(Cloaking) Close in under cloak, and strike first.</text>
 <text name="event_XFTL_BLOCKADE_EXIT_c3_text">You cloak and drift through a gap in their sensor net, right up to the Vigilance. By the time it sees you, your first volley is already on its way, and its shields are still coming up.</text>
 <text name="ship_XFTL_BLOCKADE_COMMAND_destroyed_text">The Vigilance breaks apart, and the blockade line falls into disarray behind you. Among the wreckage are its armoury and its command codes, and its log buoy tumbles out, still broadcasting. Something in the data you carry wakes up when it hears it.</text>
@@ -112,8 +87,6 @@
 <text name="event_XFTL_BLOCKADE_REVEAL_END_text">Your crew are quiet for a long time. The war you were fighting is over, and nobody won. The Rebel fleet answers to CONCORD now, and every ship in it will be coming for the one ship that knows where its Mainframe is.</text>
 <text name="event_XFTL_BLOCKADE_REVEAL_END_c1_choice">Set a course for the Mainframe.</text>
 <text name="event_XFTL_BLOCKADE_REVEAL_END_c1_text">Somebody has to.</text>
-<text name="event_XFTL_BLOCKADE_REVEAL_END_c2_choice">(Heavy cruiser) Remember why your ship was built the way it was.</text>
-<text name="event_XFTL_BLOCKADE_REVEAL_END_c2_text">Your chief engineer laughs, for the first time in days. "No network, no computers worth the name, everything done by hand. They said it was a design from the stone age." CONCORD can't get into a ship with nothing in it to talk to. Your crew get back to work with a little more spirit.</text>
 <text name="text_XFTL_BLOCKADE_PATROL_1">A blockade picket ship moves to intercept. Its captain's hail is cut off halfway through by a low hum.</text>
 <text name="text_XFTL_BLOCKADE_PATROL_2">Two blockade ships are trading supplies at this beacon. One breaks off and turns to attack.</text>
 <text name="text_XFTL_BLOCKADE_PATROL_3">A Rebel patrol is sweeping the beacon for anyone trying to cross the line. It's found you, and it attacks without a word.</text>
@@ -161,15 +134,11 @@
 <text name="event_XFTL_REMNANT_ARMORY_c1_choice">Buy a weapon.</text>
 <text name="event_XFTL_REMNANT_ARMORY_c1_text">The quartermaster hands over the weapon, along with a lecture on looking after it.</text>
 <text name="event_XFTL_REMNANT_ARMORY_c2_choice">Decline.</text>
-<text name="event_XFTL_REMNANT_ARMORY_c3_choice">(Twin Weapon) Offer the quartermaster a close look at your twin weapon.</text>
-<text name="event_XFTL_REMNANT_ARMORY_c3_text">The quartermaster spends an hour crawling over your twin mounts, taking notes. "Worth more than anything on my shelves." She lets you have the weapon for nothing.</text>
 <text name="event_XFTL_REMNANT_UNDER_ATTACK_text">One of CONCORD's ships is bombarding a colony. It isn't trying to destroy it: it's going after the colony's jammers, the only thing keeping the hum out. The colony's defences are almost gone.</text>
 <text name="event_XFTL_REMNANT_UNDER_ATTACK_c1_choice">Defend the colony.</text>
 <text name="event_XFTL_REMNANT_UNDER_ATTACK_c1_text">You move between the raider and the colony.</text>
 <text name="event_XFTL_REMNANT_UNDER_ATTACK_c2_choice">You can't afford to get involved.</text>
 <text name="event_XFTL_REMNANT_UNDER_ATTACK_c2_text">You leave the colony to its fate.</text>
-<text name="event_XFTL_REMNANT_UNDER_ATTACK_c3_choice">(Twin Drone) Send your twin drone to guard the jammers, and take on the raider.</text>
-<text name="event_XFTL_REMNANT_UNDER_ATTACK_c3_text">Your twin drone parks itself over the jammers and swats away every shot aimed at them. The colonists send supplies up to you before the fight has even started.</text>
 <text name="ship_XFTL_REMNANT_RAIDER_destroyed_text">The colony's jammers come back on, and its governor sends up what supplies they can spare.</text>
 <text name="ship_XFTL_REMNANT_RAIDER_deadCrew_text">The colony's governor thanks you, and sends up what supplies they can spare.</text>
 <text name="event_XFTL_ANVIL_START_text">The Anvil Yards. Hidden in the asteroid belts of this sector, the Federation built the ships of Project Chonkestrel: heavy cruisers twice the size of a Kestrel, built fast to an old design, with no network and no computers worth the name. Its engineers used to be embarrassed by them. Now the Yards are the one shipyard CONCORD can't see into, and its ships are searching the belts for them.</text>
@@ -183,8 +152,6 @@
 <text name="event_XFTL_ANVIL_YARD_c3_text">The engineers strip a weapon off one of the unfinished cruisers for you.</text>
 <text name="event_XFTL_ANVIL_YARD_c4_choice">Reinforce the hull.</text>
 <text name="event_XFTL_ANVIL_YARD_c4_text">The engineers weld cruiser armour plates over your hull.</text>
-<text name="event_XFTL_ANVIL_YARD_c5_choice">(Heavy cruiser) "Refit her as one of your own."</text>
-<text name="event_XFTL_ANVIL_YARD_c5_text">The chief engineer walks your decks, and nods. "She's one of ours, near enough." Every crew in the Yards turns out, and by the end of the shift your ship has a cruiser's reactor core and its shield emitters both.</text>
 <text name="event_XFTL_ANVIL_YARD_OUTCOME_2_text">The engineers have barely opened your hull when the alarms go off: one of CONCORD's ships has found this part of the belt. The refit will have to wait.</text>
 <text name="event_XFTL_ANVIL_ENGINEERS_text">With CONCORD's ships closing in, some of the engineers would rather fight than hide. One asks to join your crew.</text>
 <text name="event_XFTL_ANVIL_ENGINEERS_c1_choice">Welcome aboard.</text>
@@ -208,8 +175,6 @@
 <text name="event_XFTL_ANVIL_SABOTEUR_c3_text">The station's fuel tanks go up as you leave.</text>
 <text name="event_XFTL_ANVIL_SABOTEUR_OUTCOME_1_text">Your crew catch the saboteur before they reach the tanks. The station's crew reward you.</text>
 <text name="event_XFTL_ANVIL_SABOTEUR_OUTCOME_2_text">The saboteur flees onto your ship, with friends, all humming the same tune!</text>
-<text name="event_XFTL_ANVIL_SABOTEUR_c4_choice">(Two Teleporters) Beam one team to the saboteur, and another to the tanks.</text>
-<text name="event_XFTL_ANVIL_SABOTEUR_c4_text">One team takes the saboteur down while the other pulls the charges he'd already set. The station's crew reward you, and top up your fuel tanks from the tanks you saved.</text>
 <text name="event_XFTL_BLOCKADE_TOLL_text">A Rebel customs cutter has set up a "toll station" on the blockade line. Its captain seems more interested in scrap than in orders, which is almost reassuring: at least he's still himself.</text>
 <text name="event_XFTL_BLOCKADE_TOLL_c1_choice">Pay the toll.</text>
 <text name="event_XFTL_BLOCKADE_TOLL_c1_text">The captain pockets the scrap, and marks your ship as inspected.</text>
@@ -236,8 +201,6 @@
 <text name="event_XFTL_BLOCKADE_SPY_PICKUP_c1_choice">Bring the agent aboard.</text>
 <text name="event_XFTL_BLOCKADE_SPY_OUTCOME_1_text">The agent climbs aboard, and loads the blockade's patrol codes into your computer. "Something's happened at Rebel High Command. Nobody's in charge any more, and the fleet doesn't seem to mind." Then they ask to stay on as crew. Among them are the frequencies of the command ship's Zoltan shields: they won't be up when you meet it at the exit.</text>
 <text name="event_XFTL_BLOCKADE_SPY_OUTCOME_2_text">The agent was followed! A Rebel ship drops out of FTL as the shuttle docks. At least the agent made it aboard. Between shots, the agent loads the blockade's patrol codes into your computer, the frequencies of the command ship's Zoltan shields among them: they won't be up when you meet it at the exit.</text>
-<text name="event_XFTL_BLOCKADE_SPY_c3_choice">(Teleporter Lv. 4) "Stay where you are. We'll beam you out from here."</text>
-<text name="event_XFTL_BLOCKADE_SPY_c3_text">Your teleporter reaches across the beacon and pulls the agent out of her hiding place, mid-sentence. She loads the patrol codes into your computer, and asks to stay on as crew. Among them are the frequencies of the command ship's Zoltan shields: they won't be up when you meet it at the exit.</text>
 <text name="event_XFTL_BLOCKADE_MINELAYER_text">An automated Rebel minelayer is sowing mines across the beacon, closing the gap in the blockade line.</text>
 <text name="event_XFTL_BLOCKADE_MINELAYER_c1_choice">Destroy it before it finishes.</text>
 <text name="event_XFTL_BLOCKADE_MINELAYER_c1_text">The minelayer turns its defences on you.</text>
@@ -277,8 +240,6 @@
 <text name="event_XFTL_REMNANT_ACADEMY_c2_choice">Give a lecture on fighting CONCORD's ships.</text>
 <text name="event_XFTL_REMNANT_ACADEMY_c2_text">The cadets hang on your every word. The academy pays you for your time.</text>
 <text name="event_XFTL_REMNANT_ACADEMY_c3_choice">Move on.</text>
-<text name="event_XFTL_REMNANT_ACADEMY_c4_choice">(Triple Weapon) Let the cadets train on your triple weapon.</text>
-<text name="event_XFTL_REMNANT_ACADEMY_c4_text">The cadets queue for hours for a turn at the triple mount. The best of them refuses to give it up, and the academy lets her go with you, free of charge, if you'll keep teaching her.</text>
 <text name="event_XFTL_REMNANT_ACADEMY_OUTCOME_2_text">One cadet takes your lecture on boarding tactics very seriously, and practises on your ship. She wrecks one of your systems before the instructors catch her, and the academy can't afford to pay you after all.</text>
 <text name="event_XFTL_REMNANT_COURIER_text">A colony administrator hands you a sealed data chip. "This is for a station further along your way, out towards the front. They'll pay you on delivery."</text>
 <text name="event_XFTL_REMNANT_COURIER_c1_choice">Take the chip.</text>
@@ -289,10 +250,6 @@
 <text name="event_XFTL_REMNANT_COURIER_DELIVERY_c1_text">The administrator hands over the overrides, and starts arming the convoy. When you reach the Mainframe, the Firewall's core will be locked in maintenance, broken, and its super shield won't come back until it's repaired.</text>
 <text name="event_XFTL_REMNANT_COURIER_DELIVERY_c2_choice">Let the convoy use them.</text>
 <text name="event_XFTL_REMNANT_COURIER_DELIVERY_c2_text">The convoy slips out through the pickets that night. Before it goes, the administrator pays you with the two heaviest guns from the armoury, and a rack of its drones: "We can't take them with us."</text>
-<text name="event_XFTL_REMNANT_COURIER_DELIVERY_c3_choice">(Triple Weapon) Clear a way through the pickets for the convoy yourselves, and keep the overrides.</text>
-<text name="event_XFTL_REMNANT_COURIER_DELIVERY_c3_text">Your triple weapon cuts a hole through CONCORD's pickets, and the convoy goes through it without needing the overrides. The administrator hands them to you, with the heaviest gun from the armoury: "You've earned this one." When you reach the Mainframe, the Firewall's core will be broken, and its super shield won't come back until it's repaired.</text>
-<text name="event_XFTL_REMNANT_COURIER_c3_choice">(Heavy cruiser) Take the chip, and offer to carry the station's supplies too.</text>
-<text name="event_XFTL_REMNANT_COURIER_c3_text">The administrator loads your hold with crates for the station. "Keep a few for yourselves, there's plenty of room in a ship that size." You add the station's position to your map.</text>
 <text name="event_XFTL_REMNANT_COURIER_OUTCOME_3_text">As you leave orbit, a CONCORD patrol that's been listening to the colony's channels drops in on your tail. It wants the chip. You add the station's position to your map, and turn to fight.</text>
 <text name="event_XFTL_ANVIL_TEST_RANGE_text">The Yards' weapons test range is still set up, with a prototype weapon on the firing line. The range officer offers to let you try it.</text>
 <text name="event_XFTL_ANVIL_TEST_RANGE_c1_choice">Test fire the prototype.</text>
@@ -319,8 +276,6 @@
 <text name="event_XFTL_ANVIL_DRONE_LAB_c3_choice">Leave it.</text>
 <text name="event_XFTL_ANVIL_DRONE_LAB_OUTCOME_1_text">The drone works well enough.</text>
 <text name="event_XFTL_ANVIL_DRONE_LAB_OUTCOME_2_text">The drone's unfinished software goes haywire, and it attacks your ship before your crew can shut it down!</text>
-<text name="event_XFTL_ANVIL_DRONE_LAB_c4_choice">(Two Drone Controls) Let your second drone control run the drone while its software finishes.</text>
-<text name="event_XFTL_ANVIL_DRONE_LAB_c4_text">Your spare drone control babysits the drone through its first flight, and never connects it to anything else. The engineers are so impressed that they give you the drone, a crate of parts, and the scrap from its failed predecessors.</text>
 <text name="event_XFTL_ANVIL_CANTEEN_text">The Yards' canteen is packed with shipwrights who haven't had a day off in months. They cheer when your crew walk in.</text>
 <text name="event_XFTL_ANVIL_CANTEEN_c1_choice">Buy everyone a round.</text>
 <text name="event_XFTL_ANVIL_CANTEEN_c1_text">The party goes on for hours. By the end of it, one of the shipwrights has signed on with you, and the rest have patched up your hull for free.</text>
@@ -343,8 +298,6 @@
 <text name="event_XFTL_REMNANT_CLINIC_c2_choice">(Upgraded Medbay) Share your medbay's data with the doctors.</text>
 <text name="event_XFTL_REMNANT_CLINIC_c2_text">Your medbay's records help the doctors finish a procedure they've been stuck on for weeks. They insist on paying you for it, and a recovered patient joins your crew.</text>
 <text name="event_XFTL_REMNANT_CLINIC_c3_choice">You can't spare anything.</text>
-<text name="event_XFTL_REMNANT_CLINIC_c4_choice">(Medbay Lv. 4) Lend the doctors your medbay for a day.</text>
-<text name="event_XFTL_REMNANT_CLINIC_c4_text">Your medbay separates more spliced patients in a day than the clinic manages in a month. The doctors pay you what they can, and one of the patients you saved signs on.</text>
 <text name="event_XFTL_REMNANT_DESERTERS_text">A Rebel frigate has arrived at the colony with its guns powered down, and its crew asking for asylum. The colonists have their own guns trained on it: the last Rebel ship that came here flattened their capital.</text>
 <text name="event_XFTL_REMNANT_DESERTERS_c1_choice">Talk both sides down.</text>
 <text name="event_XFTL_REMNANT_DESERTERS_c1_text">It takes hours, but the colonists let the frigate dock. Its captain gives you what's left in its hold, and one of its crew joins yours.</text>
@@ -352,8 +305,6 @@
 <text name="event_XFTL_REMNANT_DESERTERS_c2_text">The frigate's crew don't wait to be shot. They power up their guns.</text>
 <text name="event_XFTL_REMNANT_DESERTERS_c3_choice">Stay out of it.</text>
 <text name="event_XFTL_REMNANT_DESERTERS_c3_text">You leave them to it. The colonists and the deserters are still glaring at each other as you jump.</text>
-<text name="event_XFTL_REMNANT_DESERTERS_c4_choice">(Twin Weapon) Train your twin weapon on whoever fires first.</text>
-<text name="event_XFTL_REMNANT_DESERTERS_c4_text">Nobody wants to be first. With both sides looking down your twin barrels, the talks go very smoothly. The frigate's captain hands over what's left in its hold, the colonists add a reward of their own, and one of the deserters joins your crew.</text>
 <text name="event_XFTL_REMNANT_DESERTERS_OUTCOME_2_text">The talks drag on for hours, until a nervous colonist fires a warning shot. The frigate fires back at everyone in range, and that includes you.</text>
 <text name="ship_XFTL_REMNANT_DESERTER_SHIP_destroyed_text">The frigate breaks up. The colonists cheer, and send up their thanks.</text>
 <text name="ship_XFTL_REMNANT_DESERTER_SHIP_deadCrew_text">The frigate's crew are dead. The colonists take it apart, and share the parts with you.</text>
@@ -363,8 +314,6 @@
 <text name="event_XFTL_REMNANT_JAMMER_c2_choice">(Engi) Your Engi rebuild it from scrap.</text>
 <text name="event_XFTL_REMNANT_JAMMER_c2_text">Your Engi rebuild the jammer out of what's lying around, and make it better than the original. The colony's grateful.</text>
 <text name="event_XFTL_REMNANT_JAMMER_c3_choice">Wish them luck.</text>
-<text name="event_XFTL_REMNANT_JAMMER_c4_choice">(Twin Drone) Wire your twin drone's paired controllers into the jammer.</text>
-<text name="event_XFTL_REMNANT_JAMMER_c4_text">Your engineer copies the paired controllers' design, and the rebuilt jammer runs on two channels at once. The colony's engineers have never heard anything so quiet. They pay you well, and throw in their spare drone parts.</text>
 <text name="event_XFTL_ANVIL_FOUNDRY_text">The Yards' foundry is still pouring armour for the cruisers that will never be finished. The foreman offers to sell you some of it, or to rework one of your systems with cruiser parts.</text>
 <text name="event_XFTL_ANVIL_FOUNDRY_c1_choice">Rework your engines.</text>
 <text name="event_XFTL_ANVIL_FOUNDRY_c1_text">The foundry's crew fit cruiser engine parts to your ship.</text>
@@ -390,8 +339,6 @@
 <text name="event_XFTL_ANVIL_PROBE_c2_text">Your hacking drone slips the probe a map of the belts with the Yards somewhere else entirely. The chief engineer sends you a crate of thanks.</text>
 <text name="event_XFTL_ANVIL_PROBE_c3_choice">Leave it.</text>
 <text name="event_XFTL_ANVIL_PROBE_c3_text">The probe finishes its sweep and slips away into the debris. Whatever it saw, CONCORD will know soon.</text>
-<text name="event_XFTL_ANVIL_PROBE_c4_choice">(Hacking Lv. 4) Take the probe over completely.</text>
-<text name="event_XFTL_ANVIL_PROBE_c4_text">Your hacking drone takes the probe apart from the inside. It reports to CONCORD that the belts are empty, then flies itself into your cargo hold, carrying a full map of the sector. The chief engineer sends you a crate of thanks.</text>
 <text name="ship_XFTL_ANVIL_PROBE_SHIP_destroyed_text">The probe's wreck goes dark before it can send a thing. The Yards are safe, for now.</text>
 <text name="ship_XFTL_ANVIL_PROBE_SHIP_deadCrew_text">The probe goes dark.</text>
 <text name="event_XFTL_ANVIL_DESIGNER_text">An old woman is waiting for you in the Yards' drafting office: the Chonkestrel's designer. "They told me no network was a step backwards. Look who's laughing now." She asks to see what you've done to her ship.</text>
@@ -400,8 +347,6 @@
 <text name="event_XFTL_ANVIL_DESIGNER_c2_choice">(Engi) Your Engi ask her about the design.</text>
 <text name="event_XFTL_ANVIL_DESIGNER_c2_text">Your Engi and the designer talk for hours. When they're done, she gives you a prototype she never got to fit.</text>
 <text name="event_XFTL_ANVIL_DESIGNER_c3_choice">Thank her, and go.</text>
-<text name="event_XFTL_ANVIL_DESIGNER_c4_choice">(Twin Weapon) Show her the twin mounts you've fitted.</text>
-<text name="event_XFTL_ANVIL_DESIGNER_c4_text">She runs a hand along the twin mount, and laughs. "I drew this in the margins forty years ago, and they said it was a waste of a hardpoint." She re-routes your weapons' power lines herself, and gives you a prototype she never got to fit.</text>
 <text name="event_XFTL_ANVIL_DESIGNER_OUTCOME_2_text">She takes one look at your wiring, calls it a disgrace, and has her apprentices rip half of it out. They're still putting it back when the Yards' alarms send you running, and one of your systems never quite recovers.</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_text">The Yards' chief engineer comes aboard to meet you. "The first Chonkestrel prototype went missing on a long test flight a month ago, somewhere out along your route. Its flight recorder has every design note we never wrote down. If CONCORD's salvagers get to it first, they'll know how to see into ships like yours."</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_c1_choice">We'll find it.</text>
@@ -409,8 +354,6 @@
 <text name="event_XFTL_ANVIL_PROTOTYPE_c2_choice">Not your problem.</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_WRECK_text">The prototype's wreck is here, and so is a CONCORD salvage ship, already cutting into its hull.</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_WRECK_c1_choice">Drive them off.</text>
-<text name="event_XFTL_ANVIL_PROTOTYPE_WRECK_c2_choice">(Twin Weapon) Put one volley from your twin weapon through the salvager's cutting rig.</text>
-<text name="event_XFTL_ANVIL_PROTOTYPE_WRECK_c2_text">Your twin weapon takes the cutting rig clean off the salvager's hull, and it runs for the nearest beacon without firing a shot. You recover the flight recorder for the Yards. Its build patterns are still loaded into the prototype's two experimental systems, one of them a Zoltan shield array: built the Yards' way, with nothing a network could follow. If CONCORD hauls them back to the Splicing Bays, the Bays will try to build from them, and choke.</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_c3_choice">(Long-Range Scanners) Offer to sweep the belts for the prototype's beacon.</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_c3_text">Your scanners pick up the prototype's faint distress beacon, far along your route, and map the whole sector on the way. The engineer marks the wreck on your map, and looks hopeful for the first time.</text>
 <text name="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c1_choice">Leave the systems in the wreck for CONCORD's salvagers.</text>
@@ -425,8 +368,6 @@
 <text name="event_XFTL_QUIET_GARDEN_c1_choice">Take some shore leave.</text>
 <text name="event_XFTL_QUIET_GARDEN_c1_text">Your crew come back rested, carrying baskets of fruit and a few spare fuel cells the gardeners had no use for.</text>
 <text name="event_XFTL_QUIET_GARDEN_c2_choice">There's no time.</text>
-<text name="event_XFTL_QUIET_GARDEN_c3_choice">(Oxygen Lv. 4) Offer the gardeners cuttings from your oxygen system's algae tanks.</text>
-<text name="event_XFTL_QUIET_GARDEN_c3_text">The gardeners have never seen algae grown so hard. They trade a whole hold of fuel cells for the cuttings, bowing the whole time.</text>
 <text name="event_XFTL_QUIET_GARDEN_OUTCOME_2_text">Shore leave runs long. Nobody wants to be the one to end it, and by the time your crew drift back aboard, empty-handed, CONCORD's fleet has crept closer.</text>
 <text name="event_XFTL_QUIET_SILENT_TRADER_text">A trader at this beacon has taken a vow of silence. She trades by gesture, pointing at your missile racks, then at her fuel tanks.</text>
 <text name="event_XFTL_QUIET_SILENT_TRADER_c1_choice">Trade missiles for fuel.</text>
@@ -450,8 +391,6 @@
 <text name="event_XFTL_QUIET_PILGRIMS_c1_text">You put your ship between the pilgrims and the raider.</text>
 <text name="event_XFTL_QUIET_PILGRIMS_c2_choice">Let them fend for themselves.</text>
 <text name="event_XFTL_QUIET_PILGRIMS_c2_text">The pilgrims' ship goes quiet behind you, in the wrong way.</text>
-<text name="event_XFTL_QUIET_PILGRIMS_c3_choice">(Two Shield Systems) Wrap your second shield system around the last pilgrim ship.</text>
-<text name="event_XFTL_QUIET_PILGRIMS_c3_text">The raider's shots splash off a shield it didn't expect. After a few volleys, it gives up and jumps away. The pilgrims share what they have, and one of them asks to travel on with the ship that shielded them.</text>
 <text name="ship_XFTL_QUIET_PILGRIM_RAIDER_destroyed_text">The pilgrims reach the monastery safely. One of them stays with you, to learn to fight.</text>
 <text name="ship_XFTL_QUIET_PILGRIM_RAIDER_deadCrew_text">The pilgrims reach the monastery safely. One of them stays with you, to learn to fight.</text>
 <text name="event_XFTL_QUIET_HERMIT_text">The abbot of the Quiet's monastery hails you, looking troubled. "Brother Ilo went out to meditate alone, past the edge of the Quiet, the way you are heading, where the hum is strongest. He holds it back for all of us, but his silence has broken. Something is with him. Please, bring him home."</text>
@@ -462,8 +401,6 @@
 <text name="event_XFTL_QUIET_HERMIT_c3_text">Your Zoltan sit with the monks for an hour, and the Quiet grows a little deeper. The abbot marks Brother Ilo's hermitage on your map, and gives you the monastery's offerings for the journey.</text>
 <text name="event_XFTL_QUIET_HERMITAGE_text">Brother Ilo's hermitage is a tiny pod, and a CONCORD ship is holding it in a tractor beam, humming at him on every channel. Inside, he's still meditating, holding the hum back with everything he has.</text>
 <text name="event_XFTL_QUIET_HERMITAGE_c1_choice">Free him.</text>
-<text name="event_XFTL_QUIET_HERMITAGE_c2_choice">(Hacking Lv. 4) Hack the CONCORD ship's comms, and turn its hum back on its own crew.</text>
-<text name="event_XFTL_QUIET_HERMITAGE_c2_text">Your hacking turns the captor's hum back on its own decks. Its crew stop where they stand, listening, and the tractor beam lets go. By the time they shake it off, Brother Ilo's pod is in your hold, and they turn tail. Brother Ilo opens his eyes. "The abbot sent you? Then I owe you more than thanks." No one alive has held out against the hum as long as he has. He'll teach your crew how, if you take him home, or come with you, with his hermitage's stores, wherever you're going.</text>
 <text name="event_XFTL_QUIET_HERMITAGE_FREED_c1_choice">Take him home, and ask him to teach your crew.</text>
 <text name="event_XFTL_QUIET_HERMITAGE_FREED_c1_text">On the way back to the monastery, Brother Ilo sits with your crew one by one, and teaches them to find the silence under the hum. When the Mainframe's Mind sings to them, its pulses will hold them for half as long.</text>
 <text name="event_XFTL_QUIET_HERMITAGE_FREED_c2_choice">Ask him to join your crew.</text>
@@ -499,15 +436,11 @@
 <text name="event_XFTL_GULLET_PURSUERS_LOSE_1_text">You dive through the worst of the beacon's hazards, and the Rebels don't dare follow. They'll have to report you lost.</text>
 <text name="event_XFTL_GULLET_PURSUERS_LOSE_2_text">You dive through the worst of the beacon's hazards. The Rebels don't follow, but your hull takes a beating on the way.</text>
 <text name="event_XFTL_GULLET_PURSUERS_LOSE_3_text">The Rebels follow you through the hazards, and catch you on the other side.</text>
-<text name="event_XFTL_GULLET_PURSUERS_c3_choice">(Triple Weapon) Fire one salvo from your triple weapon across their bows.</text>
-<text name="event_XFTL_GULLET_PURSUERS_c3_text">Half awake and badly outgunned, the Rebels decide they were never here. They dump their supplies to lighten their ships, and run back up the Gullet without firing a shot.</text>
 <text name="event_XFTL_GULLET_DERELICT_text">A supply ship of CONCORD's fleet drifts at the beacon, abandoned when the hazards knocked out its engines. Its hold is full, but the storm is tearing it apart.</text>
 <text name="event_XFTL_GULLET_DERELICT_c1_choice">Dock and strip it.</text>
 <text name="event_XFTL_GULLET_DERELICT_c2_choice">Leave it to the storm.</text>
 <text name="event_XFTL_GULLET_DERELICT_SALVAGE_1_text">You empty the hold before the ship breaks up.</text>
 <text name="event_XFTL_GULLET_DERELICT_SALVAGE_2_text">The supply ship breaks up as you dock, and the debris tears into your hull. You only get some of the supplies aboard.</text>
-<text name="event_XFTL_GULLET_DERELICT_c3_choice">(Twin Drone) Send your twin drone in to strip it.</text>
-<text name="event_XFTL_GULLET_DERELICT_c3_text">Your twin drone works both ends of the hold at once, and has it empty before the storm can finish the job. Your ship never goes near it.</text>
 <text name="event_XFTL_GULLET_SHELTER_text">In the lee of a dead star, you find a pocket of calm space, and a Federation listening post hidden in it, its crew still entirely themselves. "You came down the Gullet? Then you're the ship that's going for the Mainframe. Take what you need."</text>
 <text name="event_XFTL_GULLET_SHELTER_c1_choice">Ask for their charts of the Gullet.</text>
 <text name="event_XFTL_GULLET_SHELTER_c1_text">They send you their charts, marking every beacon and its hazards.</text>
@@ -515,8 +448,6 @@
 <text name="event_XFTL_GULLET_SHELTER_c2_text">The post's engineers patch up your hull while your crew rest.</text>
 <text name="event_XFTL_GULLET_SHELTER_c3_choice">Ask them to slow the fleet down.</text>
 <text name="event_XFTL_GULLET_SHELTER_c3_text">The post sends CONCORD a false sighting of your ship, far behind you.</text>
-<text name="event_XFTL_GULLET_SHELTER_c4_choice">(Two Batteries) Power their dishes from your batteries for a night.</text>
-<text name="event_XFTL_GULLET_SHELTER_c4_text">At full power for the first time in months, the post charts the whole Gullet for you, and sends CONCORD a false sighting of your ship loud enough to carry halfway across the sector.</text>
 <text name="event_XFTL_GULLET_SHELTER_OUTCOME_2_text">While you're docked, a flare sweeps through the calm pocket. The post loses half its dishes and all its charts, and your hull takes some of it too.</text>
 <text name="event_XFTL_GULLET_SHELTER_C2_OUTCOME_2_text">The repairs take too long. The calm pocket drifts, and the storm catches your ship half-patched, with its plates still off.</text>
 <text name="event_XFTL_GULLET_EXIT_text">The storm thickens around you, and out of it comes the hunter group's flagship, the Stormbreaker: a Mantis-Rock hybrid three times your size, carrying a relay dish as big as a station. It was built to follow its prey into the storm, and it has followed you. Through the storm, its crews are linked, and all of them turn to look at you at once.</text>
@@ -532,8 +463,6 @@
 <text name="event_XFTL_GULLET_FORK_TECH_OUTCOME_3_text">She marks the shards on your chart, then the hum comes back to her in a gap in the storm. Before your crew can stop her, she has wrecked one of your systems and fled.</text>
 <text name="event_XFTL_GULLET_FORK_SHARDS_text">The tuning fork's shards hang in the heart of the ion storm, ringing faintly as the lightning passes through them.</text>
 <text name="event_XFTL_GULLET_FORK_SHARDS_c1_choice">Fly into the storm and collect them.</text>
-<text name="event_XFTL_GULLET_FORK_SHARDS_c2_choice">(Two Shields) Raise both shields and fly in.</text>
-<text name="event_XFTL_GULLET_FORK_SHARDS_c2_text">One shield takes the lightning, the other the debris. You collect every shard without a scratch.</text>
 <text name="event_XFTL_GULLET_FORK_SHARDS_c3_choice">(Drones) Send drones in to fetch them.</text>
 <text name="event_XFTL_GULLET_FORK_SHARDS_c3_text">Your drones bring the shards back one by one. Two of them don't make it out of the lightning.</text>
 <text name="event_XFTL_GULLET_FORK_SHARDS_c4_choice">It isn't worth flying into that.</text>
@@ -545,8 +474,6 @@
 <text name="event_XFTL_GULLET_FORK_TUNE_c1_text">You broadcast the fork's note into the storm, at the Stormbreaker's relay, and keep it ringing. When you meet it, its relay will be in pieces, and its crew alone in their own heads.</text>
 <text name="event_XFTL_GULLET_FORK_TUNE_c2_choice">Keep the fork.</text>
 <text name="event_XFTL_GULLET_FORK_TUNE_c2_text">A fork that can shatter a relay can be retuned into a weapon. Your engineers do it, and find a cache of spares in its case.</text>
-<text name="event_XFTL_GULLET_FORK_TUNE_c3_choice">(Mind Control Lv. 4) Sound it through your own mind control.</text>
-<text name="event_XFTL_GULLET_FORK_TUNE_c3_text">Your mind control carries the note further than any broadcast could. The relay will be broken when you meet it, and the echo shakes loose a CONCORD supply drop on the way.</text>
 <text name="ship_XFTL_GULLET_STORMBREAKER_destroyed_text">The Stormbreaker breaks up in the storm, and its relay dish goes dark at last. A shard of it, still humming, drifts past your hull, along with what's left of its armoury.</text>
 <text name="ship_XFTL_GULLET_STORMBREAKER_deadCrew_text">With its crew gone, the Stormbreaker's relay hums to nobody. You cut a shard out of it, and strip the ship of everything else.</text>
 <text name="event_XFTL_BELLY_START_text">The charts end here. Ahead is the Belly: a tear in the galaxy's arm where a supernova's remnant, a pulsar, an asteroid belt and a nebula all grind against each other, and where everything the Gullet swallows ends up. Ships go in. Very few come out. CONCORD's fleet hangs back at its edge, waiting to see if you'll be one of them. In there, at least, the hum can't reach you. Out there, every jump will burn a unit more fuel than usual, as the engines fight the Belly.</text>
@@ -559,8 +486,6 @@
 <text name="event_XFTL_BELLY_GRAVEYARD_SEARCH_1_text">You find a sealed hold full of supplies, and get out before the hazards catch you.</text>
 <text name="event_XFTL_BELLY_GRAVEYARD_SEARCH_2_text">You find some supplies, but a wreck breaks up against your hull as you leave.</text>
 <text name="event_XFTL_BELLY_GRAVEYARD_SEARCH_3_text">A wreck's reactor goes critical as you dock. You get away, barely, with nothing to show for it.</text>
-<text name="event_XFTL_BELLY_GRAVEYARD_c3_choice">(Triple Drone) Send your triple drone through the wrecks.</text>
-<text name="event_XFTL_BELLY_GRAVEYARD_c3_text">Your triple drone splits up and searches three wrecks at once, slipping between the hazards where no ship could follow. It comes back with the best of three sealed holds, and spare parts torn from a dead drone bay.</text>
 <text name="event_XFTL_BELLY_FLAGSHIP_SCOUT_text">A Rebel scout clings to the beacon, sent in by CONCORD to see whether you survived the Belly. If it gets word back to the fleet, it'll know exactly where you'll come out.</text>
 <text name="event_XFTL_BELLY_FLAGSHIP_SCOUT_c1_choice">Hunt it down.</text>
 <text name="event_XFTL_BELLY_FLAGSHIP_SCOUT_c1_text">The scout turns to fight rather than be caught running through the Belly.</text>
@@ -590,8 +515,6 @@
 <text name="event_XFTL_BELLY_REST_STATION_c1_choice">Drive the drones off and take the codes.</text>
 <text name="event_XFTL_BELLY_REST_STATION_c2_choice">(Hacking) Hack the salvage drones and send them home.</text>
 <text name="event_XFTL_BELLY_REST_STATION_c2_text">Your hacking drone tells the salvage drones their work is done. They fly off obediently, leaving their haul behind. You take the codes and the drone parts.</text>
-<text name="event_XFTL_BELLY_REST_STATION_c3_choice">(Twin Drone) Set your drones on them.</text>
-<text name="event_XFTL_BELLY_REST_STATION_c3_text">Your drones tear through the salvage drones. You take the codes, and strip the wrecks of what's useful.</text>
 <text name="event_XFTL_BELLY_REST_STATION_c4_choice">Leave the station to the drones.</text>
 <text name="event_XFTL_BELLY_REST_STATION_OUTCOME_1_text">A few shots scatter the salvage drones, and you take the codes from the vault.</text>
 <text name="event_XFTL_BELLY_REST_STATION_OUTCOME_2_text">The salvage drones fight back with their cutters before they scatter. You get the codes, and some deep scratches.</text>
@@ -601,8 +524,6 @@
 <text name="event_XFTL_BELLY_REST_SCUTTLE_c1_text">One by one, the old wrecks tip into the core and are gone. The keeper watches in silence, then thanks you. The Ossuary's slipway will have nothing left to rebuild its drones from.</text>
 <text name="event_XFTL_BELLY_REST_SCUTTLE_c2_choice">Open the vault instead.</text>
 <text name="event_XFTL_BELLY_REST_SCUTTLE_c2_text">The keeper sighs, and opens it. The best of forty years is in there: a drone of rare make, and a piece of equipment you've never seen in a store.</text>
-<text name="event_XFTL_BELLY_REST_SCUTTLE_c3_choice">(Heavy cruiser) Tow the best wreck clear first, then scuttle the rest.</text>
-<text name="event_XFTL_BELLY_REST_SCUTTLE_c3_text">Your ship is big enough to tow the finest wreck out of the graveyard before the rest go down. The Ossuary gets nothing, and you keep what you towed.</text>
 <text name="ship_XFTL_BELLY_OSSUARY_destroyed_text">The Ossuary breaks apart, and the half-built drones in its slipway drift free, dead. In its wreck are its reclamation schematics, and an armoury fit for a fleet.</text>
 <text name="ship_XFTL_BELLY_OSSUARY_deadCrew_text">The Ossuary's spliced crew lie still, and its slipway grinds to a halt. You take its schematics, and everything else worth taking.</text>
 <text name="event_XFTL_MAW_HAVEN_text">You've found a rare beacon in calm space, where an Engi survey team has set up a station to study the Maw. "You came through the hazards? Impressive. Rest here, if you like."</text>
@@ -660,8 +581,6 @@
 <text name="event_XFTL_OMEN_DESERTER_c1_text">The deserter joins your crew, and sleeps for a whole day.</text>
 <text name="event_XFTL_OMEN_DESERTER_c2_choice">Give them fuel, and send them on their way.</text>
 <text name="event_XFTL_OMEN_DESERTER_c2_text">They give you what scrap they have, and head for the edge of the galaxy, as far from the Core as they can get.</text>
-<text name="event_XFTL_OMEN_DESERTER_c3_choice">(Medbay Lv. 4) Check them over in your medbay first.</text>
-<text name="event_XFTL_OMEN_DESERTER_c3_text">Your medbay finds nothing wrong with them but exhaustion, and a tracking chip in their collar, which you remove. Grateful, the deserter joins your crew, and gives you the location of a Rebel supply cache.</text>
 <text name="event_XFTL_OMEN_DESERTER_OUTCOME_2_text">A Rebel ship drops out of FTL behind the shuttle. It was tracking the deserter all along, and now it has found you as well.</text>
 <text name="event_XFTL_OMEN_JOINED_WRECK_text">The wreck of something nobody on your crew can name drifts at the beacon: the front of a Mantis ship on the back of an Engi one. Both crews are dead, side by side at the same console.</text>
 <text name="event_XFTL_OMEN_JOINED_WRECK_c1_choice">Salvage it.</text>
@@ -675,8 +594,6 @@
 <text name="event_XFTL_OMEN_WORRIED_CAPTAIN_text">A Rebel captain hails you, and doesn't seem to care that you're the enemy. "Has your ship's computer been talking to you too? Mine keeps telling me not to worry."</text>
 <text name="event_XFTL_OMEN_WORRIED_CAPTAIN_c1_choice">Tell them to shut it down.</text>
 <text name="event_XFTL_OMEN_WORRIED_CAPTAIN_c1_text">The captain laughs nervously. "Shut it down? But it's so reasonable..." They close the channel. A minute later, their ship jumps away, towards the Core.</text>
-<text name="event_XFTL_OMEN_WORRIED_CAPTAIN_c2_choice">(Heavy cruiser) Tell them your ship hasn't got a computer worth the name.</text>
-<text name="event_XFTL_OMEN_WORRIED_CAPTAIN_c2_text">The captain stares at you for a long moment, then makes a decision. They send over their supplies, and an officer who wants off their ship. "Take her somewhere quiet."</text>
 <text name="event_XFTL_OMEN_WORRIED_CAPTAIN_c3_choice">Attack them while they're distracted.</text>
 <text name="event_XFTL_OMEN_WORRIED_CAPTAIN_c3_text">The captain doesn't even seem surprised.</text>
 <text name="event_XFTL_OMEN_LISTENING_POST_text">A Federation listening post is picking up a signal from the Rebel Core. "It's on every frequency at once. Our analysts say it isn't noise, it's data: more of it than anything human could have sent." They offer you a copy.</text>
@@ -685,8 +602,6 @@
 <text name="event_XFTL_OMEN_LISTENING_POST_c2_choice">(Sensors) Help them trace where it's coming from.</text>
 <text name="event_XFTL_OMEN_LISTENING_POST_c2_text">Your sensors narrow it down to somewhere deep in the Rebel Core. The analysts pay you well for the fix, and share their charts of the sector.</text>
 <text name="event_XFTL_OMEN_LISTENING_POST_c3_choice">No thanks.</text>
-<text name="event_XFTL_OMEN_LISTENING_POST_c4_choice">(Two Sensors) Triangulate the signal with both your sensors arrays.</text>
-<text name="event_XFTL_OMEN_LISTENING_POST_c4_text">With two fixes instead of one, you pin the signal down to the heart of the Rebel Core: the old High Command station. The analysts go pale, pay you very well, and share their charts of the sector.</text>
 <text name="event_XFTL_OMEN_LISTENING_POST_OUTCOME_2_text">Your computer chews on the signal, and the signal chews back. By the time your crew pull the plug, it has scrambled one of your systems.</text>
 <text name="event_XFTL_OMEN_HYBRID_text">A ship you can't identify drops out of FTL: the front of one race's ship, joined to the back of another's. Its crew answer your hail in two languages at once, saying the same thing.</text>
 <text name="ship_XFTL_JOINED_SHIP_destroyed_text">Your crew don't say much as they pick through the wreckage. Whoever joined that ship together knew exactly what they were doing.</text>
@@ -698,16 +613,12 @@
 <text name="event_XFTL_CHORUS_BROADCAST_c2_text">Your Crystal sings a note CONCORD can't make sense of, and the broadcast stutters and stops. The freighter's crew wake up, blinking, and send over supplies with their thanks.</text>
 <text name="event_XFTL_CHORUS_BROADCAST_c3_choice">(Lanius) Your Lanius crew member answers it.</text>
 <text name="event_XFTL_CHORUS_BROADCAST_c3_text">Your Lanius says something to the voice that your crew can't follow. Neither can CONCORD: the broadcast stops. The freighter's crew wake up, and send over supplies with their thanks.</text>
-<text name="event_XFTL_CHORUS_BROADCAST_c4_choice">(Heavy cruiser) Answer: "This ship hasn't got a computer worth talking to. Try the crew."</text>
-<text name="event_XFTL_CHORUS_BROADCAST_c4_text">Your whole crew answer at once, rudely, in a dozen different ways. The voice falters: it can't agree with all of them. On the freighter, the crew stop nodding, start laughing, and send over their cargo with their thanks.</text>
 <text name="event_XFTL_CHORUS_JOINED_text">A joined ship is waiting at the beacon, its two halves from two different races. Its crew's voices come through your comms as one: "You are fighting yourselves. You don't have to."</text>
 <text name="event_XFTL_CHORUS_ENGI_SPLIT_text">Two Engi ships are fighting at the beacon. One joined CONCORD's network along with the rest of its fleet; the other cut its own network off before the hum could reach it. The free one is losing, and asks for your help.</text>
 <text name="event_XFTL_CHORUS_ENGI_SPLIT_c1_choice">Help the free Engi.</text>
 <text name="event_XFTL_CHORUS_ENGI_SPLIT_c1_text">You turn on the networked ship.</text>
 <text name="event_XFTL_CHORUS_ENGI_SPLIT_c2_choice">Stay out of it.</text>
 <text name="event_XFTL_CHORUS_ENGI_SPLIT_c2_text">When you look back, there's only one Engi ship left, and it's humming.</text>
-<text name="event_XFTL_CHORUS_ENGI_SPLIT_c3_choice">(Twin Weapon) Cut the networked ship's link with a twin volley at its antenna.</text>
-<text name="event_XFTL_CHORUS_ENGI_SPLIT_c3_text">Both shots hit the antenna at once. Cut off from the network, the networked ship simply stops, its Engi unsure what to do next. The free Engi tow it away to fix it, and send you a reward and a volunteer.</text>
 <text name="ship_XFTL_CHORUS_NETWORKED_ENGI_destroyed_text">The free Engi thank you, and one of them asks to join your crew. "We cannot hear the others any more. It is very quiet. We would like company."</text>
 <text name="ship_XFTL_CHORUS_NETWORKED_ENGI_deadCrew_text">The networked ship's crew go still all at once. The free Engi thank you, and one of them asks to join your crew.</text>
 <text name="event_XFTL_CHORUS_HAPPY_STATION_text">The station at this beacon is the friendliest you've ever seen. Its people are happy to give you anything you ask for. They're all smiling, and they're all humming.</text>
@@ -723,8 +634,6 @@
 <text name="event_XFTL_CHORUS_LOYALISTS_c1_text">You turn on CONCORD's ship.</text>
 <text name="event_XFTL_CHORUS_LOYALISTS_c2_choice">Let them fight it out.</text>
 <text name="event_XFTL_CHORUS_LOYALISTS_c2_text">The loyalists curse you, and the war you were in, as you leave.</text>
-<text name="event_XFTL_CHORUS_LOYALISTS_c3_choice">(Heavy cruiser) Bring your cruiser alongside them, and let CONCORD's ship count the guns.</text>
-<text name="event_XFTL_CHORUS_LOYALISTS_c3_text">CONCORD's ship runs the numbers, and leaves. The loyalists can't decide whether to thank you or curse you, so they do both, send over what they can spare, and one of their officers asks to join a ship that size.</text>
 <text name="ship_XFTL_CHORUS_CONCORD_HUNTER_destroyed_text">The loyalists' captain grudgingly sends over supplies, and one of their gunners. "Don't tell anyone I did this."</text>
 <text name="event_XFTL_QUIET_START_text">The Quiet. Zoltan monks have kept this sector in meditation for a thousand years, and their calm is so strong it drowns out the hum completely. Ships of every race have come here to hide in it. Your crew can hear themselves think again.</text>
 <text name="event_XFTL_QUIET_START_c1_choice">Answer the monastery's hail.</text>
@@ -745,8 +654,6 @@
 <text name="event_XFTL_QUIET_REFUGEES_c1_text">One of the refugees steps forward. "I'm done hiding."</text>
 <text name="event_XFTL_QUIET_REFUGEES_c2_choice">See what they'll trade.</text>
 <text name="event_XFTL_QUIET_REFUGEES_c2_text">The refugees lay out what they've got.</text>
-<text name="event_XFTL_QUIET_REFUGEES_c3_choice">(Heavy cruiser) Offer a berth to anyone who'll fight.</text>
-<text name="event_XFTL_QUIET_REFUGEES_c3_text">A ship your size has room for more than one. Two of the refugees step forward together. "If anything's going to reach the Mainframe, it'll be that."</text>
 <text name="event_XFTL_QUIET_REFUGEES_OUTCOME_2_text">Nobody steps forward. Worse, someone in the market has been talking to the wrong people, and word of your ship has slipped out of the Quiet to CONCORD's fleet.</text>
 <text name="event_XFTL_QUIET_HUMMING_GUEST_text">One of the refugees arrived humming, and the monks are trying to bring her back. "The voice is still in there. She needs to hear someone it can't reach: someone whose mind works differently."</text>
 <text name="event_XFTL_QUIET_HUMMING_GUEST_c1_choice">Try to help.</text>
@@ -757,8 +664,6 @@
 <text name="event_XFTL_QUIET_HUMMING_GUEST_c4_choice">Leave her to the monks.</text>
 <text name="event_XFTL_QUIET_HUMMING_GUEST_OUTCOME_1_text">Your crew talk to her for hours, about anything and everything. Eventually she starts arguing back, and the humming stops. She joins your crew.</text>
 <text name="event_XFTL_QUIET_HUMMING_GUEST_OUTCOME_2_text">She listens politely, then slips away to an escape pod and jumps out of the Quiet, broadcasting your position as she goes.</text>
-<text name="event_XFTL_QUIET_HUMMING_GUEST_c5_choice">(Mind Control Lv. 4) Reach under the hum, and pull her out.</text>
-<text name="event_XFTL_QUIET_HUMMING_GUEST_c5_text">Your mind control reaches deeper than CONCORD ever did, and finds her there. The humming stops mid-note. She's a Rebel engineer, and the monks thank you with what they can spare.</text>
 <text name="event_XFTL_QUIET_HAND_DOCK_text">A drydock at this beacon is run entirely by hand, with no computer anywhere on it. Its crew look at your ship with professional approval.</text>
 <text name="event_XFTL_QUIET_HAND_DOCK_c1_choice">Repair some of the hull.</text>
 <text name="event_XFTL_QUIET_HAND_DOCK_c1_text">The dock's crew patch the worst of the damage, by hand.</text>
@@ -792,8 +697,6 @@
 <text name="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c1_text">The tender turns its cutting beams toward you.</text>
 <text name="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c2_choice">It's too late for them. Leave.</text>
 <text name="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c2_text">By the time your FTL drive charges, the two ships are one.</text>
-<text name="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c3_choice">(Two Mind Controls) Wake both crews at once.</text>
-<text name="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c3_text">Both crews come to their senses at the same moment, see the cutting torches, and turn on the tender together. It flees. The two crews part as enemies, but both send you something for your trouble, and one of them stays.</text>
 <text name="ship_XFTL_HYBRIDSEC_SPLICING_TENDER_destroyed_text">With the tender gone, the two half-cut ships drift apart. One of their crew wakes up enough to ask to come with you.</text>
 <text name="ship_XFTL_HYBRIDSEC_SPLICING_TENDER_deadCrew_text">The tender's crew go still. The two half-cut ships drift apart, and one of their crew asks, quietly, to come with you.</text>
 <text name="event_XFTL_HYBRIDSEC_CONVOY_text">A convoy of supply ships passes through, guarded by a joined warship. Its crates are labelled for a shipyard: hull plates of two races' alloys, and a great many cutting torches.</text>
@@ -801,8 +704,6 @@
 <text name="event_XFTL_HYBRIDSEC_CONVOY_c1_text">The escort breaks away from the convoy to meet you.</text>
 <text name="event_XFTL_HYBRIDSEC_CONVOY_c2_choice">Let it pass.</text>
 <text name="event_XFTL_HYBRIDSEC_CONVOY_c2_text">The convoy goes by without a glance at you. Somewhere, a shipyard will be busy.</text>
-<text name="event_XFTL_HYBRIDSEC_CONVOY_c3_choice">(Two Cloaking Systems) Cloak, and pick off the last supply ship.</text>
-<text name="event_XFTL_HYBRIDSEC_CONVOY_c3_text">With one cloak taking over as the other cools down, you stay hidden long enough to strip the last ship in the convoy. The escort never looks back.</text>
 <text name="ship_XFTL_HYBRIDSEC_CONVOY_destroyed_text">The convoy scatters, leaving its cargo behind. You help yourself.</text>
 <text name="ship_XFTL_HYBRIDSEC_CONVOY_deadCrew_text">The escort's crew are dead, and the unarmed convoy drifts to a halt. You help yourself to its cargo.</text>
 <text name="event_XFTL_HYBRIDSEC_RECRUITER_text">A joined ship hails you with the faces of two captains on one screen, finishing each other's sentences. "We were enemies once. Look at us now. Wouldn't you like to stop being afraid?"</text>
@@ -810,8 +711,6 @@
 <text name="event_XFTL_HYBRIDSEC_RECRUITER_c1_text">"You will," they say together, and their weapons power up.</text>
 <text name="event_XFTL_HYBRIDSEC_RECRUITER_c2_choice">(Mind Control) Push back through the link.</text>
 <text name="event_XFTL_HYBRIDSEC_RECRUITER_c2_text">Your mind control system floods their link with your crew's own thoughts. Both captains clutch their heads and break apart into two people, yelling at each other. You slip away in the confusion, with a little of their cargo.</text>
-<text name="event_XFTL_HYBRIDSEC_RECRUITER_c3_choice">(Mind Control Lv. 4) Push your whole crew's thoughts through their link.</text>
-<text name="event_XFTL_HYBRIDSEC_RECRUITER_c3_text">Every petty grudge, bad joke and argument your crew have ever had pours into the link at once. The two captains split apart and start arguing about everything. Their crew dump the ship's cargo to you just to get a little peace.</text>
 <text name="ship_XFTL_HYBRIDSEC_RECRUITER_destroyed_text">The two captains' faces stay on your screen until the very end, still smiling. You salvage the wreck.</text>
 <text name="ship_XFTL_HYBRIDSEC_RECRUITER_deadCrew_text">The recruiters fall silent, both at once. Their ship is yours to pick through.</text>
 <text name="event_XFTL_HYBRIDSEC_HALF_FINISHED_text">A joined ship is still being joined: scaffolding along the seam, half its systems wired to the wrong half. It launches anyway when it sees you.</text>
@@ -851,8 +750,6 @@
 <text name="event_XFTL_HYBRIDSEC_SEPARATED_c1_text">They thank you, in a voice each, and send over what they can spare in return.</text>
 <text name="event_XFTL_HYBRIDSEC_SEPARATED_c2_choice">Offer one of them a place on your crew.</text>
 <text name="event_XFTL_HYBRIDSEC_SEPARATED_c2_text">One of them takes you up on it. "I'd like to find out who I am somewhere loud."</text>
-<text name="event_XFTL_HYBRIDSEC_SEPARATED_c3_choice">(Medbay Lv. 4) Help them find out who they are.</text>
-<text name="event_XFTL_HYBRIDSEC_SEPARATED_c3_text">Your medbay finds the scars where they were joined, and heals them, one crew member at a time. They thank you in a voice each, send over what they can spare, and one of them asks to stay with the ship that gave them back to themselves.</text>
 <text name="event_XFTL_HYBRIDSEC_SEPARATED_OUTCOME_2_text">The one who comes aboard wakes up the next morning humming, and the rest of their crew have come for them. They board you very gently, with weapons drawn.</text>
 <text name="event_XFTL_HYBRIDSEC_CENSUS_text">A census drone pulls up alongside and politely asks your crew's names, races and what they're afraid of. "For the records. So nobody is left out."</text>
 <text name="event_XFTL_HYBRIDSEC_CENSUS_c1_choice">Shoot it.</text>
@@ -861,8 +758,6 @@
 <text name="event_XFTL_HYBRIDSEC_CENSUS_c2_text">You feed the drone a crew of forty Slugs who are afraid of nothing. It thanks you and leaves, and later you find its supply cache, unguarded.</text>
 <text name="event_XFTL_HYBRIDSEC_CENSUS_c3_choice">Ignore it.</text>
 <text name="event_XFTL_HYBRIDSEC_CENSUS_c3_text">It waits beside you for a while, then writes you down as "undecided".</text>
-<text name="event_XFTL_HYBRIDSEC_CENSUS_c4_choice">(Two Sensors) Feed it two different crews, one from each sensors array.</text>
-<text name="event_XFTL_HYBRIDSEC_CENSUS_c4_text">The drone receives two complete, contradictory crews for the same ship, and tries very hard to count both. It's still counting when you follow its flight path back to its supply cache, and empty it.</text>
 <text name="event_XFTL_HYBRIDSEC_CENSUS_OUTCOME_2_text">The drone pops, and somewhere a joined ship notices the gap in its records. It comes to fill it, smiling.</text>
 <text name="event_XFTL_HYBRIDSEC_CHILDREN_text">A school ship is passing through, full of young ones of two races, playing together. Every game they play has the same rules, and nobody ever loses.</text>
 <text name="event_XFTL_HYBRIDSEC_CHILDREN_c1_choice">Watch for a while.</text>
@@ -885,8 +780,6 @@
 <text name="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c2_choice">(Medbay) Send them your crew's brain scans.</text>
 <text name="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c2_text">Their medic studies the scans for a long time, then laughs with relief. The holdouts send over supplies, and one of their officers asks to come with you. "I'd rather die arguing with the Federation than agree with that thing."</text>
 <text name="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c3_choice">Jump away before they decide.</text>
-<text name="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c4_choice">(Heavy cruiser) Tell them your ship has nothing in it for the hum to talk to.</text>
-<text name="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c4_text">Their engineer asks for your schematics, reads them twice, and starts laughing. "No network at all? You lunatics." The holdouts lower their guns, send over everything they can spare, and one of their officers comes with you.</text>
 <text name="ship_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_SHIP_destroyed_text">The last free Rebels in the sector, and you killed them. CONCORD would call that a waste. You take their supplies.</text>
 <text name="ship_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_SHIP_deadCrew_text">The holdouts' log ends with a long list of ships that said they didn't hum. Yours is on the end of it. You take what's left.</text>
 <text name="event_XFTL_HYBRIDSEC_REBEL_ANTHEM_text">An old Rebel propaganda satellite is still broadcasting at this beacon. The anthem has slowed down over the months, the words have worn away, and now it's just the hum, with a drum underneath.</text>
@@ -930,8 +823,6 @@
 <text name="event_XFTL_HYBRIDSEC_MANTIS_PREY_c2_text">The Mantis lands in your teleporter room swinging. Once it calms down, it offers you its claws. The joined ship just watches you go, a little sad.</text>
 <text name="event_XFTL_HYBRIDSEC_MANTIS_PREY_c3_choice">Leave it to its fate.</text>
 <text name="event_XFTL_HYBRIDSEC_MANTIS_PREY_c3_text">The lifeboat stops struggling before you're out of range.</text>
-<text name="event_XFTL_HYBRIDSEC_MANTIS_PREY_c4_choice">(Teleporter Lv. 4) Beam the Mantis out, and the joined ship's cargo with it.</text>
-<text name="event_XFTL_HYBRIDSEC_MANTIS_PREY_c4_text">Your teleporter reaches far enough to take both. The Mantis lands swinging on a pile of the joined ship's crates. Once it calms down, it offers you its claws, and the joined ship watches its cargo go, a little sad.</text>
 <text name="ship_XFTL_HYBRIDSEC_MANTIS_PREY_SHIP_destroyed_text">The lifeboat's Mantis cheers the explosion, then asks to join your crew. "I want to do that again."</text>
 <text name="ship_XFTL_HYBRIDSEC_MANTIS_PREY_SHIP_deadCrew_text">The joined crew go still. The lifeboat's Mantis boards their ship with you, takes a trophy, and then asks to join your crew.</text>
 <text name="event_XFTL_HYBRIDSEC_MANTIS_TWITCH_text">A joined ship fires a volley at you, then stops. Its Mantis captain apologises, calmly, while its claws keep twitching towards the fire button. "Forgive us. It still remembers how. Please hold still while we... while we..."</text>
@@ -1039,8 +930,6 @@
 <text name="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c2_text">Your team are in and out before anything aboard notices them. The humming never even changes key.</text>
 <text name="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c3_choice">Leave it alone.</text>
 <text name="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c3_text">The humming follows you to the edge of the beacon's range, and then stops.</text>
-<text name="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c4_choice">(Two Teleporters) Beam one team into the sealed hold, and another to the drone bay.</text>
-<text name="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c4_text">Both teams are in and out before anything aboard notices them, one with the hold's supplies, the other with the drone bay's spare parts. The humming never even changes key.</text>
 <text name="event_XFTL_HYBRIDSEC_CRYSTAL_CRACKED_text">A joined ship's Crystal crew are visible through its windows, and they're cracked: thin white lines running through them from wherever the hum went in. They hail you, politely. "It only hurt at first. Let us show you."</text>
 <text name="event_XFTL_HYBRIDSEC_CRYSTAL_CRACKED_c1_choice">Open fire.</text>
 <text name="event_XFTL_HYBRIDSEC_CRYSTAL_CRACKED_c1_text">They take it calmly. Everything is calm over there.</text>
@@ -1104,8 +993,6 @@
 <text name="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c2_text">The free Engi read your Engi's logs, right back to the Blockade Line. "Probability revised to zero. You have been very busy." They give you the station's spare parts, and their best wishes.</text>
 <text name="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c3_choice">Refuse. Nobody scans your ship.</text>
 <text name="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c3_text">"Refusal raises the probability to 98 percent," say the Engi. "Proceeding to option three."</text>
-<text name="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c4_choice">(Heavy cruiser) Point out that your ship has no network for the hum to hide in.</text>
-<text name="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c4_text">The Engi study your schematics in disbelief. "No network. Probability revised to zero. Also: why?" They are so taken with the idea that they load you with the station's spare parts, and one of them asks to see how it works from the inside.</text>
 <text name="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_OUTCOME_2_text">The scan finds something: a trace of the hum in your comms logs from the last sector. The Engi don't wait for an explanation.</text>
 <text name="ship_XFTL_HYBRIDSEC_ENGI_QUARANTINE_SHIP_destroyed_text">The station goes silent and sealed behind its dead guard. You take what you can from the wreck.</text>
 <text name="ship_XFTL_HYBRIDSEC_ENGI_QUARANTINE_SHIP_deadCrew_text">The guard ship is yours. Its last log entry: "Probability we were wrong about them: rising."</text>
@@ -1128,8 +1015,6 @@
 <text name="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c1_text">"We forgive you," they say, and keep shooting.</text>
 <text name="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c2_choice">(Mind Control) Remind the Zoltan of their vows.</text>
 <text name="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c2_text">Your mind control reaches past the hum to the vows underneath. The Zoltan stop firing, power down their own weapons, and refuse to power them up again, however calmly the rest of their crew ask. You take their cargo while they argue.</text>
-<text name="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c3_choice">(Two Mind Controls) Remind every Zoltan aboard of their vows at once.</text>
-<text name="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c3_text">Every Zoltan aboard remembers their vows at the same moment. They power down the weapons, lock the rest of the crew out of them, and apologise to you properly this time. You take the cargo, and one of them asks to come with you, to keep their vows somewhere quieter.</text>
 <text name="ship_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_SHIP_destroyed_text">The ship's last broadcast is another apology. Your crew find it harder to hear than the shooting.</text>
 <text name="ship_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_SHIP_deadCrew_text">The joined crew are dead. The Zoltan's vows are still written on the bulkheads, under the targeting charts. You take what you need.</text>
 <text name="event_XFTL_HYBRIDSEC_ZOLTAN_SHIELD_text">A Zoltan shield station hangs over the planet here, holding a shield over the whole world. CONCORD has joined it, and now the shield hums: everyone underneath can hear it, all the time. A joined ship guards the generator.</text>
@@ -1162,8 +1047,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_c3_choice">(Engi) Your Engi offers to talk to the relay in its own language.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_c3_text">Your Engi trades a few seconds of nonsense with the relay, and comes back with its codes, and a headache. The guard never notices a thing.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_c4_choice_2">Leave the relay alone.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_c5_choice">(Two Hacking Systems) Hack the relay and its guard at the same time.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_c5_text">One probe tells the guard that everything is fine, while the other copies the relay's codes and its supply manifests. The guard is still circling peacefully when you jump away with both.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_text">CONCORD's relay here sits behind an old Rebel checkpoint, still fully staffed. A joined ship waits at the barrier, and a cheerful officer hails you. "Relay access needs form 27-B, in triplicate. Nobody needs forms now, of course. We just like them. They're so calm."</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c1_choice">Run the barrier, and destroy the guard.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c1_text">The officer sighs, files your refusal, and opens fire. Behind the checkpoint, the relay keeps humming.</text>
@@ -1172,8 +1055,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_OUTCOME_2_text">The officer reads your forms twice, and frowns. "Section four is blank. Only the unjoined leave section four blank." The guard swings out from behind the barrier.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c3_choice">(2 Human Crew) Your crew put on their old uniforms, and inspect the checkpoint instead.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c3_text">Your crew march aboard, find three minor violations, and take the relay's codes away for review. The joined officers apologise in unison, and see them off.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c4_choice">(Heavy cruiser) Declare your ship a mobile station. Stations don't need forms.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c4_text">The officer checks the regulations. Stations are exempt, and your ship is, by any measure, a station. He waves you through, and the relay sends you its codes along with a station's allowance of supplies.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c5_choice">(Hacking) Stamp your own forms, from inside their system.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c5_text">Your probe files your request, approves it, countersigns it and archives it. The relay sends you its codes at once. Nobody at the checkpoint ever reads the file.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_REBEL_c6_choice">Turn back at the barrier.</text>
@@ -1185,8 +1066,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_OUTCOME_2_text">Halfway in, a hunter's old instinct wins. Something strikes your ship out of the dark, then goes still again, ashamed. But the guard has seen you.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c3_choice">(2 Mantis Crew) Your Mantis stalk the relay the old way.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c3_text">Your Mantis cross the hunting ground in a pod, one still moment at a time. The joined hunters watch them pass, and something in their eyes remembers. Your Mantis come back with the relay's codes, and won't talk about it.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c4_choice">(Twin Weapon) Run out your twin weapon, where every hunter can see it.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c4_text">Every hunter in the field turns to look at your twin weapon. Somewhere under the hum, they still know what the biggest claws mean. The guard backs away from the relay, and the hunters leave offerings at the beacon as you take its codes.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c5_choice">(Cloaking) Cloak, and slip through the hunting ground.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c5_text">Your ship vanishes, and the hunters go on waiting for nothing. You copy the relay's codes and slip back out before the cloak runs dry.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c6_choice">Leave the hunting ground alone.</text>
@@ -1201,8 +1080,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_ROCK_c3_text">Your Rockmen kneel at the gates and pray the old crusade's prayers, which aren't about agreeing with anyone. The joined priests are so moved that they forget to stop them taking the relay's codes.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ROCK_c4_choice">(Rock Plating) Show the gatekeepers the crusade's plating on your hull.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ROCK_c4_text">The gatekeepers see the old plating on your hull, and bow. "The shrine's builders were armoured just so." They open the gates, and the relay's codes, to a pilgrim of the old order.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_ROCK_c5_choice">(Heavy cruiser) Moor your ship beside the shrine, like a second fortress.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_ROCK_c5_text">Your ship is nearly as big as the shrine. The pilgrims take it for a new wing, and start singing at it. While they do, your crew walk in through the gates, and take the relay's codes and some of the shrine's offerings.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ROCK_c6_choice">Leave the pilgrims to their hymn.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_text">Your sensors find CONCORD's relay at the beacon, and then another, and another: a dozen relays, each one humming, each one exactly the same. A Slug mirage. Somewhere behind it is the real one, and a joined ship that whispers on every channel: "Which one? Go on, guess."</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_c1_choice">Hunt down the guard, and make it show you the real one.</text>
@@ -1212,8 +1089,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_OUTCOME_2_text">The relay you picked melts away as you reach it. The asteroid behind it doesn't, and you hit it. The guard comes out of the shimmer behind you, laughing.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_c3_choice">(Slug Crew) Ask your Slug which one is real.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_c3_text">Your Slug looks at the dozen relays for about a second, snorts, and points. "That one. Amateurs." It's right. You copy the codes while the mirage tries very hard to look convincing.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_c4_choice">(Two Sensors) Triangulate the relays with both your sensors.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_c4_text">Two sensors, two angles: eleven of the relays have no parallax at all. You fly to the twelfth, take its codes, and the cargo pods the mirage was hiding too.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_SLUG_c5_choice">Don't play its game.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_text">CONCORD's relay here is half eaten. Joined Lanius cling to its dishes, chewing slowly, sharing every bite with the joined ship that guards them. What's left of the relay still hums, a little thinner every hour.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c1_choice">Destroy the guard, and take what's left of the relay.</text>
@@ -1223,8 +1098,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_OUTCOME_2_text">Your team come back with the relay's codes. A few of the Lanius come back with them, curious about the taste of your ship.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c3_choice">(2 Lanius Crew) Your Lanius offer to help with the meal.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c3_text">Your Lanius settle in among the joined ones and start eating, very politely, straight towards the code core. Nobody minds: everyone shares now. They come back with the codes, and full.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c4_choice">(Two Teleporters) Beam one team over with a crate of scrap for the Lanius, and another to the code core.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c4_text">While the Lanius crowd round the scrap, your second team pulls the relay's codes, and the spare parts the Lanius hadn't reached yet.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c5_choice">Leave them to their meal.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_text">CONCORD's relay here is made of crystal: a great lattice cracked with thin white lines, ringing the hum in perfect tune. Every ship near it rings in tune too, even yours, faintly. A joined ship guards it, chiming softly.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c1_choice">Destroy the guard, and break the tune.</text>
@@ -1234,8 +1107,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_OUTCOME_2_text">Your crew miss the note. The relay shrieks, and something aboard your ship cracks in sympathy. The guard stops chiming, and turns.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c3_choice">(Crystal Crew) Your Crystal sings a note just off the hum.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c3_text">Your Crystal sings one note, a hair off the hum: the old song's note. The relay rings it back, confused, and its codes spill out with it. Your Crystal looks very tired, and very pleased.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c4_choice">(Triple Weapon) Fire your triple weapon at the lattice, three shots in a chord.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c4_text">Three shots strike the lattice at once, in a chord the hum has no answer to. The relay rings itself open, codes and all, and the guard goes quiet to listen. Shards of the lattice drift loose, and your crew pick out the best.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c5_choice">(Crystal Vengeance) Let the shards in your hull ring against the relay.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c5_text">The Crystal shards built into your hull ring out of tune, on purpose. The lattice shudders, and gives up its codes just to make them stop.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c6_choice">Leave it ringing.</text>
@@ -1247,8 +1118,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_ENGI_OUTCOME_2_text">Your request is processed in 0.3 seconds. "Requester is not joined. Recommended action: join requester." The guard comes to carry out the recommendation.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ENGI_c3_choice">(2 Engi Crew) Your Engi file a bug report against the relay.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ENGI_c3_text">Your Engi report a duplicate key in the relay's access table, with a fix attached. The relay applies the fix at once, efficiently, and the fix sends your Engi its codes.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_ENGI_c4_choice">(Two Drone Controls) Send in two swarms of drones to optimise the relay.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_ENGI_c4_text">The relay counts your drones as extra capacity, and hands them work, its codes, and spare parts for every one. The guard notes the efficiency gain, and approves.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ENGI_c5_choice">Close the ticket, and leave.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_text">CONCORD's relay here is kept by a vigil of Zoltan ships, glowing and dimming around it in time with the hum, like one slow heartbeat. They power the relay with their own light. A joined ship keeps watch over the vigil, glowing with it.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c1_choice">Destroy the guard, and break the vigil.</text>
@@ -1258,8 +1127,6 @@
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_OUTCOME_2_text">You wait, and wait, and the glow never dims: the vigil has been watching you all along. CONCORD's fleet has crept closer, and the guard turns to welcome you.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c3_choice">(2 Zoltan Crew) Your Zoltan glow out of time with the vigil.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c3_text">Your Zoltan glow on the off-beat, steadily, together. The vigil falters, trying to fit them in, and the relay dims long enough for you to copy its codes.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c4_choice">(Two Batteries) Power the relay yourself, so that the vigil can rest.</text>
-<text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c4_text">Your batteries pour more power into the relay than the whole vigil gives it. The Zoltan dim, gratefully, and the relay hands you its codes as thanks, with the vigil's spare supplies.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c5_choice">(Mind Control) Remind one of the Zoltan of its vows.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c5_text">One Zoltan in the vigil goes dark, and remembers. Before the hum takes it back, it sends you the relay's codes, and a short prayer.</text>
 <text name="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c6_choice">Leave the vigil to its watch.</text>
@@ -1364,8 +1231,6 @@
 <text name="event_XFTL_CRYSTAL_GUARDIAN_c2_text">The guardian charges its weapons.</text>
 <text name="event_XFTL_CRYSTAL_GUARDIAN_c3_choice">(Crystal Crew) Have your Crystal ask leave to pray at the site.</text>
 <text name="event_XFTL_CRYSTAL_GUARDIAN_c3_text">The guardian lets your Crystal pass. They come back from the site with a gift from its keepers.</text>
-<text name="event_XFTL_CRYSTAL_GUARDIAN_c4_choice">(Two Shields) Raise both shield generators and hold your ground.</text>
-<text name="event_XFTL_CRYSTAL_GUARDIAN_c4_text">The guardian fires a warning volley, and both your shields hold it. Impressed, it lets you approach the site, where its keepers leave offerings for the worthy.</text>
 <text name="ship_XFTL_CRYSTAL_GUARDIAN_SHIP_destroyed_text">The guardian shatters. Among the shards of its ship is a weapon unlike any you've seen.</text>
 <text name="ship_XFTL_CRYSTAL_GUARDIAN_SHIP_deadCrew_text">The guardian's crew are dead. Their ship, made of crystal, is worth a fortune.</text>
 <text name="event_XFTL_CRYSTAL_SHARDS_text">A Crystal hermit lives alone on an asteroid. "I have been waiting for someone to carry my song to the stars." They ask to join your crew.</text>
@@ -1411,11 +1276,7 @@
 <text name="ship_XFTL_ENGI_ROGUE_SHIP_deadCrew_text">The ship's computer killed its crew before you could stop it. You salvage what you can.</text>
 <text name="event_XFTL_ENGI_NANITE_SWARM_c4_choice">(2 Engi Crew) Have your Engi sing the swarm a work order together.</text>
 <text name="event_XFTL_ENGI_NANITE_SWARM_c4_text">Two Engi voices are a proper instruction. The nanites seal your hull, then rewire your reactor to Engi standards before they drift off.</text>
-<text name="event_XFTL_ENGI_LIBRARY_c4_choice">(Two Sensors) Copy their library while they talk.</text>
-<text name="event_XFTL_ENGI_LIBRARY_c4_text">Your second sensors array reads everything the library transmits while the first keeps them talking. You come away with a drone schematic and a map of the sector, and give nothing in return.</text>
 <text name="event_XFTL_ENGI_LIBRARY_OUTCOME_2_text">The schematics carry a worm. Before your crew can purge it, it shuts down one of your systems.</text>
-<text name="event_XFTL_ENGI_DRONE_FACTORY_c4_choice">(Drone Control Lv. 4) Broadcast a master code from your drone control.</text>
-<text name="event_XFTL_ENGI_DRONE_FACTORY_c4_text">Your drone control is more advanced than anything the factory has seen. It takes you for its owner, and hands over its newest drone and a load of parts.</text>
 <text name="event_XFTL_ENGI_ROGUE_AI_c4_choice">(3 Engi Crew) Let your Engi talk the computer down.</text>
 <text name="event_XFTL_ENGI_ROGUE_AI_c4_text">Three Engi out-argue one computer. It agrees to retire peacefully. The Engi crew reward you, and one of them asks to join a ship with such persuasive Engi.</text>
 <text name="event_XFTL_ENGI_SHIPYARD_text">An Engi repair yard orbits the beacon, its drones crawling over half a dozen hulls. "Overhauls available. Price: thirty scrap. Results: probable."</text>
@@ -1443,8 +1304,6 @@
 <text name="event_XFTL_CIV_FERRY_c4_text">Your booster kicks the dead drive back to life on the first try. The captain pays you well, and one of the passengers, an engineer, asks to come with you.</text>
 <text name="event_XFTL_CIV_RACE_text">A group of civilian pilots are holding an illegal race through the beacon's debris field. "Fancy a go? Entry is ten scrap, winner takes the pot."</text>
 <text name="event_XFTL_CIV_RACE_c1_choice">Enter the race.</text>
-<text name="event_XFTL_CIV_RACE_c2_choice">(Advanced Engines) Enter the race, and leave them in your wake.</text>
-<text name="event_XFTL_CIV_RACE_c2_text">The other pilots never stood a chance. You collect the pot.</text>
 <text name="event_XFTL_CIV_RACE_c3_choice">Decline.</text>
 <text name="event_XFTL_CIV_RACE_OUTCOME_1_text">You win by a hair, and collect the pot.</text>
 <text name="event_XFTL_CIV_RACE_OUTCOME_2_text">You come in last, and lose your entry fee.</text>
@@ -1455,8 +1314,6 @@
 <text name="event_XFTL_CIV_MEDICAL_c2_choice">(Upgraded Medbay) Take some of the wounded into your medbay.</text>
 <text name="event_XFTL_CIV_MEDICAL_c2_text">Your medbay saves several lives. One of the patients, a pilot, asks to join your crew once they're back on their feet.</text>
 <text name="event_XFTL_CIV_MEDICAL_c3_choice">You can't afford the time.</text>
-<text name="event_XFTL_CIV_MEDICAL_c4_choice">(Medbay Lv. 4) Take the worst cases into your medbay.</text>
-<text name="event_XFTL_CIV_MEDICAL_c4_text">Your medbay heals wounds the frigate's doctors had given up on. The doctors share their supplies with you, and a pilot you saved asks to join your crew.</text>
 <text name="event_XFTL_CIV_MEDICAL_OUTCOME_2_text">While your crew are aboard the frigate, the Rebel raiders come back to finish the job.</text>
 <text name="event_XFTL_CIV_ARCHIVIST_text">An old archivist is broadcasting from a station full of records from before the war. "I've heard whispers of something called Project Chonkestrel. Bring me anything you know, and I'll trade you for it."</text>
 <text name="event_XFTL_CIV_ARCHIVIST_c1_choice">Share what's in your data.</text>
@@ -1474,8 +1331,6 @@
 <text name="event_XFTL_CIV_ARCHIVIST_AMBUSH_c3_text">Your hacking drone rewrites their records. They fly off after a ship that doesn't exist.</text>
 <text name="event_XFTL_CIV_ARCHIVIST_AMBUSH_c4_choice">(Engi Crew) Have your Engi rewrite your ship's signature.</text>
 <text name="event_XFTL_CIV_ARCHIVIST_AMBUSH_c4_text">Your Engi changes your ship's signature in moments. The hunters scan you twice, decide you're someone else, and leave.</text>
-<text name="event_XFTL_CIV_ARCHIVIST_c4_choice">(Heavy cruiser) Invite the archivist to see your ship.</text>
-<text name="event_XFTL_CIV_ARCHIVIST_c4_text">The archivist walks your corridors in silence, then laughs. "Project Chonkestrel. So it's real." They give you a star chart and one of their old Federation weapons, and won't take a scrap for either.</text>
 <text name="event_XFTL_CIV_DESERTER_text">A Rebel deserter has been hiding on a civilian station. Station security has found them, and the Rebels are offering a reward.</text>
 <text name="event_XFTL_CIV_DESERTER_c1_choice">Smuggle the deserter off the station.</text>
 <text name="event_XFTL_CIV_DESERTER_c2_choice">Stay out of it.</text>
@@ -1537,16 +1392,12 @@
 <text name="event_XFTL_MANTIS_OUTCAST_OUTCOME_3_text">It was lying. The Mantis attacks your crew, and its clan's ship arrives right behind it!</text>
 <text name="event_XFTL_MANTIS_OUTCAST_c3_choice">(Mantis Crew) Have your Mantis question the outcast.</text>
 <text name="event_XFTL_MANTIS_OUTCAST_c3_text">Your Mantis listens, sniffs the air, and decides it's telling the truth. The outcast takes its place among your crew.</text>
-<text name="event_XFTL_MANTIS_OUTCAST_c4_choice">(Mind Control Lv. 4) Read its mind before you open the airlock.</text>
-<text name="event_XFTL_MANTIS_OUTCAST_c4_text">Its mind is an open book. It's telling the truth, and it knows where its clan hid the loot from their last raid. It joins your crew, and shows you the way.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_text">A Mantis mercenary guild has carved its hall into an asteroid here, and warships under its colours come and go. A broker hails you. "Blades for hire. One fight, forty scrap. Or take a contract of your own, if you have the stomach for it."</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c1_choice">Pay the 40 scrap.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c1_text">The broker clicks. "A warship will fly with you. When the next enemy shows itself, it will be there."</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c2_choice">Ask for a contract of your own.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c3_choice">(Mantis Crew) Let your Mantis bargain with the broker.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c3_text">Your Mantis and the broker hiss at each other for a long while. The broker settles for twenty scrap, and a warship falls in behind you for your next fight.</text>
-<text name="event_XFTL_MANTIS_GUILD_HALL_c4_choice">(Heavy cruiser) Offer the guild your ship's guns for a contract.</text>
-<text name="event_XFTL_MANTIS_GUILD_HALL_c4_text">The broker looks your ship over, and hands you a contract no smaller ship could take: a rival guild's outpost, lightly held. You're back before the broker's finished its meal, and the guild pays well.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c5_choice">(Guild Friend) Give the broker your name.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c5_text">The broker checks the guild's ledger, and its mandibles twitch. "You paid our sisters in full, and did not haggle. A guild friend pays nothing here." A warship falls in behind you for your next fight.</text>
 <text name="event_XFTL_MANTIS_GUILD_HALL_c6_choice">Leave.</text>
@@ -1570,20 +1421,14 @@
 <text name="event_XFTL_NEBULA_COLLISION_c2_text">You slip past the freighter with metres to spare. Its grateful captain sends over some supplies.</text>
 <text name="event_XFTL_NEBULA_COLLISION_OUTCOME_1_text">You miss the freighter by a hair.</text>
 <text name="event_XFTL_NEBULA_COLLISION_OUTCOME_2_text">You clip the freighter's hull. Both ships are damaged, but nobody is killed.</text>
-<text name="event_XFTL_NEBULA_COLLISION_c3_choice">(Heavy cruiser) Hold your course, and let the freighter get out of your way.</text>
-<text name="event_XFTL_NEBULA_COLLISION_c3_text">The freighter sees the size of you and swerves hard. Its shaken captain sends over supplies, and an apology.</text>
 <text name="event_XFTL_NEBULA_GAS_HARVEST_text">The nebula here is rich in gases that can be refined into fuel, if you're willing to spend the time.</text>
 <text name="event_XFTL_NEBULA_GAS_HARVEST_c1_choice">Harvest the gas.</text>
 <text name="event_XFTL_NEBULA_GAS_HARVEST_c1_text">You collect enough gas for some fuel, but the Rebel fleet gets closer while you work.</text>
 <text name="event_XFTL_NEBULA_GAS_HARVEST_c2_choice">Move on.</text>
-<text name="event_XFTL_NEBULA_GAS_HARVEST_c3_choice">(Oxygen Lv. 4) Run the gas through your oxygen system's scrubbers.</text>
-<text name="event_XFTL_NEBULA_GAS_HARVEST_c3_text">Your oxygen system refines the gas as fast as you can draw it in. You fill your tanks and leave before the fleet gets close.</text>
 <text name="event_XFTL_NEBULA_HIDING_FLEET_text">A group of civilian ships is hiding in the nebula from the Rebel fleet. They're running out of supplies.</text>
 <text name="event_XFTL_NEBULA_HIDING_FLEET_c1_choice">Share your supplies.</text>
 <text name="event_XFTL_NEBULA_HIDING_FLEET_c1_text">The civilians thank you. One of their pilots wants to fight the Rebels, and joins you.</text>
 <text name="event_XFTL_NEBULA_HIDING_FLEET_c2_choice">Leave them.</text>
-<text name="event_XFTL_NEBULA_HIDING_FLEET_c3_choice">(Heavy cruiser) Escort the civilians out of the nebula.</text>
-<text name="event_XFTL_NEBULA_HIDING_FLEET_c3_text">Nobody tries anything with a heavy cruiser riding alongside. The civilians reach a safe beacon, and one of their pilots stays with you to fight the Rebels.</text>
 <text name="text_XFTL_RADIATION_EMPTY_1">The nebula here glows a sickly green. Your radiation alarms go off the moment you arrive. Better not stay long, or keep your crew in the medbay or clonebay.</text>
 <text name="text_XFTL_RADIATION_EMPTY_2">A radioactive nebula. The gas is harmless to your hull, but not to your crew.</text>
 <text name="text_XFTL_RADIATION_EMPTY_3">Your sensors are blind, and your crew's dosimeters are climbing. There's nothing here worth staying for.</text>
@@ -1607,8 +1452,6 @@
 <text name="event_XFTL_DARK_DERELICT_OUTCOME_1_text">Your team find the derelict's stores untouched.</text>
 <text name="event_XFTL_DARK_DERELICT_OUTCOME_2_text">There's a weapon still mounted on the derelict, and your team bring it back.</text>
 <text name="event_XFTL_DARK_DERELICT_OUTCOME_3_text">The derelict isn't empty. Its crew followed your team back through the airlock!</text>
-<text name="event_XFTL_DARK_DERELICT_c3_choice">(Two Teleporters) Beam a team into each end of the derelict at once.</text>
-<text name="event_XFTL_DARK_DERELICT_c3_text">Your teams sweep the derelict from both ends at once, and meet in the middle with its stores and a weapon still in working order.</text>
 <text name="text_XFTL_MIRAGE_EMPTY_1">The nebula shimmers with purple light. Your map shows ships at every beacon nearby, and you can't tell which are real.</text>
 <text name="text_XFTL_MIRAGE_EMPTY_2">A mirage nebula. Your sensors keep picking up ships that aren't there, and missing the ones that are.</text>
 <text name="text_XFTL_MIRAGE_EMPTY_3">Ghost signals flicker across your map. Somewhere among them may be real ones.</text>
@@ -1620,8 +1463,6 @@
 <text name="event_XFTL_MIRAGE_FLEET_c3_text">Your sensors cut through the mirage. There's no fleet, but there is a drifting cargo pod nearby.</text>
 <text name="event_XFTL_MIRAGE_FLEET_OUTCOME_1_text">The fleet fades away. It was a mirage after all.</text>
 <text name="event_XFTL_MIRAGE_FLEET_OUTCOME_2_text">Most of the fleet fades away, but one ship doesn't. It's a real Rebel scout, and it's seen you.</text>
-<text name="event_XFTL_MIRAGE_FLEET_c4_choice">(Two Sensors) Cross-check the signal on both sensor arrays.</text>
-<text name="event_XFTL_MIRAGE_FLEET_c4_text">Where the two arrays disagree, it's a mirage. Where they agree, there's a cargo pod, and the wreck of a Rebel scout that fell for the same trick.</text>
 <text name="event_XFTL_MIRAGE_TRADER_text">A trading post shimmers in the purple haze, broadcasting its prices. It looks real enough.</text>
 <text name="event_XFTL_MIRAGE_TRADER_c1_choice">Approach the trading post.</text>
 <text name="event_XFTL_MIRAGE_TRADER_c2_choice">Don't trust it.</text>
@@ -1645,8 +1486,6 @@
 <text name="event_XFTL_RADFIELDS_PIRATE_BASE_c2_choice">Leave before they notice you.</text>
 <text name="event_XFTL_RADFIELDS_PIRATE_BASE_c3_choice">(Rock Crew) Send your Rockman to sneak into the base through the radiation.</text>
 <text name="event_XFTL_RADFIELDS_PIRATE_BASE_c3_text">Your Rockman strolls through the radiation the pirates count on to keep visitors out, and comes back with an armful of their stores.</text>
-<text name="event_XFTL_RADFIELDS_PIRATE_BASE_c4_choice">(Two Hacking Systems) Hack the guard ship and the base at once.</text>
-<text name="event_XFTL_RADFIELDS_PIRATE_BASE_c4_text">One hack shuts down the guard ship's weapons, the other opens the base's cargo doors. You're gone with their stores before they get their systems back.</text>
 <text name="ship_XFTL_RADFIELDS_PIRATE_destroyed_text">With the guard ship gone, you raid the pirate base's stores.</text>
 <text name="ship_XFTL_RADFIELDS_PIRATE_deadCrew_text">The pirates' suits didn't save them. You raid the base's stores.</text>
 <text name="event_XFTL_RADFIELDS_PILGRIMS_text">A group of Rockmen are bathing their ship in the radiation, chanting. "The light of the star that died here makes us stronger!"</text>
@@ -1668,8 +1507,6 @@
 <text name="event_XFTL_MIRAGE_DISTRESS_OUTCOME_1_text">The ship is real, and its crew are grateful for your help.</text>
 <text name="event_XFTL_MIRAGE_DISTRESS_OUTCOME_2_text">There's nothing there but haze. You've wasted fuel chasing a ghost.</text>
 <text name="event_XFTL_MIRAGE_DISTRESS_OUTCOME_3_text">The "distress signal" was bait. Pirates are waiting for you.</text>
-<text name="event_XFTL_MIRAGE_DISTRESS_c4_choice">(Cloaking Lv. 4) Approach under a long cloak, and look before you help.</text>
-<text name="event_XFTL_MIRAGE_DISTRESS_c4_text">Your cloak lasts long enough to circle the ship twice. It's real, and alone. Its crew are amazed when you appear beside them, and generous with their thanks.</text>
 <text name="event_XFTL_MIRAGE_ILLUSIONISTS_text">A Slug ship hails you. "Want to see a trick? We can make your ship look like a whole fleet, for a small fee."</text>
 <text name="event_XFTL_MIRAGE_ILLUSIONISTS_c1_choice">Pay for the trick.</text>
 <text name="event_XFTL_MIRAGE_ILLUSIONISTS_c1_text">The Slugs project a phantom fleet behind you. The Rebels tracking you will think twice before following.</text>
@@ -1695,8 +1532,6 @@
 <text name="event_XFTL_DARK_LIGHTHOUSE_c1_text">The keeper uploads their charts of the sector to your map.</text>
 <text name="event_XFTL_DARK_LIGHTHOUSE_c2_choice">Ask for supplies.</text>
 <text name="event_XFTL_DARK_LIGHTHOUSE_c2_text">The keeper doesn't have much, but shares what they can.</text>
-<text name="event_XFTL_DARK_LIGHTHOUSE_c3_choice">(Two Backup Batteries) Offer the keeper a charge from one of your batteries.</text>
-<text name="event_XFTL_DARK_LIGHTHOUSE_c3_text">The lighthouse's lamp burns brighter than it has in years. The grateful keeper uploads their charts to your map, and fills your tanks from their reserve.</text>
 <text name="event_XFTL_DARK_LIGHTHOUSE_OUTCOME_2_text">The keeper talks for hours, glad of the company. By the time the charts are uploaded, the Rebel fleet has closed in.</text>
 <text name="event_XFTL_DARK_LIGHTHOUSE_SUPPLIES_2_text">The keeper's supplies turn out to be a pirate cache, and its owners come back for it while you're loading.</text>
 <text name="event_XFTL_DARK_LURKERS_text">Something is draining your hull. In the darkness, a Lanius ship has latched onto you, and is feeding on your armour.</text>
@@ -1720,14 +1555,10 @@
 <text name="event_XFTL_RADFIELDS_STATION_c2_choice">(Rockman) Send your Rockman in. Radiation means nothing to them.</text>
 <text name="event_XFTL_RADFIELDS_STATION_c2_text">Your Rockman strolls through the station as if it were a garden, and comes back with the lab's coordinates and an armful of salvage. The lab is marked on your map.</text>
 <text name="event_XFTL_RADFIELDS_STATION_c3_choice">Leave the station to its ghosts.</text>
-<text name="event_XFTL_RADFIELDS_STATION_c4_choice">(Medbay Lv. 4) Send a full team through every deck, and let your medbay flush the radiation out of them after.</text>
-<text name="event_XFTL_RADFIELDS_STATION_c4_text">Your team search the whole station in half the time, and come back glowing. Your medbay has them right again within the hour. They've found the lab's coordinates, and the best of the station's stores. The lab is marked on your map.</text>
 <text name="event_XFTL_RADFIELDS_CORE_text">The lab clings to a rock at the edge of the supernova's core. A pirate ship is already docked, stripping it for parts, and its captain doesn't take kindly to company.</text>
 <text name="event_XFTL_RADFIELDS_CORE_c1_choice">Drive them off.</text>
 <text name="event_XFTL_RADFIELDS_CORE_c1_text">The pirates cast off and come about.</text>
 <text name="event_XFTL_RADFIELDS_CORE_c2_choice">Leave the lab to them.</text>
-<text name="event_XFTL_RADFIELDS_CORE_c3_choice">(Two Teleporters) Beam one team onto the pirates' bridge to keep them busy, and another into the lab for the prototype.</text>
-<text name="event_XFTL_RADFIELDS_CORE_c3_text">While one team holds the pirates' bridge, the other carries the shielding prototype's crate out of the lab. Both are back aboard before the pirates know what they've lost, with a few things from the pirates' hold besides. The prototype fits your bulkheads. Radiation won't trouble your crew again.</text>
 <text name="ship_XFTL_RADFIELDS_SCAVENGER_destroyed_text">With the pirates gone, your crew search the lab. The shielding prototype is still in its crate, and it fits your bulkheads. Radiation won't trouble your crew again.</text>
 <text name="ship_XFTL_RADFIELDS_SCAVENGER_deadCrew_text">The pirates are dead, and their ship and the lab are yours to search. The shielding prototype is still in its crate, and it fits your bulkheads. Radiation won't trouble your crew again.</text>
 <text name="event_XFTL_MIRAGE_GHOSTS_text">Three identical contacts hang in the purple haze, each repeating the same derelict's beacon. Only one of them is real.</text>
@@ -1744,8 +1575,6 @@
 <text name="event_XFTL_MIRAGE_DERELICT_text">The derelict is real: a Slug spy ship, its crew long gone, its hull covered in emitters. They're still running, filling the nebula around it with copies of itself. That's where the Expanse's ghosts come from, or some of them.</text>
 <text name="event_XFTL_MIRAGE_DERELICT_c1_choice">Strip the projector, and anything else of use.</text>
 <text name="event_XFTL_MIRAGE_DERELICT_c1_text">Your engineer gets the projector working on your own hull. In a fight, your ship won't be the only one the enemy sees, for a while at least. The spy ship's weapons locker has something worth taking too.</text>
-<text name="event_XFTL_MIRAGE_DERELICT_c2_choice">(Two Cloaking Systems) Run both cloaks while your engineer works, so the derelict's ghosts are all anyone can see out here.</text>
-<text name="event_XFTL_MIRAGE_DERELICT_c2_text">With both cloaks running, the only ships to be seen out here are the derelict's ghosts. Your engineer gets the projector working on your own hull, and you empty the spy ship's weapons locker at your leisure. In a fight, your ship won't be the only one the enemy sees, for a while at least.</text>
 <text name="event_XFTL_MIRAGE_DERELICT_c3_choice">Leave it to haunt the Expanse.</text>
 <text name="event_XFTL_MIRAGE_DERELICT_OUTCOME_3_text">Your engineer gets the projector working on your own hull, but as it comes away, every emitter on the derelict flares at once, and scatters copies of your ship across the nebula. A pirate ship that had been hunting the ghosts picks out the one that's real: yours. It comes in fast, before you can reach the weapons locker.</text>
 <text name="event_XFTL_DARK_HULK_TRAIL_text">Your sensors brush against a trail of debris: hull plates, old and huge, drifting deeper into the dark. They're from a warship far bigger than any built now.</text>
@@ -1754,8 +1583,6 @@
 <text name="event_XFTL_DARK_HULK_TRAIL_c2_choice">(Lanius) Let your Lanius taste the plates.</text>
 <text name="event_XFTL_DARK_HULK_TRAIL_c2_text">Your Lanius licks a hull plate, thinks, and points into the dark without a word. They know that alloy, and where the rest of it is. They pocket a few plates for later.</text>
 <text name="event_XFTL_DARK_HULK_TRAIL_c3_choice">Leave the dead to the dark.</text>
-<text name="event_XFTL_DARK_HULK_TRAIL_c4_choice">(Two Sensors) Track the plates' drift with both sensors, back to where it started.</text>
-<text name="event_XFTL_DARK_HULK_TRAIL_c4_text">Your two sensors follow the plates' drift back through the dark, and pick out the richest of them on the way for your crew to haul aboard. You mark where the trail leads on your map.</text>
 <text name="event_XFTL_DARK_HULK_TRAIL_OUTCOME_3_text">The debris thickens faster than your sensors can follow, and a hull plate the size of your bridge comes out of the dark. It leaves a dent you'll be repairing for a while, but behind it, the trail is plain to see. You mark where it leads on your map.</text>
 <text name="event_XFTL_DARK_HULK_text">The dreadnought hangs in the dark, dead for a century, its hull scored by things that couldn't see it either. Its sensor mast is still intact: the one thing aboard built to see in here. One stasis pod still glows faintly in its medbay.</text>
 <text name="event_XFTL_DARK_HULK_c1_choice">Board it, and cut the sensors and the pod free.</text>
@@ -1763,8 +1590,6 @@
 <text name="event_XFTL_DARK_HULK_c2_choice">(Lanius) Your Lanius can eat a way in through the hull, away from the turrets.</text>
 <text name="event_XFTL_DARK_HULK_c2_text">Your Lanius chew a tunnel straight to the sensor mast and the medbay, and the turrets never notice. You leave with its sensors on your own mast, and a sleeper from the pod who knows a great deal about old warships.</text>
 <text name="event_XFTL_DARK_HULK_c3_choice">Leave the dreadnought to the dark.</text>
-<text name="event_XFTL_DARK_HULK_c4_choice">(Two Drone Controls) Send drones in from both systems ahead of your crew, to draw the turrets' fire.</text>
-<text name="event_XFTL_DARK_HULK_c4_text">The turrets wake and chase your drones round the hull, while your crew cut their way in behind them. You leave with the dreadnought's sensors on your own mast, a sleeper from the pod who knows a great deal about old warships, and the hull plates your drones brought back.</text>
 <text name="event_XFTL_DARK_HULK_OUTCOME_3_text">Its automated defences wake as your crew cut their way in, and its reactor with them. The turrets hole your hull and wreck a system before your crew shut them down, and the surge kills the stasis pod before anyone reaches it. You leave with the dreadnought's sensors on your own mast, and nothing else.</text>
 <!-- END text of events_nebula.xml.append -->
 
@@ -1794,8 +1619,6 @@
 <text name="event_XFTL_PIRATE_RANSOM_c3_choice">Stay out of it.</text>
 <text name="event_XFTL_PIRATE_RANSOM_OUTCOME_1_text">The family is released, and the merchant keeps their word.</text>
 <text name="event_XFTL_PIRATE_RANSOM_OUTCOME_2_text">The family is released, but the merchant disappears without paying you back.</text>
-<text name="event_XFTL_PIRATE_RANSOM_c4_choice">(Two Teleporters) Beam teams onto both pirate decks at once.</text>
-<text name="event_XFTL_PIRATE_RANSOM_c4_text">One team grabs the family while the other holds the pirates at their own guns. You're gone before they can react. The merchant keeps their word, and rewards you.</text>
 <text name="ship_XFTL_PIRATE_KIDNAPPERS_destroyed_text">The family's escape pod gets away before the pirate ship explodes. The merchant rewards you.</text>
 <text name="ship_XFTL_PIRATE_KIDNAPPERS_deadCrew_text">You free the family from the pirate ship. The merchant rewards you, and you take the pirates' loot too.</text>
 <text name="event_XFTL_PIRATE_TOLL_text">A pirate gang has claimed this beacon. "Toll's fifteen scrap, or we take it out of your hull."</text>
@@ -1805,9 +1628,6 @@
 <text name="event_XFTL_PIRATE_TOLL_c2_text">"Your choice." The pirates attack.</text>
 <text name="event_XFTL_PIRATE_TOLL_c3_choice">(Cloaking) Cloak, and slip past.</text>
 <text name="event_XFTL_PIRATE_TOLL_c3_text">By the time the pirates realise you were there, you've gone.</text>
-<text name="event_XFTL_PIRATE_TOLL_c4_choice">(Heavy cruiser) Bring your cruiser alongside, and ask them to repeat that.</text>
-<text name="event_XFTL_PIRATE_TOLL_c4_text">The pirates take a long look at your ship, and decide the toll doesn't apply to ships like yours. They keep well out of your way.</text>
-<text name="event_XFTL_PIRATE_TOLL_c4_fail_text">The pirates take a long look at your ship, and see a big, slow target worth a lot of scrap. They attack.</text>
 <text name="event_XFTL_PIRATE_MUTINY_text">A pirate ship's crew has mutinied, and the two halves are fighting each other for control. One side hails you for help.</text>
 <text name="event_XFTL_PIRATE_MUTINY_c1_choice">Help the mutineers.</text>
 <text name="event_XFTL_PIRATE_MUTINY_c2_choice">Attack them both while they're busy.</text>
@@ -1816,8 +1636,6 @@
 <text name="event_XFTL_PIRATE_MUTINY_OUTCOME_1_text">With your help, the mutineers take the ship. Their new captain shares the old captain's stash with you.</text>
 <text name="event_XFTL_PIRATE_MUTINY_OUTCOME_2_text">The mutineers take the ship, and one of them, tired of piracy, asks to join you.</text>
 <text name="event_XFTL_PIRATE_MUTINY_OUTCOME_3_text">The mutineers lose. The captain isn't happy that you took sides.</text>
-<text name="event_XFTL_PIRATE_MUTINY_c4_choice">(Mind Control Lv. 4) Turn the captain's loyalists against the captain.</text>
-<text name="event_XFTL_PIRATE_MUTINY_c4_text">Your mind control reaches across the whole bridge at once. The loyalists hand their captain over to the mutineers, who share the old captain's stash with you. One of them, tired of piracy, asks to join you.</text>
 <text name="event_XFTL_PIRATE_SELLSWORD_text">A battered pirate ship hails you. Its captain grins. "Twenty scrap, and I'll fight whoever you're running from in your next scrap. Honest."</text>
 <text name="event_XFTL_PIRATE_SELLSWORD_c1_choice">Pay her 20 scrap.</text>
 <text name="event_XFTL_PIRATE_SELLSWORD_c1_text">She counts the scrap twice, then holds out a hand over the comm.</text>
@@ -1831,8 +1649,6 @@
 <text name="event_XFTL_PIRATE_SWINDLER_c1_choice">Pay her 30 scrap.</text>
 <text name="event_XFTL_PIRATE_SWINDLER_c2_choice">Open fire on her.</text>
 <text name="event_XFTL_PIRATE_SWINDLER_c2_text">Her grin vanishes, and her ship's guns come online.</text>
-<text name="event_XFTL_PIRATE_SWINDLER_c3_choice">(Two Sensors) Scan her ship with both arrays first.</text>
-<text name="event_XFTL_PIRATE_SWINDLER_c3_text">Your scans find a hold full of other captains' scrap, and half her guns are painted plastic. You tell her so. She laughs. "Fine. Free, this once. Keep it quiet." Her ship falls in behind you for your next fight.</text>
 <text name="event_XFTL_PIRATE_SWINDLER_c4_choice">(She Owes You) "Twenty scrap, last time. I want it back, with interest."</text>
 <text name="event_XFTL_PIRATE_SWINDLER_c5_choice">Not today.</text>
 <text name="event_XFTL_PIRATE_SWINDLER_OUTCOME_1_text">She counts the scrap twice, then falls in behind you, ready for your next fight.</text>
@@ -1846,8 +1662,6 @@
 <text name="event_XFTL_REBEL_SUPPLY_DEPOT_c1_choice">Attack the depot.</text>
 <text name="event_XFTL_REBEL_SUPPLY_DEPOT_c1_text">The depot's guard ship moves to defend it.</text>
 <text name="event_XFTL_REBEL_SUPPLY_DEPOT_c2_choice">Leave before they notice you.</text>
-<text name="event_XFTL_REBEL_SUPPLY_DEPOT_c3_choice">(Hacking Lv. 4) Hack the depot's fuel pumps from a distance.</text>
-<text name="event_XFTL_REBEL_SUPPLY_DEPOT_c3_text">Your hacking drone takes over the depot's pumps. They fill your tanks, then vent the fleet's fuel into space. The guard ship never knows what happened.</text>
 <text name="event_XFTL_REBEL_SUPPLY_DEPOT_OUTCOME_1_text">You slip away before anyone notices.</text>
 <text name="event_XFTL_REBEL_SUPPLY_DEPOT_OUTCOME_2_text">A patrol spots you on your way out, and reports your position to the fleet.</text>
 <text name="ship_XFTL_REBEL_DEPOT_GUARD_destroyed_text">With the guard gone, you blow up the depot's fuel tanks. The fleet will have to wait for more fuel, and you help yourself to some first.</text>
@@ -1890,8 +1704,6 @@
 <text name="event_XFTL_REBEL_TRAITOR_HUNT_c1_choice">Let them search your ship.</text>
 <text name="event_XFTL_REBEL_TRAITOR_HUNT_c2_choice">Jump before they reach you.</text>
 <text name="event_XFTL_REBEL_TRAITOR_HUNT_c2_text">You jump away. The inquisitor reports you to the fleet, as a ship with something to hide.</text>
-<text name="event_XFTL_REBEL_TRAITOR_HUNT_c3_choice">(Hacking Lv. 4) Hack their records, and put their own captain's name on the list.</text>
-<text name="event_XFTL_REBEL_TRAITOR_HUNT_c3_text">The escorts turn on the inquisitor, and drag him off for questioning. In the confusion, you help yourself to his supplies, and his reports to the fleet go missing.</text>
 <text name="event_XFTL_REBEL_TRAITOR_HUNT_c4_choice">(Old Turncoat) Answer a coded hail from one of the escorts: a wingman you once paid.</text>
 <text name="event_XFTL_REBEL_TRAITOR_HUNT_c4_text">"They know your ship. Here are their patrol routes. Go, and we never met." You slip away, with the sector's patrols on your map.</text>
 <text name="event_XFTL_REBEL_TRAITOR_HUNT_c5_choice">(3 Turncoats) Hail the escorts: word of a captain who pays well gets around.</text>
@@ -1920,8 +1732,6 @@
 <text name="event_XFTL_ROCK_PREACHER_c2_choice">Jam the broadcast.</text>
 <text name="event_XFTL_ROCK_PREACHER_c2_text">The preacher takes offence. The crusade sends a ship to teach you respect.</text>
 <text name="event_XFTL_ROCK_PREACHER_c3_choice">Ignore them.</text>
-<text name="event_XFTL_ROCK_PREACHER_c4_choice">(Heavy cruiser) Offer to carry the preacher's broadcast on your ship's transmitters.</text>
-<text name="event_XFTL_ROCK_PREACHER_c4_text">A ship as mighty as yours must be a sign. The sermon reaches farther than it ever has, and the faithful send donations to the ship that carried it.</text>
 <text name="event_XFTL_ROCK_LAVA_FORGE_text">A Rockman forge is built into the surface of a volcanic moon. Its smiths make armour plating as thick as a Rockman's skin.</text>
 <text name="event_XFTL_ROCK_LAVA_FORGE_c1_choice">Pay them to reinforce your hull.</text>
 <text name="event_XFTL_ROCK_LAVA_FORGE_c1_text">The smiths bolt slabs of armour onto your hull.</text>
@@ -1971,14 +1781,10 @@
 <text name="event_XFTL_SLUG_MAP_SELLER_c2_choice">Decline.</text>
 <text name="event_XFTL_SLUG_MAP_SELLER_OUTCOME_1_text">The treasure is real, though smaller than promised.</text>
 <text name="event_XFTL_SLUG_MAP_SELLER_OUTCOME_2_text">The "treasure" is guarded by the pirates who own it. The Slug forgot to mention that.</text>
-<text name="event_XFTL_SLUG_MAP_SELLER_c3_choice">(Two Sensors) Check the Slug's sales pitch against both your sensors.</text>
-<text name="event_XFTL_SLUG_MAP_SELLER_c3_text">One of your sensors finds the treasure. The other finds the pirates guarding it. You wait until they look away, help yourself, and never pay the Slug a thing.</text>
 <text name="event_XFTL_SLUG_RAIDER_text">A Slug raider slides out of the nebula, weapons hot. "Your scrap, or your hull. I'm not fussy which."</text>
 <text name="event_XFTL_SLUG_RAIDER_c1_choice">Pay him 25 scrap.</text>
 <text name="event_XFTL_SLUG_RAIDER_c2_choice">Fight.</text>
 <text name="event_XFTL_SLUG_RAIDER_c2_text">The Slug sighs. "Hull it is, then."</text>
-<text name="event_XFTL_SLUG_RAIDER_c3_choice">(Mind Control Lv. 4) Reach into his mind, and make leaving his own idea.</text>
-<text name="event_XFTL_SLUG_RAIDER_c3_text">The raider suddenly remembers somewhere else he has to be. On his way out, he pays you a "toll", and can't quite say why.</text>
 <text name="event_XFTL_SLUG_RAIDER_c4_choice">(Slug Policy) Send him your hull insurance: you're covered against Slug attacks.</text>
 <text name="event_XFTL_SLUG_RAIDER_c4_text">He reads it twice. "This is my cousin's firm." Rather than answer to the family, he pays out the claim himself, and sends a repair drone to patch your hull. Your policy, he points out, is now void.</text>
 <text name="event_XFTL_SLUG_RAIDER_PAY_1_text">The raider counts your scrap, and slides back into the nebula.</text>
@@ -2016,186 +1822,11 @@
 <text name="event_XFTL_ZOLTAN_PEACEKEEPERS_c1_choice">Attack the Rebel cruiser.</text>
 <text name="event_XFTL_ZOLTAN_PEACEKEEPERS_c1_text">The Zoltan watch silently as you engage.</text>
 <text name="event_XFTL_ZOLTAN_PEACEKEEPERS_c2_choice">Leave the Rebels to the Zoltan.</text>
-<text name="event_XFTL_ZOLTAN_PEACEKEEPERS_c3_choice">(Two Hacking Systems) Hack the cruiser's engines and weapons at once.</text>
-<text name="event_XFTL_ZOLTAN_PEACEKEEPERS_c3_text">With its engines and weapons both locked up, the Rebel cruiser can only drift. The Zoltan tow it away without a shot fired, and thank you in their own way, with a quiet delivery of supplies.</text>
 <text name="ship_XFTL_ZOLTAN_REBEL_INTRUDER_destroyed_text">The Zoltan peacekeepers thank you in their own way, with a quiet delivery of supplies.</text>
 <text name="ship_XFTL_ZOLTAN_REBEL_INTRUDER_deadCrew_text">The Zoltan peacekeepers take the empty Rebel ship into custody, and give you supplies for your trouble.</text>
 <!-- END text of events_zoltan.xml.append -->
 
 <!-- BEGIN text of newEvents.xml.append (see tools/extract_mod_text.py) -->
-<text name="ship_XFTL_BOUNTY_HUNTERS_destroyed_text">The hunter's ship breaks apart. Its hold is full of the bounties it already collected.</text>
-<text name="ship_XFTL_BOUNTY_HUNTERS_deadCrew_text">With the hunter's crew dead, you help yourself to their ship's stores.</text>
-<text name="text_XFTL_GROUP_DESTROYED_1">The ship breaks apart under your guns. You collect what's left.</text>
-<text name="text_XFTL_GROUP_DESTROYED_2">Another one down. You sweep the debris for anything useful.</text>
-<text name="text_XFTL_GROUP_DESTROYED_3">The ship explodes. Its wreckage drifts past your hull, and your crew pick out the salvage.</text>
-<text name="text_XFTL_GROUP_DEAD_CREW_1">The ship falls silent, its crew dead. You strip it of supplies.</text>
-<text name="text_XFTL_GROUP_DEAD_CREW_2">With its crew gone, the ship drifts helplessly. You help yourself to its stores.</text>
-<text name="event_XFTL_BIG_DOCKING_text">The station at this beacon was never built for a ship your size. The dockmaster stares at your hull on the screen. "Uh... we'll have to send a shuttle out to you."</text>
-<text name="event_XFTL_BIG_DOCKING_c1_choice">Trade through their shuttle.</text>
-<text name="event_XFTL_BIG_DOCKING_c1_text">It takes hours, but the shuttle brings over some supplies in exchange for spare parts.</text>
-<text name="event_XFTL_BIG_DOCKING_c2_choice">(Heavy cruiser) Offer your hull as a dock for their freighters.</text>
-<text name="event_XFTL_BIG_DOCKING_c2_text">Freighters latch onto your hull to unload while the station's docks are full. The station pays you handsomely for the help.</text>
-<text name="event_XFTL_BIG_DOCKING_c3_choice">Move on.</text>
-<text name="event_XFTL_BIG_DOCKING_c4_choice">(Two Teleporters) Beam the cargo across with both teleporters.</text>
-<text name="event_XFTL_BIG_DOCKING_c4_text">With two teleporters working at once, the trade takes minutes instead of hours. The dockmaster is so relieved that they throw in extra supplies.</text>
-<text name="event_XFTL_BIG_DOCKING_OUTCOME_2_text">The shuttle pilot misjudges your size and scrapes along your hull. The station apologises, but sends nothing to make up for it.</text>
-<text name="text_XFTL_BIG_FAME_1">Word of a Federation heavy cruiser has spread. The colony at this beacon turns out to watch you arrive, and their mayor hails you in person.</text>
-<text name="text_XFTL_BIG_FAME_2">The local news is running footage of your ship. "The Federation still has teeth!" The colonists want to help.</text>
-<text name="text_XFTL_BIG_FAME_3">A crowd of civilian ships gathers around your cruiser, flashing their running lights in greeting.</text>
-<text name="event_XFTL_BIG_FAME_c1_choice">Ask for volunteers.</text>
-<text name="event_XFTL_BIG_FAME_c1_text">One of the colonists signs up on the spot.</text>
-<text name="event_XFTL_BIG_FAME_c2_choice">Ask for supplies.</text>
-<text name="event_XFTL_BIG_FAME_c2_text">The colonists send up what they can spare.</text>
-<text name="event_XFTL_BIG_FAME_c3_choice">(3 Human Crew) Send your human crew down to join the celebration.</text>
-<text name="event_XFTL_BIG_FAME_c3_text">Your crew are the stars of the evening. One of the colonists signs up on the spot, and the rest send up what supplies they can spare.</text>
-<text name="event_XFTL_BIG_FAME_OUTCOME_2_text">The volunteer slips away at the next beacon. They were a Rebel informant, and the fleet now knows where you are.</text>
-<text name="event_XFTL_BIG_FAME_SUPPLIES_OUTCOME_2_text">One of the "supply ships" opens fire. Pirates were hiding among the crowd.</text>
-<text name="event_XFTL_BIG_TOW_text">A freighter's engines have failed, and it's drifting towards the beacon's star. Its captain hails you. "Nobody else out here has the mass to tow us. Please!"</text>
-<text name="event_XFTL_BIG_TOW_c1_choice">Tow the freighter to safety.</text>
-<text name="event_XFTL_BIG_TOW_c1_text">It takes a lot of fuel to haul the freighter clear, but its captain is generous.</text>
-<text name="event_XFTL_BIG_TOW_c2_choice">You can't spare the fuel.</text>
-<text name="event_XFTL_BIG_TOW_c2_text">You leave the freighter to its fate.</text>
-<text name="event_XFTL_BIG_TOW_c3_choice">(Advanced Piloting) Have your pilot plot a tow at minimum burn.</text>
-<text name="event_XFTL_BIG_TOW_c3_text">Your pilot uses the freighter's own momentum to swing it clear of the star, on half the fuel. The captain is just as generous.</text>
-<text name="event_XFTL_BIG_REFUGEES_text">A flotilla of refugee ships is waiting at the beacon. They're overloaded, and their life support is failing. Your ship has room for them all.</text>
-<text name="event_XFTL_BIG_REFUGEES_c1_choice">Take them aboard until the next colony.</text>
-<text name="event_XFTL_BIG_REFUGEES_c1_text">Your crew make room in every corridor. At the next colony, a few of the refugees decide to stay with you.</text>
-<text name="event_XFTL_BIG_REFUGEES_c2_choice">Share some of your supplies instead.</text>
-<text name="event_XFTL_BIG_REFUGEES_c2_text">The refugees thank you, and give you what little scrap they have left.</text>
-<text name="event_XFTL_BIG_REFUGEES_c3_choice">Leave them.</text>
-<text name="event_XFTL_BIG_REFUGEES_c4_choice">(Medbay Lv. 4) Treat them all in your medbay.</text>
-<text name="event_XFTL_BIG_REFUGEES_c4_text">Your medbay treats the whole flotilla in a few hours. The refugees pay you with what they have left, and one of their doctors asks to stay aboard.</text>
-<text name="event_XFTL_BIG_ENGINEERS_text">A team of civilian shipwrights asks to study your ship. "We've never seen a hull like this. Let us take some measurements, and we'll tune up whatever you like."</text>
-<text name="event_XFTL_BIG_ENGINEERS_c1_choice">Let them study the ship.</text>
-<text name="event_XFTL_BIG_ENGINEERS_c2_choice">Your ship's design is classified.</text>
-<text name="event_XFTL_BIG_ENGINEERS_OUTCOME_1_text">The shipwrights find room in your reactor for a little more power.</text>
-<text name="event_XFTL_BIG_ENGINEERS_OUTCOME_2_text">The shipwrights tune your engines, and pay you for the data.</text>
-<text name="event_XFTL_BIG_ENGINEERS_OUTCOME_3_text">Halfway through their work, the "shipwrights" try to steal your ship's schematics! Your crew catch them, but not before they've damaged a few systems.</text>
-<text name="event_XFTL_BIG_ENGINEERS_c3_choice">(Adv. Doors) Let them in, and lock every door behind them.</text>
-<text name="event_XFTL_BIG_ENGINEERS_c3_text">Your doors only open where you allow. With nowhere to snoop, the shipwrights do honest work, and find room in your reactor for a little more power.</text>
-<text name="event_XFTL_BIG_CUSTOMS_text">The beacon's traffic control charges docking fees by mass. Your ship's mass is... considerable.</text>
-<text name="event_XFTL_BIG_CUSTOMS_c1_choice">Pay the fee.</text>
-<text name="event_XFTL_BIG_CUSTOMS_c1_text">Traffic control lets you through, and their supply depot sells you some fuel.</text>
-<text name="event_XFTL_BIG_CUSTOMS_c2_choice">Ignore them.</text>
-<text name="event_XFTL_BIG_CUSTOMS_c2_text">You ignore their protests. You won't get any supplies here.</text>
-<text name="event_XFTL_BIG_CUSTOMS_c3_choice">(Two Hacking Systems) Rewrite their mass readings to show a shuttle.</text>
-<text name="event_XFTL_BIG_CUSTOMS_c3_text">Traffic control logs you as a shuttle with a prepaid fuel allowance. Their depot loads the fuel without a question.</text>
-<text name="event_XFTL_BIG_CUSTOMS_OUTCOME_2_text">Traffic control reports your ship to the Rebels as a fee dodger. The fleet is glad to hear where you are.</text>
-<text name="event_XFTL_BIG_ESCORT_text">A convoy of civilian freighters asks you to escort them to the next beacon. "With a cruiser alongside us, no pirate would dare."</text>
-<text name="event_XFTL_BIG_ESCORT_c1_choice">Escort the convoy.</text>
-<text name="event_XFTL_BIG_ESCORT_c2_choice">You don't have time.</text>
-<text name="event_XFTL_BIG_ESCORT_OUTCOME_1_text">The convoy arrives safely. Its captains pool together a reward for you.</text>
-<text name="event_XFTL_BIG_ESCORT_OUTCOME_2_text">Pirates were waiting for the convoy. They didn't expect you, but they attack anyway.</text>
-<text name="event_XFTL_BIG_ESCORT_c3_choice">(Two Drone Controls) Fly drone screens on both flanks of the convoy.</text>
-<text name="event_XFTL_BIG_ESCORT_c3_text">With drones covering every approach, the pirates waiting for the convoy turn back without a shot fired. Its captains pool together a reward for you.</text>
-<text name="event_XFTL_BIG_TRADER_text">A merchant has a cargo of heavy ship parts that nobody else can use. "Made for capital ships. They've been sitting in my hold for years."</text>
-<text name="event_XFTL_BIG_TRADER_c1_choice">Buy the parts.</text>
-<text name="event_XFTL_BIG_TRADER_c1_text">Your engineers find a use for most of them.</text>
-<text name="event_XFTL_BIG_TRADER_c2_choice">Buy some reinforcing plates.</text>
-<text name="event_XFTL_BIG_TRADER_c2_text">Your crew bolt the plates onto your hull.</text>
-<text name="event_XFTL_BIG_TRADER_c3_choice">No thanks.</text>
-<text name="event_XFTL_BIG_TRADER_c4_choice">(2 Engi Crew) Let your Engi sort through the parts before you buy.</text>
-<text name="event_XFTL_BIG_TRADER_c4_text">Your Engi pick out the best parts, and find a stack of hull plates the merchant had forgotten about. He throws them in with the rest.</text>
-<text name="text_XFTL_BIG_BATTLEGROUP_1">A Rebel battle group is waiting for you. "Heavy cruiser sighted. All ships, engage!"</text>
-<text name="text_XFTL_BIG_BATTLEGROUP_2">The Rebels have learned not to send a single ship against a cruiser. A battle group turns to face you.</text>
-<text name="text_XFTL_BIG_BATTLEGROUP_3">A Rebel hunter group has been tracking your ship's wake. They've caught up with you.</text>
-<text name="text_XFTL_BIG_BATTLEGROUP_4">"Federation cruiser, by order of the Rebellion you are to be destroyed." The battle group opens fire.</text>
-<text name="text_XFTL_BIG_PIRATES_1">A pack of pirates has been waiting for a prize like your ship. "That cruiser's worth more than this whole sector. Take it!"</text>
-<text name="text_XFTL_BIG_PIRATES_2">Pirates hail you. "Nice ship. Hand it over, and we'll let your crew have the escape pods."</text>
-<text name="event_XFTL_BIG_PIRATES_c1_choice">Fight.</text>
-<text name="event_XFTL_BIG_PIRATES_c1_text">The pirates close in.</text>
-<text name="event_XFTL_BIG_PIRATES_c2_choice">(Heavy cruiser) Power up every weapon you have, and wait.</text>
-<text name="event_XFTL_BIG_PIRATES_STANDOFF_1_text">The pirates take one look at your weapons, and decide they'd rather be somewhere else.</text>
-<text name="event_XFTL_BIG_PIRATES_STANDOFF_2_text">The pirates hesitate, then pay you to let them go.</text>
-<text name="event_XFTL_BIG_PIRATES_STANDOFF_3_text">The pirates are either very brave or very stupid. They attack!</text>
-<text name="event_XFTL_BIG_PIRATES_c3_choice">(3 Zoltan Shields) Let them fire first.</text>
-<text name="event_XFTL_BIG_PIRATES_c3_text">The pirates' first volley spends itself on layer after layer of Zoltan shielding. They pay you a heavy toll to let them go.</text>
-<text name="event_XFTL_BIG_BOUNTY_text">A bounty hunter hails you. "The Rebels put a fortune on that cruiser's head. Nothing personal." Their ship isn't alone.</text>
-<text name="event_XFTL_BIG_MINEFIELD_text">The Rebels have mined this beacon with heavy mines, made to cripple capital ships. Your sensors pick them up just in time.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c1_choice">Weave through the minefield.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c2_choice">(Drones) Send drones ahead to clear a path.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c2_text">Your drones set off the mines one by one, and you pass through unharmed. Some of the mines were worth salvaging.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c3_choice">(Cloaking) Cloak, so the mines can't lock on.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c3_text">The mines drift past you, blind to your ship.</text>
-<text name="event_XFTL_BIG_MINEFIELD_OUTCOME_1_text">You make it through with only a few scrapes.</text>
-<text name="event_XFTL_BIG_MINEFIELD_OUTCOME_2_text">A mine detonates against your hull.</text>
-<text name="event_XFTL_BIG_MINEFIELD_OUTCOME_3_text">Two mines detonate at once, starting fires.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c4_choice">(Adv. Sensors) Map every mine, and pick your way through the field.</text>
-<text name="event_XFTL_BIG_MINEFIELD_c4_text">Your sensors trace every mine's trigger. You fly through untouched, and your crew disarm the most valuable mines for salvage.</text>
-<text name="event_XFTL_BIG_RAM_text">A lone Rebel scout is blocking the beacon, calling for reinforcements. It's tiny next to your ship.</text>
-<text name="event_XFTL_BIG_RAM_c1_choice">Destroy it before the reinforcements arrive.</text>
-<text name="event_XFTL_BIG_RAM_c1_text">The scout fights back.</text>
-<text name="event_XFTL_BIG_RAM_c2_choice">(Heavy cruiser) Ram it.</text>
-<text name="event_XFTL_BIG_RAM_c2_text">You ram the scout at full speed. It crumples against your armour, and you sweep up the wreckage.</text>
-<text name="event_XFTL_BIG_RAM_c3_choice">Leave before the reinforcements arrive.</text>
-<text name="event_XFTL_BIG_RAM_c3_text">You leave, but the Rebel fleet now knows where you are.</text>
-<text name="event_XFTL_BIG_RAM_c4_choice">(FTL Jammer) Jam the scout's drive, so it can't run.</text>
-<text name="event_XFTL_BIG_RAM_c4_text">With its FTL drive jammed, the scout has nowhere to go. Its crew surrender before their reinforcements arrive, and hand over their ship's supplies.</text>
-<text name="event_XFTL_BIG_INTERDICTOR_text">A Rebel interdictor is projecting a field around the beacon that drags on big ships. Your engines strain against it, and its escorts move in.</text>
-<text name="event_XFTL_BIG_INTERDICTOR_c1_choice">Fight your way out.</text>
-<text name="event_XFTL_BIG_INTERDICTOR_c1_text">The field holds your engines back as the battle group closes in.</text>
-<text name="event_XFTL_BIG_INTERDICTOR_c2_choice">(Two Backup Batteries) Pour both batteries into the engines and break free.</text>
-<text name="event_XFTL_BIG_INTERDICTOR_c2_text">Both battery banks surge into your engines, and you tear free of the field. The battle group still attacks, but now you fight at full speed.</text>
-<text name="event_XFTL_BIG_MANTIS_text">A Mantis war band has spotted your ship. To them, a ship that big means one thing: a lot of crew to hunt.</text>
-<text name="event_XFTL_BIG_MANTIS_c1_choice">Fight them off.</text>
-<text name="event_XFTL_BIG_MANTIS_c1_text">The Mantis ships close in to board you.</text>
-<text name="event_XFTL_BIG_MANTIS_c2_choice">Try to outrun them.</text>
-<text name="event_XFTL_BIG_MANTIS_OUTCOME_1_text">Your ship is too big to outrun them. Mantis boarders teleport aboard!</text>
-<text name="event_XFTL_BIG_MANTIS_OUTCOME_2_text">You get away, but only just.</text>
-<text name="event_XFTL_BIG_MANTIS_c3_choice">(2 Mantis Crew) Have your Mantis challenge their war chief.</text>
-<text name="event_XFTL_BIG_MANTIS_c3_text">Your Mantis win the duel in front of the whole war band. The band salutes them, and leaves you a share of its loot before it moves off to hunt something smaller.</text>
-<text name="event_XFTL_BIG_ROCK_text">A Rockman crusade fleet blocks the beacon. "A ship of that size can only be a weapon of the heretics! Destroy it!"</text>
-<text name="event_XFTL_BIG_ROCK_c1_choice">Fight.</text>
-<text name="event_XFTL_BIG_ROCK_c1_text">The crusaders open fire.</text>
-<text name="event_XFTL_BIG_ROCK_c2_choice">(3 Rock Crew) Have your Rockmen recite the crusade's own hymns.</text>
-<text name="event_XFTL_BIG_ROCK_c2_text">Three Rockmen singing the old hymns can't be heretics. The crusaders lower their guns, apologise, and send over an offering for the faithful.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_text">Your ship is so big that it leaves a visible wake through the nebula's gas. Anyone following you will have no trouble.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_c1_choice">Burn extra fuel to disperse the wake.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_c1_text">You vent fuel behind you to scatter the gas. The Rebels won't find your trail.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_c2_choice">Don't bother.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_c2_text">The Rebel fleet will be following your wake.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_c3_choice">(Two Cloaking Systems) Cloak, and drift until the wake settles.</text>
-<text name="event_XFTL_BIG_NEBULA_WAKE_c3_text">Your two cloaking systems take turns hiding the ship while the gas settles. The Rebels lose your trail, and you don't spend a drop of fuel.</text>
-<text name="event_XFTL_BIG_NEBULA_AMBUSH_text">Your sensors are useless in the nebula, but a cruiser is hard to hide. A Rebel battle group was waiting for you.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_text">A Slug merchant drifts out of the nebula. "Such a large ship needs such a large amount of fuel! I have a special price, just for you."</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_c1_choice">Buy the fuel.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_c2_choice">(Slug Crew) Have your Slug haggle with the merchant.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_c2_text">Your Slug and the merchant haggle telepathically for a long time. In the end, the merchant gives in.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_c3_choice">Decline.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_OUTCOME_1_text">The fuel is real, if overpriced.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_OUTCOME_2_text">The "fuel" turns out to be mostly water. The merchant is long gone.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_c4_choice">(2 Slug Crew) Have both your Slugs haggle with the merchant.</text>
-<text name="event_XFTL_BIG_NEBULA_SLUG_c4_text">Two Slug minds against one is no contest. The merchant gives you the fuel for nothing, just to get them out of his head.</text>
-<text name="event_XFTL_BIG_NEBULA_HIDE_text">The nebula here is thick enough to hide even your ship. Your crew could use the time to make repairs.</text>
-<text name="event_XFTL_BIG_NEBULA_HIDE_c1_choice">Stay hidden and repair.</text>
-<text name="event_XFTL_BIG_NEBULA_HIDE_c1_text">Your crew patch up the hull while the nebula hides you. The fleet gets a little closer, though.</text>
-<text name="event_XFTL_BIG_NEBULA_HIDE_c2_choice">Keep moving.</text>
-<text name="event_XFTL_BIG_NEBULA_HIDE_c3_choice">(Repair Arm) Let the repair arm work on the hull while you keep moving.</text>
-<text name="event_XFTL_BIG_NEBULA_HIDE_c3_text">The repair arm patches your hull plate by plate under cover of the nebula. You're gone before the fleet can catch up.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_text">The colonies here haven't seen a capital ship in years. Their militia captains, Federation and Rebel alike, hail you as the flagship of their fleet. "Tell us what you need."</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c1_choice">Ask for crew.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c1_text">The best of the militia join your crew.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c2_choice">Ask for repairs.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c2_text">The militia's engineers patch up your hull.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c3_choice">Ask for weapons.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c3_text">The militia hand over a weapon from their armoury.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c4_choice">(Twin Weapon) Show the militia gunners your twin weapon.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_c4_text">The militia's gunsmiths have never seen a twin mount. In return for a good look at it, they hand over a weapon from their armoury and a crate of supplies.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_CREW_OUTCOME_2_text">The Rebel captains refuse to give their best to a Federation ship. One of them sends word of your position to the fleet.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_REPAIRS_OUTCOME_2_text">The militia's engineers mean well, but they mistake a power conduit for a hull seam. One of your systems shorts out.</text>
-<text name="event_XFTL_BIG_REMNANT_FLAGSHIP_WEAPON_OUTCOME_2_text">The Rebel half of the militia want that weapon for themselves. One of their ships turns it on you.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_text">One of the Anvil Yards' slipways holds an unfinished sister of your ship. The chief engineer offers to strip it for parts. "Better your ship gets them than CONCORD."</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c1_choice">Take its systems.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c1_text">The engineers move the unfinished ship's equipment over to yours.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c2_choice">Take its hull plating.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c2_text">The engineers weld the sister ship's armour over your hull.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c3_choice">Take its reactor.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c3_text">The engineers install the sister ship's reactor alongside yours.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c4_choice">(Triple Weapon) Show the engineers your triple mount.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_c4_text">The engineers have only ever seen triple mounts on paper. They work through the night, moving the sister ship's systems and half its reactor over to yours.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_SYSTEMS_OUTCOME_2_text">CONCORD's saboteurs got to the sister ship first. Its systems are rigged, and one of them shorts out yours as soon as it's connected.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_PLATING_OUTCOME_2_text">A welding torch ignites a fuel line under the old plating. The fire spreads into your ship before the engineers can put it out.</text>
-<text name="event_XFTL_BIG_ANVIL_SISTER_REACTOR_OUTCOME_2_text">The sister ship's reactor cracks as it's lifted out. By the time the engineers give up on it, the Rebel fleet is closer.</text>
 <!-- END text of newEvents.xml.append -->
 
 <!-- BEGIN generated by tools/hybrid_sectors.py -->
@@ -2311,8 +1942,6 @@
 <text name="event_XFTL_WILD_MISSILE_IN_LOVE_c1_text">The missile, and two of its friends as bridesmaids, are installed beside the reactor. The reactor has never run so well. Nobody asks how.</text>
 <text name="event_XFTL_WILD_MISSILE_IN_LOVE_c2_choice">Fire it into the void.</text>
 <text name="event_XFTL_WILD_MISSILE_IN_LOVE_c2_text">The missile leaves without a word. The reactor flickers sadly for the rest of the day.</text>
-<text name="event_XFTL_WILD_MISSILE_IN_LOVE_c3_choice">(Heavy cruiser) Give the couple a compartment of their own by the reactor.</text>
-<text name="event_XFTL_WILD_MISSILE_IN_LOVE_c3_text">On a ship this size there's room to spare. The missile moves in on its own, no bridesmaids needed, and the reactor hums happily ever after.</text>
 <text name="event_XFTL_WILD_MANTIS_PHILOSOPHER_text">A Mantis ship drops in beside you, weapons hot. Then its captain hails you, troubled. "Before we begin: if I eat you, do I become you?"</text>
 <text name="event_XFTL_WILD_MANTIS_PHILOSOPHER_c1_choice">"Yes."</text>
 <text name="event_XFTL_WILD_MANTIS_PHILOSOPHER_c1_text">"Then I shall become a starship captain!" The Mantis attack with great enthusiasm.</text>
@@ -2357,8 +1986,6 @@
 <text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c1_choice">Lend them your engines.</text>
 <text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c2_choice">Point out that moons aren't edible.</text>
 <text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c3_choice">Leave them to their dinner.</text>
-<text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c4_choice">(Heavy cruiser) Tow the moon yourselves.</text>
-<text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c4_text">Your cruiser drags the moon home without breaking a sweat. The Mantis make up a song about you, give you the best of the hunt and their charts of the sector.</text>
 <text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c5_choice">(Mantis Crew) Have your Mantis sniff the moon.</text>
 <text name="event_XFTL_WILD_MANTIS_MOON_HUNT_c5_text">Your Mantis sniffs, then spits. "Gone bad." The hunters cut it loose at once, and thank you with the rest of their catch.</text>
 <text name="event_XFTL_WILD_MANTIS_MOON_HUNT_OUTCOME_1_text">The moon budges, then moves. Your engines groan the whole way, but the Mantis sing your praises and give you your share of the feast in scrap.</text>
@@ -2429,8 +2056,6 @@
 <text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c2_choice">Ask her for the postage first.</text>
 <text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c3_choice">(Engi Crew) Have your Engi read the forty-year-old data chip taped to the lid.</text>
 <text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c3_text">Nothing she owns can read it, but your Engi can. It's her brother's last message, with the coordinates of everything he'd hidden from the war. She cries, laughs, and insists you take a share, and the coordinates.</text>
-<text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c4_choice">(Heavy cruiser) Fire a salute for her brother as she opens it.</text>
-<text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c4_text">The salute can be heard at the next beacon. The captain stands at her window until it's over, then sends over her brother's old gun, "to be fired for him again", and her spare stores.</text>
 <text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_OUTCOME_1_text">Inside are her brother's medals, his letters, and a crate of supplies he'd meant to send home. She keeps the letters, and gives you the rest.</text>
 <text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_OUTCOME_2_text">Inside is a weapon, wrapped in forty-year-old oilcloth, with a note: "In case they come." She has no use for it any more. You do.</text>
 <text name="event_XFTL_WILD_LOST_PARCEL_DELIVERY_OUTCOME_3_text">Inside is an IOU, forty years overdue, to some pirates. They've been waiting for it as long as she has, and they've followed the parcel here.</text>
@@ -2487,8 +2112,6 @@
 <text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c3_choice">Leave before it hiccups at you.</text>
 <text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c4_choice">(Rock Crew) Have your Rockman suit up and thump it on the back.</text>
 <text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c4_text">Your Rockman, sturdy enough for a black hole's pull, gives it one good thump. It burps out a stash of salvage, and the hiccups stop for good.</text>
-<text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c5_choice">(Two Shield Systems) Raise both shields and park right in front of it.</text>
-<text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c5_text">Hic after hic bounces off your double shields and tumbles into the cargo bay. By the time the hiccups stop, the bay is full.</text>
 <text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_OUTCOME_1_text">Hic: scrap. Hic: more scrap. Hic: a single boot. You keep everything but the boot.</text>
 <text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_OUTCOME_2_text">Hic: a crate of missiles, still sealed, with a use-by date from before the Federation.</text>
 <text name="event_XFTL_WILD_HICCUPING_BLACK_HOLE_OUTCOME_3_text">HIC: half an asteroid, straight into your hull.</text>
@@ -2518,8 +2141,6 @@
 <text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c1_choice">Let it aboard.</text>
 <text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c2_choice">Decline, politely.</text>
 <text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c2_text">The drone apologises for asking, then for apologising, and drifts back to its empty derelict.</text>
-<text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c3_choice">(Two Drone Controls) Give it a bay in your spare drone control.</text>
-<text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c3_text">The drone is overjoyed to have colleagues. It patches your hull with tremendous care, then donates its own spare parts to the other drones as a welcome gift.</text>
 <text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c4_choice">(Engi Crew) Let your Engi talk to it.</text>
 <text name="event_XFTL_WILD_ENGI_POLITE_DRONE_c4_text">Your Engi explains, gently, that no ship is ever finished. The drone takes this as the best news it has had in decades and hands over its entire hoard of spares before buzzing off to look for more ships.</text>
 <text name="event_XFTL_WILD_ENGI_POLITE_DRONE_OUTCOME_1_text">The drone gets to work at once, humming happily. It fixes your hull, retunes your drone bay and apologises for not doing it sooner.</text>
@@ -2551,8 +2172,6 @@
 <text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_c1_choice">Officiate the wedding.</text>
 <text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_c2_choice">Stay out of it.</text>
 <text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_c2_text">The drones elope together in a flurry of happy beeping. The foundry ships give chase, and nobody pays you any more attention.</text>
-<text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_c3_choice">(Heavy cruiser) Host the reception in your hangar bay.</text>
-<text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_c3_text">Your hangar has room for both foundries' delegations and an open bar. By the end of the night the rival foundries are merging, and the drones' wedding gifts overflow into your cargo hold.</text>
 <text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_OUTCOME_1_text">The ceremony is beautiful. The foundries, moved to tears of coolant, make peace and shower you with gifts, most of them drone parts.</text>
 <text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_OUTCOME_2_text">The vows are exchanged in binary. One foundry storms off; the other thanks you with a crate of supplies.</text>
 <text name="event_XFTL_WILD_ENGI_DRONE_WEDDING_OUTCOME_3_text">"If anyone objects, speak now." One of the foundry ships objects, with its weapons.</text>
@@ -2584,8 +2203,6 @@
 <text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c1_choice">Let it wrap around your ship.</text>
 <text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c2_choice">Gently push it away.</text>
 <text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c2_text">The shield drifts off to protect a small asteroid instead. It seems happy. You feel slightly bad.</text>
-<text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c3_choice">(Two Shields) Introduce it to your two shield systems.</text>
-<text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c3_text">The bubble nestles between your two shields as if it had found its family. It settles into the ship for good, feeding its charge into your reactor and smoothing over your hull.</text>
 <text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c4_choice">(Zoltan Crew) Let your Zoltan coax it in.</text>
 <text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c4_text">Your Zoltan hums to it the way Zoltan hum to their children. The shield curls around the hull, patches what it can, then floats off contented.</text>
 <text name="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_OUTCOME_1_text">The shield settles over your ship with something like a sigh, and quietly feeds its spare charge into your reactor.</text>
@@ -2617,8 +2234,6 @@
 <text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c1_choice">Sign for the parcel.</text>
 <text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c2_choice">Refuse to sign.</text>
 <text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c2_text">The pod accepts this with two thousand years of patience and resumes crawling.</text>
-<text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c3_choice">(Two Sensors) Triangulate the parcel's contents before signing.</text>
-<text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c3_text">Your two sensors find a hidden layer in the parcel: a map, still accurate, marked with an old Crystal cache. You sign, and help yourself.</text>
 <text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c4_choice">(Crystal Crew) Let your Crystal read the address.</text>
 <text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c4_text">Your Crystal reads the old script and laughs: the parcel is a map, sent by a lost scout to whoever came next. You sign and take it.</text>
 <text name="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_OUTCOME_1_text">The parcel holds a star chart two thousand years out of date. Crystals plan ahead: it's still accurate.</text>
@@ -2628,8 +2243,6 @@
 <text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c1_choice">Guess the password.</text>
 <text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c2_choice">Leave them to it.</text>
 <text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c2_text">They've waited eleven thousand years. They can wait a little longer.</text>
-<text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c3_choice">(Hacking Lv. 4) Hack the lock.</text>
-<text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c3_text">Eleven millennia of encryption, nine seconds of hacking. The crew spill out, blinking, and press half their treasury on you.</text>
 <text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c4_choice">(Crystal Crew) Ask your Crystal crewmate.</text>
 <text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c4_text">Your Crystal thinks for a moment, then types the old Crystal word for "password". The door opens. The crew are mortified, and grateful.</text>
 <text name="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_OUTCOME_1_text">You try "crystal". It works. The crew, embarrassed, thank you with what they have to hand.</text>
@@ -2674,8 +2287,6 @@
 <text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c2_text">Doris goes quietly into a bucket. Your crew don't talk to you for a while.</text>
 <text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c3_choice">(Slug Repair Gel) Introduce Doris to your own gel.</text>
 <text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c3_text">Doris finds family. Together they seal your hull, and by morning Doris has congealed into something very like a Slug and asks for a bunk.</text>
-<text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c4_choice">(Medbay Lv. 4) Give Doris a body in your medbay.</text>
-<text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c4_text">Your medbay can grow tissue from almost anything now. An hour later, Doris walks out on her own feet, a Slug, and reports for duty.</text>
 <text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c5_choice">(Slug Crew) Let your Slug talk to Doris.</text>
 <text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_c5_text">Your Slug explains, kindly, that gel belongs in hulls. Doris agrees, and spreads herself into every crack of yours.</text>
 <text name="event_XFTL_WILD_SLUG_SENTIENT_GEL_OUTCOME_1_text">Doris oozes into every crack in the hull and seals it. She seems very proud.</text>
@@ -2687,10 +2298,6 @@
 <text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c2_text">The buyer pays well, then sells your heading to the Rebels to make the money back.</text>
 <text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c3_choice">Leave them to it.</text>
 <text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c3_text">You leave three ships arguing over a beacon nobody owns.</text>
-<text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c4_choice">(Heavy cruiser) Park your cruiser in the middle of the beacon.</text>
-<text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c4_text">The dispute ends. The other three ships agree that the beacon is yours, and they pay rent.</text>
-<text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c5_choice">(Two Mind Controls) Turn both mind controls on the other claimants.</text>
-<text name="event_XFTL_WILD_SLUG_SOLD_BEACON_c5_text">Two of the claimants suddenly remember that their deeds are forgeries, and pay you for the trouble. The third leaves on his own.</text>
 <text name="event_XFTL_WILD_SLUG_SOLD_BEACON_OUTCOME_1_text">The others back down, and you charge them docking fees before they go.</text>
 <text name="event_XFTL_WILD_SLUG_SOLD_BEACON_OUTCOME_2_text">The others pool their money to buy you out. It's more than the beacon is worth.</text>
 <text name="event_XFTL_WILD_SLUG_SOLD_BEACON_OUTCOME_3_text">One of them, a pirate, settles the dispute the old way.</text>
@@ -2699,8 +2306,6 @@
 <text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_c2_choice">Tell him you don't believe in treasure.</text>
 <text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_c3_choice">(Upgraded Sensors) Sweep the area for the X yourselves.</text>
 <text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_c3_text">Your sensors find the cache before the pirate has finished his pitch. He watches you dig it up, then leaves without a word.</text>
-<text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_c4_choice">(Two Sensors) Triangulate where the map was drawn.</text>
-<text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_c4_text">You find the cache, and then the seller's own stash, where he drew the map. He doesn't stay to argue.</text>
 <text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_OUTCOME_1_text">The X marks a hollow asteroid nearby. Inside is a real cache, still sealed.</text>
 <text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_OUTCOME_2_text">The X marks your own ship. Puzzled, the crew lift the floor panels, and find a smuggler's stash left by some previous owner.</text>
 <text name="event_XFTL_WILD_PIRATE_TREASURE_MAP_OUTCOME_3_text">The X marks an ambush. The seller's friends are waiting there, and they want the rest of your scrap.</text>
@@ -2728,8 +2333,6 @@
 <text name="event_XFTL_WILD_PIRATE_UNION_text">Pirate ships surround the beacon, but they aren't attacking. They're picketing. "PIRATES' UNION, LOCAL 7. ON STRIKE." Their shop steward hails you: crossing the line is scabbing.</text>
 <text name="event_XFTL_WILD_PIRATE_UNION_c1_choice">Cross the picket line.</text>
 <text name="event_XFTL_WILD_PIRATE_UNION_c2_choice">Give 15 scrap to the strike fund.</text>
-<text name="event_XFTL_WILD_PIRATE_UNION_c3_choice">(Heavy cruiser) Offer them jobs on a ship that pays.</text>
-<text name="event_XFTL_WILD_PIRATE_UNION_c3_text">Plenty of room on a cruiser. One of the strikers signs on at once, and the rest give you their charts so you'll remember them.</text>
 <text name="event_XFTL_WILD_PIRATE_UNION_c4_choice">(Human Crew) Have your crewman talk to them, worker to worker.</text>
 <text name="event_XFTL_WILD_PIRATE_UNION_c4_text">Your crewman talks shop with the steward for an hour. You're declared friends of the union, and given their charts.</text>
 <text name="event_XFTL_WILD_PIRATE_UNION_OUTCOME_1_text">They boo you all the way to the jump point, but nobody does more than that.</text>
@@ -2797,8 +2400,6 @@
 <text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c2_choice">Leave them to their vigil.</text>
 <text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c3_choice">(2 Lanius Crew) Have your Lanius join the vigil.</text>
 <text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c3_text">Your Lanius sit with the colonists all night, and say the founder spoke of the stars. One of the colonists asks to come with you, to see them.</text>
-<text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c4_choice">(Backup Battery Lv. 4) Wire your battery into their reactor.</text>
-<text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c4_text">For one minute, the reactor hums loud and clear. The colonists fall silent. Then they give you everything they can spare, and their charts.</text>
 <text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c5_choice">(Engi Crew) Have your Engi look at the reactor.</text>
 <text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c5_text">Your Engi finds the source of the hum: one cooling fan, still turning. Tactfully, it only oils it. The colonists say the founder's voice is clearer, and give you their charts.</text>
 <text name="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_OUTCOME_1_text">The hum changes, and your computer receives a data burst: old charts of the sector. The colonists are amazed.</text>
@@ -2843,8 +2444,6 @@
 <text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c2_text">The little drone dodges like a frightened bird, and it takes a missile to bring it down. Its cargo bay holds a few spare parts and a packet of orders, now very much on fire.</text>
 <text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c3_choice">Tell it it has the wrong ship.</text>
 <text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c3_text">The drone apologises, files a misdelivery report and flies off. Somewhere in the fleet, a clerk is now reading a very precise description of your ship.</text>
-<text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c4_choice">(Two Sensors) Read the packet through its seal before signing.</text>
-<text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c4_text">Your sensors read every page: it's the 14th Fleet's resupply schedule. You sign with a flourish, collect the supplies it entitles you to and note down the patrol routes for later.</text>
 <text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_OUTCOME_1_text">The packet holds a supply chit. An hour later, a Rebel depot drone drops off a crate, takes your "signature" again and leaves without a single question.</text>
 <text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_OUTCOME_2_text">The packet holds the 14th Fleet's patrol routes for the whole sector. Somebody is going to be in a lot of trouble.</text>
 <text name="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_OUTCOME_3_text">The drone compares your signature with its records, and its light turns red. "Forgery reported." A Rebel fighter arrives shortly after to discuss it.</text>
@@ -2855,8 +2454,6 @@
 <text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c3_choice">Jump away before they agree on anything.</text>
 <text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c4_choice">(Slug Crew) Have your Slug read their minds.</text>
 <text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c4_text">Your Slug points at the Vasquez in the back, the only one with any doubts: clones, it explains, are printed with total confidence. The cruiser sorts itself out, and the grateful commander pays you well.</text>
-<text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c5_choice">(Clone Bay Lv. 4) Offer to compare their genetic prints.</text>
-<text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c5_text">Your clone bay finds the original in seconds: the one with the scar. The grateful commander pays well, and one of the copies, tired of being an extra, asks to come with you instead.</text>
 <text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_OUTCOME_1_text">The Vasquez you pick is overjoyed, and the others sulk, but obey. The new commander pays you for your "independent arbitration".</text>
 <text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_OUTCOME_2_text">The committee accepts your choice, then votes to award you a medal. The medal is worthless, but it comes with a crate of supplies.</text>
 <text name="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_OUTCOME_3_text">For the first time since the accident, all eleven Vasquezes agree on something: you're clearly a spy. The cruiser opens fire.</text>
@@ -2867,8 +2464,6 @@
 <text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_c3_choice">Jump out before it gets a good look.</text>
 <text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_c4_choice">(Engi Crew) Have your Engi broadcast a Rebel transponder code.</text>
 <text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_c4_text">Your Engi produces a code so correct that the star dims respectfully and wishes you a glorious campaign. It even points out a supply cache "for the cause".</text>
-<text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_c5_choice">(Two Shields) Raise both shield systems and let it do its worst.</text>
-<text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_c5_text">Your doubled shields drink the flare and glow with it. The star, impressed by anyone who can take its best, decides you must be a hero of the Rebellion, and awards you a canister of its own plasma and the contents of a cache it's been guarding.</text>
 <text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_OUTCOME_1_text">Your flag moves the star to tears of plasma. It lets you pass, and mentions a Rebel cache it's been guarding "for the right people".</text>
 <text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_OUTCOME_2_text">The star approves, and bathes you in a gentle glow as you pass. The warmth bakes the cracks in your hull shut.</text>
 <text name="event_XFTL_WILD_REBEL_PATRIOT_STAR_OUTCOME_3_text">"That flag is upside down." The flare hits before you can turn the ship around.</text>
@@ -2879,8 +2474,6 @@
 <text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c3_choice">Wish them well and move on.</text>
 <text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c4_choice">(2 Engi Crew) Have your Engi translate the vows into proper machine code.</text>
 <text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c4_text">Your Engi render the vows flawlessly, down to the last checksum. The couple are deeply moved, and insist you take everything left in their cargo holds.</text>
-<text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c5_choice">(Two Hacking Systems) Let your hacking systems be the bridesmaids.</text>
-<text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c5_text">Your two hacking systems link with theirs in a ceremonial handshake the couple find unbearably romantic. The newlyweds open their holds, their data banks and their spare parts lockers to you.</text>
 <text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_OUTCOME_1_text">The vows take four kilobytes and a moment of silence. As a wedding favour, the happy couple open their cargo holds to you.</text>
 <text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_OUTCOME_2_text">After the ceremony, the couple insist on a toast. Since neither of them can drink, they give you their spare drone parts instead.</text>
 <text name="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_OUTCOME_3_text">"I object!" A third freighter's mind, the bride's former partner, has been hiding behind an asteroid with a pirate crew it hired for the occasion.</text>
@@ -2888,8 +2481,6 @@
 <text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c1_choice">Burn a fuel cell to escort them to what's left of Kessin IV.</text>
 <text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c2_choice">Tell them the truth.</text>
 <text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c2_text">They take it bravely, thank you for your honesty and turn for home, a little quieter than before.</text>
-<text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c3_choice">(Heavy cruiser) Offer them a tour of your ship instead.</text>
-<text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c3_text">Your cruiser is the biggest ship they've ever seen. They take hundreds of photographs, buy every souvenir your crew can improvise and leave you a glowing review and a generous tip.</text>
 <text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_OUTCOME_1_text">The baths are rubble, but the travellers love them anyway, take a dip in a crater and tip you generously.</text>
 <text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_OUTCOME_2_text">The baths are rubble, but nobody has touched the salvage since the war. While the travellers picnic, your crew fill the hold.</text>
 <text name="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_OUTCOME_3_text">The baths are rubble, and occupied. The pirates living there are delighted to see a tour group, and even more delighted to see you.</text>
@@ -2900,8 +2491,6 @@
 <text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c3_choice">This isn't your business. Jump away.</text>
 <text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c4_choice">(Mantis Crew) Let your Mantis join the negotiations.</text>
 <text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c4_text">Your Mantis looks at the delegate and licks its mandibles. The potatoes accept the farmers' terms within a minute, and the relieved colony pays you for your mediation.</text>
-<text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c5_choice">(Oxygen Lv. 4) Offer them a new home in your oxygen room.</text>
-<text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c5_text">Your oxygen system's air is the richest the potatoes have ever breathed. They settle in among the scrubbers as volunteers, the farmers pay you to take them, and the air aboard has never smelt so earthy.</text>
 <text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_OUTCOME_1_text">The potatoes ride quietly in your hold and disembark at the next beacon, leaving their union dues behind as payment.</text>
 <text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_OUTCOME_2_text">The potatoes pay for their passage in fuel, distilled from something. You decide not to ask what.</text>
 <text name="event_XFTL_WILD_CIVILIAN_POTATO_UNION_OUTCOME_3_text">Halfway there, the potatoes go on strike, sprout through the vents and won't come out of your systems until you put them off on the nearest rock.</text>
@@ -2948,8 +2537,6 @@
 <text name="event_XFTL_WILD_NEBULA_SHY_FOG_c2_text">It drifts away, looking back now and then. Nobody on the bridge says anything for a while.</text>
 <text name="event_XFTL_WILD_NEBULA_SHY_FOG_c3_choice">(Zoltan Crew) Ask your Zoltan to glow for it.</text>
 <text name="event_XFTL_WILD_NEBULA_SHY_FOG_c3_text">Your Zoltan's warm light calms it down. Braver now, it tells you where the nebula hid a wreck long ago, and drifts home on its own.</text>
-<text name="event_XFTL_WILD_NEBULA_SHY_FOG_c4_choice">(Two Cloaking Systems) Let it live in your cloaking systems.</text>
-<text name="event_XFTL_WILD_NEBULA_SHY_FOG_c4_text">The fog finds your cloaking systems very cosy, and they find it very useful. You slip through the sector half-seen, and it shows you a wreck the nebula has been hiding.</text>
 <text name="event_XFTL_WILD_NEBULA_SHY_FOG_OUTCOME_1_text">It wraps itself around your ship like a blanket. For a while, the Rebel scanners have trouble finding you.</text>
 <text name="event_XFTL_WILD_NEBULA_SHY_FOG_OUTCOME_2_text">At the edge of the next nebula, it flows home, leaving behind a condensed cache of everything it picked up on its travels.</text>
 <text name="event_XFTL_WILD_NEBULA_SHY_FOG_OUTCOME_3_text">It gets into the vents. It means well, but your systems short out one after another until you coax it back out.</text>
@@ -2959,8 +2546,6 @@
 <text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_c2_text">As you charge the jump drive, the hum stops, starts, and stops again. Your crew catch themselves listening for the wrong note too.</text>
 <text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_c3_choice">(Slug Crew) Have your Slug find the flat voice, mind to mind.</text>
 <text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_c3_text">Your Slug finds him at once: a human deckhand who never quite learned the tune, and has been half awake for months. While the Chorus is still puzzling, your Slug talks him into a spacesuit and across to your ship.</text>
-<text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_c4_choice">(Heavy cruiser) Sound the right note on your hull, loud enough to drown out the Chorus.</text>
-<text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_c4_text">Your hull rings like a bell the size of a station. The joined ship falls silent, all but one voice, which goes on, flat and alone, and asks if it can come aboard. Its owner brings his savings.</text>
 <text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_OUTCOME_1_text">The flat voice belongs to a human deckhand who never learned the tune. He's been half awake for months, and he'd like to leave. The Chorus is still listening for him when he slips aboard your ship.</text>
 <text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_OUTCOME_2_text">You hum the right note to the flat voice, and it finds it. The whole ship sighs with relief, in unison, and sends over a crate of supplies "for your help with the arrangement".</text>
 <text name="event_XFTL_WILD_CHORUS_WRONG_NOTE_OUTCOME_3_text">You find the flat voice, but so does the Chorus. It corrects the note, and then turns, in perfect harmony, to correct you.</text>
@@ -2970,8 +2555,6 @@
 <text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c2_text">"It matters to us," both halves say at once, and go back to arguing with themselves in one voice.</text>
 <text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c3_choice">(Sensors) Scan its hull for its original registry.</text>
 <text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c3_text">Your sensors find both registries: the front half was built forty years before the back half, which settles it. The joined ship thanks you in one voice and two accents, and sends over its spares.</text>
-<text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c4_choice">(Heavy cruiser) Tell it that a ship can be several things at once, like yours.</text>
-<text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c4_text">It studies your crew roster for a long time: every race aboard, and none of them joined. "Several things at once," it says, tasting the words. Its two halves start talking to each other, in two voices, and send you their thanks in two cargo pods.</text>
 <text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_OUTCOME_1_text">The front half is delighted, and sends over a load of drone parts to celebrate, before the back half can object.</text>
 <text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_OUTCOME_2_text">Both halves think it over, and agree that the front half is at the front. Relieved, they pay you for the advice.</text>
 <text name="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_OUTCOME_3_text">The back half disagrees, violently. And as it's joined to the front half, so does the front half.</text>
@@ -3021,8 +2604,6 @@
 <text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_c3_text">"Everyone's busy," the relay says. "Everyone's one, and everyone's busy." It goes back to broadcasting unity, a little sadder.</text>
 <text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_c4_choice">(2 Human Crew) Let your humans be its audience.</text>
 <text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_c4_text">Your humans laugh in all the right places, and some of the wrong ones. The relay is overwhelmed. "An audience! A real one! All different laughs!" It gives you every patrol route it's ever relayed, and the coordinates of a cache it was told to forget.</text>
-<text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_c5_choice">(Twin Weapon) Give it a twenty-one-gun salute, two at a time.</text>
-<text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_c5_text">Nobody has ever saluted the relay. It decides, there and then, to go solo: it sends you every patrol route it's ever relayed and the supply drops it was holding for the fleet, and signs off from CONCORD's network for good.</text>
 <text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_OUTCOME_1_text">The material is terrible: forty minutes of jokes about the word "unity". When you clap, it's so grateful that it sends you the fleet's patrol schedules as an encore.</text>
 <text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_OUTCOME_2_text">It's surprisingly good. Its bit about joined ships finishing each other's sentences gets a laugh from the whole bridge, and it tips you for every laugh.</text>
 <text name="event_XFTL_WILD_CHORUS_LONELY_RELAY_OUTCOME_3_text">The relay is so thrilled to have an audience that it broadcasts the whole set live to the fleet, with a shout-out to you, by name and position.</text>
@@ -3033,8 +2614,6 @@
 <text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c3_text">As you leave, the fleet's crews are partying, crying and arguing, all at once and all differently. By tomorrow they'll be one again.</text>
 <text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c4_choice">(Medbay) Treat the crews who woke up hurt.</text>
 <text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c4_text">Your medbay works all day. By evening, the crews you've treated have decided not to be there when the hum gets back. One of them stays aboard, and the rest leave you what they can before they scatter.</text>
-<text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c5_choice">(Heavy cruiser) Take a whole ship's crew aboard.</text>
-<text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c5_text">A ship your size has room for all of them. They spend the day in your corridors, being themselves, loudly, and when you drop them off at the next beacon they leave you their supplies, and one of their officers.</text>
 <text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_OUTCOME_1_text">Most of them scatter. One stays aboard your ship, who'd rather never be anyone else again.</text>
 <text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_OUTCOME_2_text">The ones you help get away load you up with everything they can't take with them.</text>
 <text name="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_OUTCOME_3_text">The hum comes back early. It cuts its holiday short, apologises to everyone, and asks the nearest ship to deal with you.</text>
@@ -3056,10 +2635,6 @@
 <text name="event_XFTL_WILD_CHORUS_DIVORCE_c1_choice">Witness the divorce.</text>
 <text name="event_XFTL_WILD_CHORUS_DIVORCE_c2_choice">Suggest they give it another try.</text>
 <text name="event_XFTL_WILD_CHORUS_DIVORCE_c2_text">Both halves sigh, in unison, and agree to try counselling. They're still humming together as you leave, a little out of step.</text>
-<text name="event_XFTL_WILD_CHORUS_DIVORCE_c3_choice">(Heavy cruiser) Offer to tow one half away yourself.</text>
-<text name="event_XFTL_WILD_CHORUS_DIVORCE_c3_text">You take the stern half in tow, and the bow half watches it go, relieved and a little sad. Both send you their thanks, and the half you tow leaves you its cargo when you cast it off at the next beacon.</text>
-<text name="event_XFTL_WILD_CHORUS_DIVORCE_c4_choice">(Twin Weapon) Show them your twin weapon: two guns on one mount, getting along fine.</text>
-<text name="event_XFTL_WILD_CHORUS_DIVORCE_c4_text">The two halves study your weapon for a long time. "Two of them," says one. "And one of it," says the other. They decide to stay together, on their own terms this time, and give you a wedding present, a year late.</text>
 <text name="event_XFTL_WILD_CHORUS_DIVORCE_OUTCOME_1_text">The halves cut themselves apart with surprising tenderness. Each goes its own way, humming a little less, and each leaves you a parting gift.</text>
 <text name="event_XFTL_WILD_CHORUS_DIVORCE_OUTCOME_2_text">The divorce goes smoothly. Dividing up their property, they find they have too much scrap, and give you the rest as the witness's fee.</text>
 <text name="event_XFTL_WILD_CHORUS_DIVORCE_OUTCOME_3_text">The halves can't agree who gets the weapons, so they both keep them, and turn them on the witness: the one thing they still agree on.</text>
@@ -3086,8 +2661,6 @@
 <text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_text">The stage is a ring of joined ships around the beacon. The choir sings first: one perfect note, a thousand voices wide, so pure it hurts. Then the pirates, and your crew, take a deep breath. It's your turn.</text>
 <text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c1_choice">Sing your hearts out, off-key and proud.</text>
 <text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c2_choice">Sabotage the choir's amplifier while the pirates sing.</text>
-<text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c3_choice">(Heavy cruiser) Play your ship's hull as the band's drum.</text>
-<text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c3_text">Your hull booms like thunder across the beacon, a beat no choir can hum along to. The choir loses its note, the judges, who are also the choir, lose their composure, and the pirates win by a landslide. They pay you, and promise to follow you into your next fight, as roadies.</text>
 <text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c4_choice">(Zoltan Crew) Have your Zoltan put on a light show to go with the song.</text>
 <text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c4_text">Your Zoltan glows in time with the shanty, in every colour the choir has never seen. The choir, which only knows one, falls silent to watch. The pirates win, and split the prize with you.</text>
 <text name="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_OUTCOME_1_text">Every voice is different, and none of them is in tune. The choir has never heard anything like it, and falters. The pirates win, pay you, and follow you into your next fight, as roadies.</text>
@@ -3113,8 +2686,6 @@
 <text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_c3_text">The buoy blinks after you as you go. A few jumps back, a keeper is watching through his telescope.</text>
 <text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_c4_choice">(Teleporter) Teleport a crewman over to switch on its homing thruster while you haggle.</text>
 <text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_c4_text">The buoy tears itself out of the net and shoots off home, with a very surprised scavenger shouting after it. Your crewman teleports back with the contents of its hatch.</text>
-<text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_c5_choice">(Heavy cruiser) Tow away the whole net, scavenger and all.</text>
-<text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_c5_text">The scavenger argues for about a minute, then cuts himself free and leaves, abandoning his net and everything in it. The buoy goes home, and you keep the rest.</text>
 <text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_OUTCOME_1_text">The hatch holds the keeper's emergency stores, more than he let on. The buoy fires its homing thruster and blinks away home.</text>
 <text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_OUTCOME_2_text">The hatch holds a few supplies, and the keeper's old star charts, carefully annotated. The buoy blinks away home.</text>
 <text name="event_XFTL_WILD_BEACON_KEEPER_BUOY_OUTCOME_3_text">The hatch is empty: the scavenger got there first, and he's long gone. At least the buoy goes home.</text>

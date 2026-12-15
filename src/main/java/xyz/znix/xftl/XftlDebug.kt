@@ -5,8 +5,7 @@ package xyz.znix.xftl
  *
  * Set the XFTL_DEBUG environment variable (or the xftl.debug system
  * property) to start new games with everything maxed out: every system the
- * player's ship has room for, fully upgraded, a reactor of 80 (short of the
- * biggest, so the backup batteries can be tested),
+ * player's ship has room for, fully upgraded, a reactor of 80,
  * lots of resources, and the ship's debug loadout (see [xyz.znix.xftl.game.ShipBlueprint]).
  * Everything starts powered, including the weapons and drones. Set it to 2
  * for the same, but with the systems and the reactor at the ship's starting
@@ -14,9 +13,8 @@ package xyz.znix.xftl
  *
  * With debug mode on, set XFTL_RANDOMIZE (or xftl.randomize) to replace the
  * debug loadout's weapons and drones with different random ones, as many as
- * there are slots for (a triple and a double one of each kind: beam, bomb,
- * laser and missile, see doc/game/weapon-sizes.md), fill the cargo hold with more
- * weapons, and fill the augment slots with the Weapon Pre-Igniter, a Zoltan
+ * there are slots for, fill the cargo hold with more weapons, and fill the
+ * augment slots with the Weapon Pre-Igniter, a Zoltan
  * shield and different random augments.
  * It never picks the bombs that only target your own ship (see
  * Ship.RANDOMIZE_EXCLUDED). It also fills the statistics screen with
@@ -188,13 +186,6 @@ object XftlDebug {
     val autoplay: Boolean = isSet(System.getenv("XFTL_AUTOPLAY")) || isSet(System.getProperty("xftl.autoplay"))
 
     /**
-     * The bulwarks' demo (XFTL_BULWARK_DEMO, or xftl.bulwark-demo): a new
-     * game against a boss full of bulwarks, with boarders for them to go
-     * after (see [xyz.znix.xftl.devutil.BulwarkDemo]).
-     */
-    val bulwarkDemo: Boolean = isSet(System.getenv("XFTL_BULWARK_DEMO")) || isSet(System.getProperty("xftl.bulwark-demo"))
-
-    /**
      * The events viewer (XFTL_EVENTS_DEMO, or xftl.events-demo, set to an
      * event list's name, such as XFTL_WILD_STRANGE): a new game that plays
      * that list's events one after another, with every blue option open
@@ -221,15 +212,15 @@ object XftlDebug {
         (System.getenv("XFTL_FULL_FPS_UNFOCUSED") ?: System.getProperty("xftl.full-fps-unfocused"))
             ?.let { isSet(it) } ?: true
 
-    // The screenshots, videos, the automatic playtest, the bulwarks' demo
-    // and the events viewer always skip it
+    // The screenshots, videos, the automatic playtest and the events viewer
+    // always skip it
     val skipMenu: Boolean = isSet(System.getenv("XFTL_SKIP_MENU")) || isSet(System.getProperty("xftl.skip-menu")) ||
-            recording || autoplay || bulwarkDemo || eventsDemo != null
+            recording || autoplay || eventsDemo != null
 
     /**
      * XFTL_SHOW_HANGAR (or xftl.show-hangar) shows the hangar buttons in the
      * pause and game over menus. They're hidden otherwise, as the game's
-     * played from the main menu, with the Chonkestrel. XFTL_SKIP_MENU hides
+     * played from the main menu, with the default ship. XFTL_SKIP_MENU hides
      * them anyway.
      */
     val showHangar: Boolean =
@@ -238,8 +229,7 @@ object XftlDebug {
     const val RESOURCE_COUNT = 99
     const val SCRAP = 5000
 
-    // Debug mode's reactor: short of the biggest (100), so the backup
-    // batteries (which can't go past it) can be tested
+    // Debug mode's reactor.
     const val REACTOR_POWER = 80
     // The list of the hybrid scouts and bombers, for the screenshots and
     // the trailer (see doc/game/hybrid-ships.md)

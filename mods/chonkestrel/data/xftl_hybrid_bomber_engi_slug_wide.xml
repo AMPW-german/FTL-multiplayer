@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla circle_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_ENGI_SLUG, 6 columns wider at column 2.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_ENGI_SLUG, 4 columns wider at column 2.
 -->
 <FTL>
-<img x="-51" y="-34" w="593" h="509"/>
+<img x="-51" y="-34" w="523" h="509"/>
 <offsets>
 	<cloak x="20" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="70" y="160" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="468" y="57" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="398" y="57" rotate="false" mirror="false" slide="up" gib="2"/>
 	<mount x="102" y="38" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="525" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="173" y="36" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="455" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="156" y="36" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="191" y="36" rotate="false" mirror="true" slide="up" gib="1"/>
 	<mount x="226" y="36" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="278" y="36" rotate="false" mirror="true" slide="up" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>296</x>
+		<x>261</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>296</x>
+		<x>261</x>
 		<y>254</y>
 	</gib4>
 </explosion>

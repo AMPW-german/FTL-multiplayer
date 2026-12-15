@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla energy_bomber.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_ZOLTAN_REBEL, 6 rows longer at row 4.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_ZOLTAN_REBEL, 4 rows longer at row 4.
 -->
 <FTL>
-<img x="-80" y="-56" w="368" h="509"/>
+<img x="-80" y="-56" w="368" h="439"/>
 <offsets>
 	<cloak x="20" y="18"/>
 </offsets>
@@ -13,8 +13,8 @@
 	<mount x="231" y="45" rotate="false" mirror="true" slide="up" gib="2"/>
 	<mount x="300" y="56" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="302" y="112" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="36" y="301" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="332" y="301" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="36" y="266" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="332" y="266" rotate="false" mirror="false" slide="right" gib="4"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -36,14 +36,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>0</x>
-		<y>254</y>
+		<y>219</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>184</x>
-		<y>254</y>
+		<y>219</y>
 	</gib4>
 </explosion>
 </FTL>

@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla energy_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_ZOLTAN_ENGI, 7 columns wider at column 4.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_ZOLTAN_ENGI, 4 columns wider at column 4.
 -->
 <FTL>
-<img x="-64" y="-56" w="569" h="288"/>
+<img x="-64" y="-56" w="464" h="288"/>
 <offsets>
 	<cloak x="20" y="18"/>
 </offsets>
 <weaponMounts>
 	<mount x="137" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="180" y="45" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="494" y="56" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="500" y="112" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="265" y="36" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="326" y="36" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="387" y="36" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="389" y="56" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="395" y="112" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="239" y="36" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="274" y="36" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="309" y="36" rotate="false" mirror="false" slide="up" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>284</x>
+		<x>232</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>284</x>
+		<x>232</x>
 		<y>144</y>
 	</gib4>
 </explosion>

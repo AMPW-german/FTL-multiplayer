@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rock_fight.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_ROCK_ENGI, 6 columns wider at column 1.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_ROCK_ENGI, 4 columns wider at column 1.
 -->
 <FTL>
-<img x="-64" y="-65" w="534" h="332"/>
+<img x="-64" y="-65" w="464" h="332"/>
 <offsets>
 	<cloak x="19" y="17"/>
 </offsets>
 <weaponMounts>
 	<mount x="97" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="451" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="381" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="73" y="156" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="473" y="156" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="151" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="403" y="156" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="134" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="169" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="204" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="256" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>267</x>
+		<x>232</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>267</x>
+		<x>232</x>
 		<y>166</y>
 	</gib4>
 </explosion>

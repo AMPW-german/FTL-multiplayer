@@ -162,15 +162,6 @@ class SectorType(private val eventManager: EventManager, elem: Element) {
     val nebulaChance: Float = elem.getAttributeValue("xftlNebulaChance")?.toFloat() ?: DEFAULT_NEBULA_CHANCE
 
     /**
-     * The chances of a weapon in this sector's stores being a double or a
-     * triple one, an XFTL extension (`xftlStoreDoubleChance` and
-     * `xftlStoreTripleChance`), in place of its [StoreProfile]'s, or null to
-     * use the profile's. See doc/game/stores.md.
-     */
-    val storeDoubleChance: Float? = elem.getAttributeValue("xftlStoreDoubleChance")?.toFloat()
-    val storeTripleChance: Float? = elem.getAttributeValue("xftlStoreTripleChance")?.toFloat()
-
-    /**
      * How many hazards this sector's beacons get, an XFTL extension (the
      * `xftlHazards` attribute): `true` for a hazard at every beacon, besides
      * stores, quests and the events marked `xftlNoHazards`, `catastrophic`
@@ -212,13 +203,12 @@ class SectorType(private val eventManager: EventManager, elem: Element) {
     val events: List<EventInfo> = elem.getChildren("event").map {
         val name = it.requireAttributeValue("name")
         val count = it.requireAttributeValueInt("min")..it.requireAttributeValueInt("max")
-        val minShipSize = it.getAttributeValue("xftlMinShipSize")?.toInt() ?: 1
         val act = it.getAttributeValue("xftlAct")?.toInt()
         val noHazards = it.getAttributeValue("xftlNoHazards")?.toBoolean() ?: false
         val sectors = it.getAttributeValue("xftlSectors")
             ?.let { value -> parseSectors(value, "event $name in sector ${this@SectorType.name}") }
         val wild = it.getAttributeValue("xftlWild")?.toInt() ?: 0
-        EventInfo(name, count, eventManager[name], minShipSize, act, noHazards, sectors, wild)
+        EventInfo(name, count, eventManager[name], act, noHazards, sectors, wild)
     }
 
     val nameTextId: GameText
@@ -264,12 +254,6 @@ class SectorType(private val eventManager: EventManager, elem: Element) {
 
     class EventInfo(
         val name: String, val count: IntRange, val event: IEvent,
-
-        /**
-         * The smallest player ship this event appears for, an XFTL extension
-         * (`xftlMinShipSize`). This is for events about big ships.
-         */
-        val minShipSize: Int = 1,
 
         /**
          * The act (1 or 2) this event is limited to, or null for either, an

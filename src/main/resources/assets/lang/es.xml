@@ -31,9 +31,6 @@
 
     <text name="xftl_edit_ship">EDITAR NAVE</text>
     <text name="xftl_clear_edit_ship">DESCARTAR CAMBIOS</text>
-    <text name="xftl_hangar_type">TIPO</text>
-    <text name="xftl_hangar_normal">NORMAL</text>
-    <text name="xftl_hangar_chonky">CHONKY</text>
     <text name="xftl_options_display">Configurar pantalla</text>
     <text name="xftl_button_back">VOLVER</text>
     <text name="xftl_button_reset">BORRAR</text>
@@ -132,17 +129,8 @@
     <text name="xftl_reward_drones">\1 piezas de dron</text>
     <text name="xftl_reward_nothing">nada</text>
     <text name="xftl_max_piercing">Perforación máx.: \1</text>
-    <text name="xftl_weapon_combined">\1 en uno: dispara hasta a \1 naves enemigas a la vez</text>
-    <text name="xftl_weapon_combined_beam">\1 en uno: un rayo largo que atraviesa hasta \1 naves enemigas</text>
-    <text name="xftl_weapon_title_x2">\1 doble</text>
-    <text name="xftl_weapon_title_x3">\1 triple</text>
-    <text name="xftl_weapon_short_x2">\1 (x2)</text>
-    <text name="xftl_weapon_short_x3">\1 (x3)</text>
     <text name="xftl_level_manned">Con tripulante</text>
-    <text name="xftl_artillery_5">17 segundos de recarga, 2 naves</text>
-    <text name="xftl_artillery_6">14 segundos de recarga, 3 naves</text>
     <text name="xftl_crew_killed">TRIPULACIÓN MUERTA</text>
-    <text name="xftl_mind_duration">Dura \1 segundos</text>
     <text name="xftl_fleet_surrender">Su capitán habla en nombre de todo el grupo: si aceptas, las demás naves también se retirarán.</text>
     <text name="xftl_fleet_reward_single">Tras acabar con la nave enemiga, rescatas lo que queda de ella.</text>
     <text name="xftl_hotkeys_crew_group">TRIPULACIÓN</text>

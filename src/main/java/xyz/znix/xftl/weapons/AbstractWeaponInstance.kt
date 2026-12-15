@@ -157,16 +157,6 @@ abstract class AbstractWeaponInstance(val type: AbstractWeaponBlueprint, val shi
     private val boostAnim = animation.boostAnim?.startSingle(ship.sys)
 
     /**
-     * For a combined weapon (see [WeaponSizes]), which of its copies is
-     * being drawn (0 is the one in front), and where it and the front one
-     * are drawn (see [WeaponSizes.copyOffsets]). They're set while each copy
-     * is drawn, for a beam's barrels' beams to meet in front of it.
-     */
-    var renderingCopy: Int = 0
-    var renderingCopyOffset: IPoint = ConstPoint.ZERO
-    var renderingFrontOffset: IPoint = ConstPoint.ZERO
-
-    /**
      * True if the player can fire this weapon at their own ship, eg for bombs.
      */
     open val canTargetOwnShip: Boolean get() = false
@@ -449,14 +439,6 @@ abstract class AbstractWeaponInstance(val type: AbstractWeaponBlueprint, val shi
  */
 interface IRoomTargetingWeapon {
     fun fire(targetSource: () -> Room)
-
-    /**
-     * Fire a combined weapon (see [WeaponSizes]), each of its copies at the
-     * room [targetFor] gives for that copy (0 is the main one). It's asked
-     * for each shot, so it can give a different room each time. For a single
-     * weapon, this is the same as [fire].
-     */
-    fun fireCombined(targetFor: (copy: Int) -> Room) = fire { targetFor(0) }
 
     fun fireFromDrone(drone: CombatDrone, target: Room)
 

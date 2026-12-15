@@ -2,14 +2,12 @@ package xyz.znix.xftl.drones
 
 import org.intellij.lang.annotations.Language
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import xyz.znix.xftl.FTLAnimation
 import xyz.znix.xftl.game.Difficulty
 import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.testkit.InGameTest
 import xyz.znix.xftl.weapons.DroneBlueprint
-import xyz.znix.xftl.weapons.DroneSizes
 
 /**
  * The Ion Intruder (BOARDER_ION) ionises the enemy's systems, each with one
@@ -57,41 +55,6 @@ class IonIntruderTest {
                 "enemy crew ${enemy.crew.size}", drone.pawn != null)
         assertTrue("most ion $mostIon", mostIon >= BoardingDrone.ION_ZAP_DAMAGE * 5f - 1f)
         assertTrue("raised its wings $raises times", raises in 1..2)
-    }
-
-    @Test
-    fun itsTwinsAndTriplesAreIonIntrudersToo() {
-        for (size in DroneSizes.SIZES) {
-            val kit = InGameTest(
-                extraBlueprints = listOf(BLUEPRINT_XML), extraAnimations = listOf(ANIMATIONS_XML), extraEvents = listOf(EVENT_XML),
-                playerShip = "TEST_ION_PLAYER_SHIP"
-            )
-            kit.powerUpAll()
-            kit.state.debugSpawnShip(kit.state.eventManager.getShip("TEST_ION_ENEMY"), Difficulty.NORMAL, 0, 1)
-            val enemy = kit.state.enemy!!
-            val system = kit.player.droneSystems.single()
-            system.energyLevels = system.blueprint.maxPower
-            kit.player.purchasedReactorPower = kit.player.mainSystems.sumOf { it.energyLevels }
-            kit.player.updateAvailablePower()
-            repeat(system.energyLevels) { system.increasePower() }
-            kit.player.dronesCount = 10
-            val name = DroneSizes.nameFor("BOARDER_ION", size)
-            system.drones[0] = Drones.DroneInfo(kit.state.blueprintManager[name] as DroneBlueprint, null)
-            assertTrue(system.setDronePower(0, true))
-
-            // Each copy has the Ion Intruder's look, and ionises the systems
-            val copies = system.drones[0]!!.liveCopies.map { it as BoardingDrone }
-            assertEquals(size, copies.size)
-            assertTrue(copies.all { it.isIon && it.pawnLook == BoardingDrone.ION_LOOK })
-            var mostIon = 0f
-            repeat(600) {
-                kit.state.updateGameState(0.05f)
-                for (ship in listOf(kit.player, enemy))
-                    ship.rooms.forEach { it.oxygen = 1f }
-                mostIon = maxOf(mostIon, enemy.systems.maxOf { it.ionTimer })
-            }
-            assertTrue("x$size: most ion $mostIon", mostIon > 0f)
-        }
     }
 
     companion object {

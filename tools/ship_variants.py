@@ -1188,87 +1188,15 @@ def auto_config_for(hull, vanilla, layout_name, layout, origin, shape, config):
     return out
 
 
-# The empty hold each bigger ship gets (see with_hold), a square this many
-# cells each way: for the enemies' bulwarks (a twin on a long ship, a
-# triple on a wide one), which only stand in rooms without a system
-HOLD = {"long": 2, "wide": 3}
-
-
-def with_hold(config, shape):
-    """
-    The config with an empty hold put in after its new rooms: HOLD[shape]
-    more rows (or columns), with an empty square room of that size in them,
-    as near the middle of the new rooms as it fits, and the rest of those
-    rows filled with empty rooms (one or two cells wide), wherever the new
-    rooms were (so where the hull's solid). The enemies' bulwarks stand in
-    it (see doc/game/drone-sizes.md). If there's no run of cells that wide,
-    it's a size smaller (a twin's), down to 2; and unchanged if there's no
-    room even for that.
-    """
-    for size in range(HOLD[shape], 1, -1):
-        held = hold_of_size(config, shape, size)
-        if held is not None:
-            return held
-    return config
-
-
-def hold_of_size(config, shape, size):
-    """with_hold, for a hold of [size], or None if there's no run of cells that wide."""
-    a = 1 if shape == "long" else 0  # The coordinate across the cut, in the new rows
-    b = 1 - a  # Along the cut
-    rooms = list(config["rooms"])
-    along = sorted({pos for r in rooms for pos in range(r[b], r[b] + r[b + 2])})
-    runs = []
-    for pos in along:
-        if runs and runs[-1][-1] == pos - 1:
-            runs[-1].append(pos)
-        else:
-            runs.append([pos])
-    middle = (along[0] + along[-1] + 1) / 2 if along else 0
-    fitting = [run for run in runs if len(run) >= size]
-    if not fitting:
-        return None
-    best = min(fitting, key=lambda run: abs((run[0] + run[-1] + 1) / 2 - middle))
-    start = min(max(round((best[0] + best[-1] + 1) / 2 - size / 2), best[0]), best[-1] + 1 - size)
-
-    # Right after the furthest the new rooms reach (which is past "add" when
-    # the cut keeps the rooms it goes through as they are, as the new rooms
-    # go next to them), with "add" that much bigger, so the rest of the ship
-    # moves along to meet it
-    after = max([config["add"]] + [r[a] + r[a + 2] for r in rooms])
-
-    def room(at, length):
-        r = [0, 0, 0, 0, None]
-        r[b], r[a] = at, after
-        r[b + 2], r[a + 2] = length, size
-        return tuple(r)
-
-    new = [room(start, size)]
-    for run in runs:
-        rest = [pos for pos in run if not start <= pos < start + size]
-        while rest:
-            piece = [rest[0]] + ([rest[1]] if len(rest) > 1 and rest[1] == rest[0] + 1 else [])
-            new.append(room(piece[0], len(piece)))
-            rest = rest[len(piece):]
-    return dict(config, add=config["add"] + size, rooms=rooms + new)
-
-
-def is_hold(room):
-    """Whether a layout room (x, y, w, h) is big enough to be a hold (see with_hold)."""
-    return room[2] >= min(HOLD.values()) and room[3] >= min(HOLD.values())
-
-
 class TooTall(AssertionError):
     """A long ship that would be too tall for its window, even with its tail shortened."""
 
 
-def make_version(dat, blueprints, classes, layout_name, shape, config, write=True, hold=True):
+def make_version(dat, blueprints, classes, layout_name, shape, config, write=True):
     layout = Layout(dat.text("data/%s.txt" % layout_name))
     origin, cloak_offset, mounts = layout_xml_parts(dat.text("data/%s.xml" % layout_name))
     if "auto" in config:
         config = auto_config(dat, blueprints, layout_name, layout, origin, shape, config)
-    if hold:
-        config = with_hold(config, shape)
     axis = "y" if shape == "long" else "x"
     a = 1 if axis == "y" else 0
     cut, add = config["cut"], config["add"]
@@ -1517,19 +1445,10 @@ def main():
     blueprints = vanilla_blueprints(dat)
     classes = class_names(dat)
     entries = []
-    without_hold = []
     for layout_name, versions in SHIPS.items():
         for shape, config in versions.items():
-            # (a long ship that its hold would make too tall for its window
-            # goes without one, see with_hold)
-            try:
-                entries += make_version(dat, blueprints, classes, layout_name, shape, config)
-            except TooTall:
-                without_hold.append("%s %s" % (layout_name, shape))
-                entries += make_version(dat, blueprints, classes, layout_name, shape, config, hold=False)
+            entries += make_version(dat, blueprints, classes, layout_name, shape, config)
     write_blueprints(entries)
-    if without_hold:
-        print("Without a hold, as they'd be too tall: %s" % ", ".join(without_hold))
 
 
 if __name__ == "__main__":

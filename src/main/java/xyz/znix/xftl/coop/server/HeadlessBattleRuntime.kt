@@ -80,7 +80,6 @@ import xyz.znix.xftl.systems.Teleporter
 import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.crew.AbstractCrew.SlotType
 import xyz.znix.xftl.drones.AbstractIndoorsDrone
-import xyz.znix.xftl.drones.AntiPersonnelDrone
 import xyz.znix.xftl.drones.CombatDrone
 import xyz.znix.xftl.environment.AsteroidEnvironment
 import xyz.znix.xftl.environment.NebulaEnvironment
@@ -92,7 +91,6 @@ import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.BombBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
-import xyz.znix.xftl.weapons.WeaponSizes
 import java.util.IdentityHashMap
 import kotlin.math.sign
 import kotlin.random.Random
@@ -165,6 +163,8 @@ data class BattleShipSnapshot(
     val cargoBlueprintIds: List<String> = emptyList(),
     val droneBlueprintIds: List<String> = emptyList(),
     val overflowItemBlueprintIds: List<String> = emptyList(),
+    val jumpAnimationProgress: Float? = null,
+    val jumpAnimationArriving: Boolean = false,
 )
 
 data class BattleRoomSnapshot(
@@ -267,6 +267,9 @@ class HeadlessBattleRuntime(
     private val holds = mutableSetOf<SimulationHold>()
     private val jumpedShipIds = ArrayList<Long>()
     private var routeTargets: Map<String, RouteTarget> = emptyMap()
+    private var pendingNavigationJump: PendingNavigationJump? = null
+    private var navigationJumpCompleted = false
+    private var jumpArrivalCompleted = false
     private var activeEventWindow: DialogueWindow? = null
     private val personalEventWindows = LinkedHashMap<Int, PersonalEventSession>()
     private var eventRevision = 0L
@@ -275,6 +278,22 @@ class HeadlessBattleRuntime(
 
     var tick: Long = 0
         private set
+
+    val navigationJumpVisualActive: Boolean get() = pendingNavigationJump != null
+    private val fleetJumpAnimationActive: Boolean
+        get() = seatShips.values.any { it.jumpAnimationProgress != null }
+
+    fun consumeJumpArrivalCompleted(): Boolean {
+        val completed = jumpArrivalCompleted
+        jumpArrivalCompleted = false
+        return completed
+    }
+
+    fun consumeNavigationJumpCompleted(): Boolean {
+        val completed = navigationJumpCompleted
+        navigationJumpCompleted = false
+        return completed
+    }
 
     /** The unstarted opening event's rollback state, captured before its side effects run. */
     val initialCheckpointDocument: Document? =
@@ -350,14 +369,14 @@ class HeadlessBattleRuntime(
     fun hasHostileBattle(): Boolean = game.opponents.any { it.hostile }
 
     fun canOpenCampaignBallot(): Boolean {
-        if (hasActiveHeadlessEvent() || game.isFinished || hasHostileBattle())
+        if (hasActiveHeadlessEvent() || game.isFinished || hasHostileBattle() || fleetJumpAnimationActive)
             return false
         val fleet = seatShips.values.filterNot { it.isGone }
         return fleet.isNotEmpty() && fleet.all { it.isFtlReady }
     }
 
     fun canOpenRetreatBallot(): Boolean {
-        if (hasActiveHeadlessEvent() || game.isFinished || !hasHostileBattle())
+        if (hasActiveHeadlessEvent() || game.isFinished || !hasHostileBattle() || fleetJumpAnimationActive)
             return false
         val fleet = seatShips.values.filterNot { it.isGone }
         return fleet.isNotEmpty() && fleet.all { it.isFtlReady && it.canChargeFTL }
@@ -377,7 +396,7 @@ class HeadlessBattleRuntime(
     }
 
     fun isAtSafeBeacon(): Boolean =
-        !hasActiveHeadlessEvent() && !game.isInDanger() && game.opponents.none { it.hostile }
+        pendingNavigationJump == null && !hasActiveHeadlessEvent() && !game.isInDanger() && game.opponents.none { it.hostile }
 
     fun storeAtCurrentBeacon(): StoreData? = game.currentBeacon.getStore(game, seatShips.size)
 
@@ -930,6 +949,8 @@ class HeadlessBattleRuntime(
 
     private fun commitNavigationChoice(choiceId: String, retreat: Boolean): Boolean {
         val target = routeTargets[choiceId] ?: return false
+        if (fleetJumpAnimationActive)
+            return false
         if (retreat) {
             if (activeEventWindow != null || game.isFinished || target == RouteTarget.WaitTarget)
                 return false
@@ -937,23 +958,20 @@ class HeadlessBattleRuntime(
             return false
         }
 
+        if (target == RouteTarget.WaitTarget) {
+            commitWaitAtBeacon()
+            routeTargets = emptyMap()
+            return true
+        }
+
         val current = game.currentBeacon
-        val destination = when (target) {
-            RouteTarget.WaitTarget -> {
-                commitWaitAtBeacon()
-                routeTargets = emptyMap()
-                return true
-            }
-            is RouteTarget.BeaconTarget -> {
-                if (!game.canJumpTo(target.beacon))
-                    return false
-                target.beacon
-            }
-            is RouteTarget.SectorTarget -> {
+        when (target) {
+            is RouteTarget.BeaconTarget -> if (!game.canJumpTo(target.beacon))
+                return false
+            is RouteTarget.SectorTarget ->
                 if (!current.isExit || target.sector !in current.sector.info.nextSectors)
                     return false
-                game.gameMap.generateSector(target.sector, game).startBeacon
-            }
+            RouteTarget.WaitTarget -> error("Handled above")
         }
 
         val fleet = seatShips.values.filterNot { it.isGone }
@@ -964,11 +982,38 @@ class HeadlessBattleRuntime(
             return false
 
         fuelCosts.forEach { (ship, cost) -> ship.fuelCount -= cost }
-        game.advanceFleet()
-        game.currentBeacon = destination
-        fleet.filter { it !== game.player }.forEach { it.resetAfterJump() }
+        fleet.forEach {
+            it.jumpAnimationProgress = 0f
+            it.jumpAnimationArriving = false
+        }
+        pendingNavigationJump = PendingNavigationJump(target, fleet)
         routeTargets = emptyMap()
         return true
+    }
+
+    private fun advancePendingNavigationJump(elapsedSeconds: Float) {
+        val pending = pendingNavigationJump ?: return
+        pending.elapsedSeconds += elapsedSeconds
+        val progress = (pending.elapsedSeconds / Ship.JUMP_ANIMATION_DURATION).coerceAtMost(1f)
+        pending.fleet.forEach { it.jumpAnimationProgress = progress }
+        if (progress < 1f)
+            return
+
+        pendingNavigationJump = null
+        val destination = when (val target = pending.target) {
+            is RouteTarget.BeaconTarget -> target.beacon
+            is RouteTarget.SectorTarget -> game.gameMap.generateSector(target.sector, game).startBeacon
+            RouteTarget.WaitTarget -> error("Waiting doesn't start a jump animation")
+        }
+        game.advanceFleet()
+        game.currentBeacon = destination
+        pending.fleet.forEach {
+            it.jumpAnimationProgress = null
+            it.jumpAnimationArriving = false
+        }
+        pending.fleet.filter { it !== game.player && !it.isGone }.forEach { it.resetAfterJump() }
+        pending.fleet.filterNot { it.isDead }.forEach { it.startJumpArrival() }
+        navigationJumpCompleted = true
     }
 
     private fun commitWaitAtBeacon() {
@@ -1004,6 +1049,8 @@ class HeadlessBattleRuntime(
     fun advance(elapsedSeconds: Double): Int {
         require(elapsedSeconds.isFinite() && elapsedSeconds >= 0.0)
         updateMusic(elapsedSeconds.toFloat())
+        if (advanceJumpArrivals(elapsedSeconds.toFloat()))
+            jumpArrivalCompleted = true
         if (holds.isNotEmpty()) {
             accumulator = 0.0
             return 0
@@ -1016,6 +1063,7 @@ class HeadlessBattleRuntime(
             updateFleetSensorVision()
             fireSeatWeapons()
             game.updateGameState(stepSeconds.toFloat())
+            advancePendingNavigationJump(stepSeconds.toFloat())
             opponentsBefore.forEach { ship ->
                 if (!ship.isGone && game.opponentFor(ship) == null)
                     jumpedShipIds += entityId(ship)
@@ -1032,6 +1080,16 @@ class HeadlessBattleRuntime(
             steps++
         }
         return steps
+    }
+
+    private fun advanceJumpArrivals(elapsedSeconds: Float): Boolean {
+        var completed = false
+        for (ship in seatShips.values) {
+            val wasArriving = ship.jumpAnimationArriving
+            ship.updateJumpArrival(elapsedSeconds)
+            completed = completed || (wasArriving && !ship.jumpAnimationArriving)
+        }
+        return completed
     }
 
     private fun fireSeatWeapons() {
@@ -1578,6 +1636,8 @@ class HeadlessBattleRuntime(
                 }
             },
             overflowItemBlueprintIds = ship.overflowItems.map { it.name },
+            jumpAnimationProgress = ship.jumpAnimationProgress,
+            jumpAnimationArriving = ship.jumpAnimationArriving,
         )
 
     private fun projectileSnapshot(projectile: xyz.znix.xftl.weapons.IProjectile): SnapshotProjectile? {
@@ -1627,7 +1687,6 @@ class HeadlessBattleRuntime(
             drone.coopChargeProgress,
             drone.coopAnimationProgress,
             drone.coopAimAngle,
-            drone.copyIndex,
             path?.kind?.let { SnapshotDronePathKind.valueOf(it.name) } ?: SnapshotDronePathKind.NONE,
             path?.targetX ?: 0f,
             path?.targetY ?: 0f,
@@ -1658,8 +1717,6 @@ class HeadlessBattleRuntime(
                 pawn.pathingTarget?.y ?: 0,
                 drone.isRunning,
                 drone.occupancySlotType == SlotType.INTRUDER,
-                (drone as? AntiPersonnelDrone)?.scale ?: 1,
-                drone.copyIndex,
                 pawn.movementSpeed,
                 crewAnimationSnapshot(pawn),
             )
@@ -1724,7 +1781,7 @@ class HeadlessBattleRuntime(
         if (!beamTarget.angle.isFinite())
             return false
         val type = weapon.type as BeamBlueprint
-        val maxLength = WeaponSizes.beamLength(type.length, type.combinedCount)
+        val maxLength = type.length
         if (beamTarget.length !in 1..maxLength)
             return false
         val autofire = (command.value and COOP_TARGET_AUTOFIRE_FLAG) != 0L
@@ -2049,6 +2106,12 @@ class HeadlessBattleRuntime(
     private data class PersonalEventSession(
         val window: DialogueWindow,
         var revision: Long,
+    )
+
+    private data class PendingNavigationJump(
+        val target: RouteTarget,
+        val fleet: List<Ship>,
+        var elapsedSeconds: Float = 0f,
     )
 
     private sealed interface RouteTarget {

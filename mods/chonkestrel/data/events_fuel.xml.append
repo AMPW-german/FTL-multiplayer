@@ -73,15 +73,6 @@
 		<text id="event_XFTL_CIV_RACE_c1_choice"/>
 		<event load="XFTL_CIV_RACE_OUTCOME"/>
 	</choice>
-	<choice req="engines" lvl="4" hidden="true">
-		<text id="event_XFTL_CIV_RACE_c2_choice"/>
-		<event>
-			<text id="event_XFTL_CIV_RACE_c2_text"/>
-			<item_modify>
-				<item type="scrap" min="25" max="35"/>
-			</item_modify>
-		</event>
-	</choice>
 	<choice>
 		<text id="event_XFTL_CIV_RACE_c3_choice"/>
 		<event/>
@@ -126,14 +117,6 @@
 		<text id="event_XFTL_CIV_MEDICAL_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="medbay" lvl="4" hidden="true">
-		<text id="event_XFTL_CIV_MEDICAL_c4_choice"/>
-		<event>
-			<text id="event_XFTL_CIV_MEDICAL_c4_text"/>
-			<crewMember amount="1" class="human" pilot="1"/>
-			<autoReward level="LOW">stuff</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_CIV_MEDICAL_OUTCOME">
 	<event>
@@ -170,15 +153,7 @@
 		<text id="event_XFTL_CIV_ARCHIVIST_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_CIV_ARCHIVIST_c4_choice"/>
-		<event>
-			<text id="event_XFTL_CIV_ARCHIVIST_c4_text"/>
-			<reveal_map/>
-			<weapon name="RANDOM"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <!--
     Sharing the ship's data with the archivist: the star chart either way,
@@ -211,7 +186,7 @@
 		<event>
 			<text id="event_XFTL_CIV_ARCHIVIST_AMBUSH_c1_text"/>
 			<ship load="PIRATE" hostile="true"/>
-			<damage amount="2" system="random" effect="breach" xftlScale="size"/>
+			<damage amount="2" system="random" effect="breach"/>
 		</event>
 	</choice>
 	<choice req="cloaking" hidden="true">
@@ -271,19 +246,6 @@
 	</event>
 </eventList>
 
-<!--
-    The fuel seller's fuel (and its price) is for the player's ship's size
-    (xftlScale), as for the refuelling station (see events.xml.append).
--->
-<mod:findName type="event" name="FUEL_SELLER_DISTRESS">
-	<mod:findLike type="choice" limit="-1">
-		<mod:findLike type="event">
-			<mod:findLike type="item_modify">
-				<mod:setAttributes xftlScale="size"/>
-			</mod:findLike>
-		</mod:findLike>
-	</mod:findLike>
-</mod:findName>
 
 <!--
     Mercenaries (see InGameState.hireMercenary): a ship hired for the next

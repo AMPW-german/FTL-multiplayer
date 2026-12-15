@@ -182,11 +182,10 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     }
 
     /**
-     * One of [info]'s drones has been destroyed (see AbstractDrone.destroy):
-     * its slot's turned off, its other copies with it (as a single drone's
-     * is, with its one drone gone), giving its power back, whatever the
-     * ions. The player turns it on again, once its cooldown's over, to send
-     * out the lost one.
+     * [info]'s drone has been destroyed (see AbstractDrone.destroy): its
+     * slot's turned off, giving its power back, whatever the ions. The
+     * player turns it on again, once its cooldown's over, to send it out
+     * again.
      */
     fun droneLost(info: DroneInfo) {
         val slot = drones.indexOf(info)
@@ -209,10 +208,8 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             return
         }
 
-        // If the drone is already powered, with all its copies out, nothing
-        // needs to be done.
-        val bodies = bodiesFor(info)
-        if (info.liveCopies.size >= bodies && info.liveCopies.all { it.isPowered })
+        // If the drone is already powered and out, nothing needs to be done.
+        if (info.instance?.isPowered == true)
             return
 
         // If this drone attacks hostile ships but there isn't
@@ -232,12 +229,10 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         // off (unless some are out already) until one's down
         val boardingBlocked = info.type.type == DroneBlueprint.DroneType.BOARDER &&
                 BoardingDrone.boardableShips(ship).isEmpty()
-        val missingCopies = (0 until bodies).any { info.copies[it] == null }
-
-        // Launch missing copies only if we're allowed to: zoltan power doesn't deploy drones.
-        if (allowDeploy && missingCopies && !boardingBlocked) {
+        // Launch it only if we're allowed to: zoltan power doesn't deploy drones.
+        if (allowDeploy && info.instance == null && !boardingBlocked) {
             if (deferDroneDeployment || deferDroneDeploymentFor == info) {
-                if (ship.sys.debugFlags.infiniteDrones.set || ship.dronesCount >= info.copies.size / bodies)
+                if (ship.sys.debugFlags.infiniteDrones.set || ship.dronesCount >= 1)
                     info.deploymentPending = true
             } else {
                 launchCopies(info)
@@ -253,45 +248,28 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     }
 
     private fun launchCopies(info: DroneInfo) {
-        // Launch the copies that aren't out (all of them, the first time;
-        // after that, the ones it's lost), a drone part each.
+        // Launch it if it isn't out, for a drone part.
         if (info.type.type == DroneBlueprint.DroneType.BOARDER && BoardingDrone.boardableShips(ship).isEmpty())
             return
-        val bodies = bodiesFor(info)
-        // (a bulwark's one drone takes as many parts as it's worth)
-        val parts = info.copies.size / bodies
-        for (index in 0 until bodies) {
-            if (info.copies[index] != null)
-                continue
+        if (info.instance != null)
+            return
 
-            // Consume a drone part.
-            if (!ship.sys.debugFlags.infiniteDrones.set) {
-                if (ship.dronesCount < parts)
-                    break
-                ship.dronesCount -= parts
-            }
-
-            val copy = info.type.makeInstance()
-            copy.copyIndex = index
-            info.copies[index] = copy
-            copy.init(ship)
-            copy.onLaunched()
-
-            // We should only play the launch sound when unpaused, both
-            // to match vanilla and to only play the sound once if multiple
-            // drones are selected in the same update.
-            playDroneLaunchSound = true
+        // Consume a drone part.
+        if (!ship.sys.debugFlags.infiniteDrones.set) {
+            if (ship.dronesCount < 1)
+                return
+            ship.dronesCount--
         }
-    }
 
-    /**
-     * How many drones [info] launches: one for each copy (see
-     * DroneBlueprint.combinedCount), except for an enemy's combined
-     * anti-personnel drone, which is one big bulwark (see AntiPersonnelDrone).
-     */
-    private fun bodiesFor(info: DroneInfo): Int = when {
-        info.type.type == DroneBlueprint.DroneType.BATTLE && info.type.isCombined && ship != ship.sys.player -> 1
-        else -> info.copies.size
+        val drone = info.type.makeInstance()
+        info.instance = drone
+        drone.init(ship)
+        drone.onLaunched()
+
+        // We should only play the launch sound when unpaused, both
+        // to match vanilla and to only play the sound once if multiple
+        // drones are selected in the same update.
+        playDroneLaunchSound = true
     }
 
     override fun onJump() {
@@ -362,39 +340,27 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         var powered = instance?.isPowered == true
         var deploymentPending = false
 
-        /**
-         * Its drones: one for each copy (see [DroneBlueprint.combinedCount],
-         * one for a normal drone), or null for each that isn't out, either
-         * not launched yet, or lost since. Each copy is an instance of
-         * [type], with its [AbstractDrone.copyIndex].
-         */
-        val copies: Array<AbstractDrone?> = arrayOfNulls<AbstractDrone>(type.combinedCount).also { it[0] = instance }
+        /** Its drone, or null if it isn't out. */
+        var instance: AbstractDrone? = instance
 
-        /** Its drones that are out. */
-        val liveCopies: List<AbstractDrone> get() = copies.filterNotNull()
+        /** Its drone as a list, for the places that treat drones uniformly. */
+        val liveCopies: List<AbstractDrone> get() = listOfNotNull(instance)
 
-        /**
-         * Its first drone that's out, or null if none is: for a normal drone,
-         * its drone. Whether it's powered goes for all of them.
-         */
-        val instance: AbstractDrone? get() = copies.firstOrNull { it != null }
+        /** Whether [drone] is its drone. */
+        fun holds(drone: AbstractDrone): Boolean = instance === drone
 
-        /** Whether [drone] is one of its copies. */
-        fun holds(drone: AbstractDrone): Boolean = copies.any { it === drone }
-
-        /** Take [drone] out of its copies, when it's lost or removed. */
+        /** Take [drone] out, when it's lost or removed. */
         fun remove(drone: AbstractDrone) {
-            val index = copies.indexOfFirst { it === drone }
-            if (index != -1)
-                copies[index] = null
-            if (liveCopies.isEmpty() && !deploymentPending)
+            if (instance === drone)
+                instance = null
+            if (instance == null && !deploymentPending)
                 powered = false
         }
 
-        /** Put [drone] in as its copy [index], as it's loaded. */
-        fun place(drone: AbstractDrone, index: Int) {
-            require(copies[index] == null)
-            copies[index] = drone
+        /** Put [drone] in, as it's loaded. */
+        fun place(drone: AbstractDrone) {
+            require(instance == null)
+            instance = drone
             powered = powered || drone.isPowered
         }
 

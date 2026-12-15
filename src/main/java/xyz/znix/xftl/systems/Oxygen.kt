@@ -67,29 +67,18 @@ class Oxygen(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         const val REFILL_SCALING = 3f
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to six. */
         const val VANILLA_MAX_POWER = 3
-
-        // How much more each bar past vanilla's three refills (in drain
-        // rates), less and less, as with the cloak (see Cloaking.durationFor)
-        private val EXTRA_REFILL = listOf(1.5f, 1f, 0.5f)
 
         /**
          * How fast the oxygen system refills with [power] bars, in drain
          * rates. The UI is wrong, the refill rates are 1,4,7: we add 2,
          * since for level 1 we have to offset the drain rate, then also
-         * refill at a rate equal to the drain rate. Past three bars, each
-         * adds less (see EXTRA_REFILL).
+         * refill at a rate equal to the drain rate.
          */
-        fun refillMultiplier(power: Int): Float {
-            val vanilla = 2 + (power.coerceAtMost(VANILLA_MAX_POWER) - 1) * REFILL_SCALING
-            return vanilla + EXTRA_REFILL.take((power - VANILLA_MAX_POWER).coerceAtLeast(0)).sum()
-        }
+        fun refillMultiplier(power: Int): Float = 2 + (power - 1) * REFILL_SCALING
 
-        /** The refill speed the UI shows for [level] (zero-indexed): vanilla's 1, 3 and 6, then on from there. */
-        fun shownSpeed(level: Int): Float =
-            max(1f, REFILL_SCALING * level.coerceAtMost(VANILLA_MAX_POWER - 1)) +
-                    EXTRA_REFILL.take((level + 1 - VANILLA_MAX_POWER).coerceAtLeast(0)).sum()
+        /** The refill speed the UI shows for [level] (zero-indexed). */
+        fun shownSpeed(level: Int): Float = max(1f, REFILL_SCALING * level)
 
         val INFO: SystemInfo = OxygenInfo
     }

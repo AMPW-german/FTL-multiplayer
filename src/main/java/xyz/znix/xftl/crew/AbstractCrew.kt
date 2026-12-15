@@ -161,8 +161,6 @@ abstract class AbstractCrew(
     open val canRepair: Boolean get() = true
     open val attackDamageMult: Float get() = 1f
 
-    /** How many cells wide (and tall) it stands: 1, except for a bulwark (see AntiPersonnelDrone). */
-    open val cellsWide: Int get() = 1
     open val hasDyingAnimation: Boolean get() = true
     open val suffocationMultiplier: Float get() = 1f
 
@@ -855,8 +853,7 @@ abstract class AbstractCrew(
 
         // Draw the health bar
         if (showHealthBar) {
-            // (over the middle of the cells it stands on: a bulwark's several)
-            val barX = screenX + (cellsWide - 1) * ROOM_SIZE / 2
+            val barX = screenX
             val healthBox = game.getImg("img/people/health_box.png")
             healthBox.draw(barX - 1f, screenY.f)
 
@@ -915,8 +912,7 @@ abstract class AbstractCrew(
         if (codename in CLAW_RACES)
             return
 
-        // (from the middle of the cells it stands on: a bulwark's several)
-        val half = ROOM_SIZE * cellsWide / 2
+        val half = ROOM_SIZE / 2
         shot = Shot(ConstPoint(screenX + half, screenY + half), to)
         playShotSound()
     }
@@ -1079,7 +1075,7 @@ abstract class AbstractCrew(
 
             if (newRoom == null) {
                 // This shouldn't happen (it has, once, with a Rockman
-                // boarder on the Chonkestrel), but if it
+                // boarder), but if it
                 // does, put them back in the room they were walking out
                 // of and let them find their way again, rather than
                 // throwing every update, which stops the game. Logged

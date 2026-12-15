@@ -225,7 +225,7 @@ abstract class AbstractExternalDrone(
             return
 
         // With other ships still fighting, it moves on to the one with the
-        // fewest of its ship's drones round it (see doc/game/drone-sizes.md)
+        // fewest of its ship's drones round it
         val coopShips = ownerShip.sys.getHeadlessCoopPlayerShips()
         val ownerTarget = if (coopShips.size > 1) {
             ownerShip.sys.opponentFor(ownerShip)?.ai?.player
@@ -525,21 +525,10 @@ class OrbitFlightController(drone: AbstractExternalDrone) : DroneFlightControlle
         typeSpeed = shieldSemiMajor * drone.type.speed!! / 21.875f
 
         if (!launched)
-            theta = spreadAngle() ?: (Random.nextFloat() * TWO_PI)
+            theta = Random.nextFloat() * TWO_PI
 
         // Initialise our position
         update(0f)
-    }
-
-    // A combined drone's copies (see doc/game/drone-sizes.md) are spread
-    // evenly round the orbit, from the first one that's out: null for the
-    // first, or a normal drone
-    private fun spreadAngle(): Float? {
-        val count = drone.type.combinedCount
-        val other = drone.siblingCopies.filterIsInstance<AbstractExternalDrone>()
-            .firstOrNull { it.isInitialised && it.flightController is OrbitFlightController } ?: return null
-        val otherTheta = (other.flightController as OrbitFlightController).theta
-        return (otherTheta + (drone.copyIndex - other.copyIndex) * TWO_PI / count).mod(TWO_PI)
     }
 
     override fun update(dt: Float) {

@@ -30,7 +30,7 @@ fun main(args: Array<String>) {
         port,
         build,
         content.gameplayFingerprint,
-        runtimeFactory = content.coopRuntimeFactory(),
+        runtimeFactory = content.coopRuntimeFactory(finalRun = options.containsKey("final")),
         maxConnections = maxConnections,
         maxSessions = maxSessions,
         availableHullIds = content.playerShipBlueprintIds,
@@ -50,14 +50,20 @@ fun main(args: Array<String>) {
 }
 
 internal fun parseOptions(args: Array<String>): Map<String, String> {
+    val valueOptions = setOf(
+        "--bind", "--port", "--build", "--fingerprint", "--ftl-dat", "--edition", "--checkpoint-dir",
+        "--max-sessions", "--max-connections",
+    )
     val options = mutableMapOf<String, String>()
     var index = 0
     while (index < args.size) {
         val key = args[index]
-        require(key in setOf(
-            "--bind", "--port", "--build", "--fingerprint", "--ftl-dat", "--edition", "--checkpoint-dir",
-            "--max-sessions", "--max-connections",
-        )) {
+        if (key == "--final") {
+            require(options.put("final", "true") == null) { "Option $key was specified more than once" }
+            index++
+            continue
+        }
+        require(key in valueOptions) {
             "Unknown option: $key"
         }
         require(index + 1 < args.size) { "Missing value for $key" }
@@ -70,7 +76,7 @@ internal fun parseOptions(args: Array<String>): Map<String, String> {
     require(required.all(options::containsKey)) {
         "Usage: --bind <address> --port <port> --build <version> [--ftl-dat <path>] " +
                 "[--edition standard|ae] [--fingerprint <sha256>] [--checkpoint-dir <path>] " +
-                "[--max-sessions <positive-int>] [--max-connections <positive-int>]"
+                "[--max-sessions <positive-int>] [--max-connections <positive-int>] [--final]"
     }
     return options
 }

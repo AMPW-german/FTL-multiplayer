@@ -15,7 +15,7 @@ import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
 /**
- * Renders the default ship (the Chonkestrel), as it looks in the hangar, into
+ * Renders the default ship, as it looks in the hangar, into
  * a PNG with a transparent background, then quits. This is for the game's
  * icon (see tools/release/make_icon.py). Turn it on with XFTL_ICON (see
  * [XftlDebug]).

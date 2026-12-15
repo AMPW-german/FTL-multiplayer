@@ -135,13 +135,6 @@
 		<text id="event_XFTL_ZOLTAN_PEACEKEEPERS_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="hacking" xftlCount="2" hidden="true">
-		<text id="event_XFTL_ZOLTAN_PEACEKEEPERS_c3_choice"/>
-		<event>
-			<text id="event_XFTL_ZOLTAN_PEACEKEEPERS_c3_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_ZOLTAN_REBEL_INTRUDER" auto_blueprint="SHIPS_REBEL">
 	<destroyed>

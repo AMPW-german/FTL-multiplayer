@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_button.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_SLUG_ZOLTAN, 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_SLUG_ZOLTAN, 4 rows longer at row 2.
 -->
 <FTL>
-<img x="-31" y="-60" w="271" h="568"/>
+<img x="-31" y="-60" w="271" h="498"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
 <weaponMounts>
 	<mount x="206" y="129" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="29" y="409" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="75" y="359" rotate="false" mirror="true" slide="up" gib="3"/>
+	<mount x="29" y="339" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="75" y="289" rotate="false" mirror="true" slide="up" gib="3"/>
 	<mount x="74" y="81" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="72" y="235" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="72" y="200" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -35,14 +35,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>1</x>
-		<y>284</y>
+		<y>249</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>135</x>
-		<y>284</y>
+		<y>249</y>
 	</gib4>
 </explosion>
 </FTL>

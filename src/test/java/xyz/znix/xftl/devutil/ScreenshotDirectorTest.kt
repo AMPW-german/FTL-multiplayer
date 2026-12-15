@@ -28,7 +28,7 @@ class ScreenshotDirectorTest {
         // achievements and the statistics are taken from the main menu too
         assertEquals("new-game", names.first())
         assertEquals(
-            listOf("new-game", "hangar-with-the-federations-big-ship", "achievements-of-all-twenty-big-ships", "statistics-of-the-best-games"),
+            listOf("new-game", "hangar-with-the-federations-ship", "achievements", "statistics-of-the-best-games"),
             scenarios.filter { it.menu != null }.map { it.name }
         )
     }

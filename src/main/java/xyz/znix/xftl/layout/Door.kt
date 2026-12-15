@@ -24,20 +24,6 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
 
     val ship: Ship = left?.ship ?: right!!.ship
 
-    /**
-     * The doors that are one wide door with this one (see
-     * tools/wide_passages.py and doc/game/drone-sizes.md): the doors side by
-     * side on 2 or 3 cells of a wall, from the first (this one, for a
-     * single door). They open and close as one, are broken down as one (the
-     * first keeping its damage), and the first draws them, as one door as
-     * long as they are.
-     */
-    var group: List<Door> = listOf(this)
-        internal set
-
-    // The wide door's first door, which keeps its state and draws it
-    private val leader: Door get() = group[0]
-
     // Offset of this room from the ship's 0,0 screen position
     val offsetX get() = ROOM_SIZE * (position.x + ship.offset.x)
     val offsetY get() = ROOM_SIZE * (position.y + ship.offset.y)
@@ -94,8 +80,7 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         // A lockdown's crystal holds it shut (see isSealed)
         get() = isSetOpen && !isSealed
         set(value) {
-            for (door in group)
-                door.isSetOpen = door.isBroken || value
+            isSetOpen = isBroken || value
         }
 
     /**
@@ -120,7 +105,7 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
     // This tracks how much longer that is.
     private var brokenOpenTimer: Float? = null
 
-    val isBroken: Boolean get() = leader.brokenOpenTimer != null
+    val isBroken: Boolean get() = brokenOpenTimer != null
 
     // True if the player is hovering over this door
     private var hovered: Boolean = false
@@ -214,8 +199,8 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         crewOpenDemand = true
     }
 
-    /** Whether any door in this group is opening for a crewmember this tick. */
-    val coopCrewOpenDemand: Boolean get() = group.any { it.crewOpenDemand }
+    /** Whether this door is opening for a crewmember this tick. */
+    val coopCrewOpenDemand: Boolean get() = crewOpenDemand
 
     fun clearCoopProjectionOpenDemand() {
         crewOpenDemand = false
@@ -344,13 +329,8 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
     }
 
     fun render(g: Graphics, alpha: Float) {
-        // A wide door's drawn by its first door, the whole of it
-        if (leader !== this)
-            return
-        val size = group.size
-
         val animationDir = when {
-            open || group.any { it.crewOpenDemand } -> 1
+            open || crewOpenDemand -> 1
             else -> -1
         }
 
@@ -366,12 +346,12 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
 
         stateAnimation = (stateAnimation + animationDir * ship.sys.renderingDeltaTime / ANIMATION_TIME).coerceIn(0f..1f)
 
-        val doorSheet = ship.sys.getImg(if (size == 1) "img/effects/door_sheet.png" else "img/effects/xftl_door_sheet_x$size.png")
-        val highlight = ship.sys.getImg(if (size == 1) "img/effects/door_highlight.png" else "img/effects/xftl_door_highlight_x$size.png")
+        val doorSheet = ship.sys.getImg("img/effects/door_sheet.png")
+        val highlight = ship.sys.getImg("img/effects/door_highlight.png")
 
         // Broken and level 1 doors use the same sprite, but broken doors
         // have a colour filter applied to them.
-        val sheetY = ROOM_SIZE * size * (level - 1).coerceAtLeast(0)
+        val sheetY = ROOM_SIZE * (level - 1).coerceAtLeast(0)
 
         // This is used to animate the door opening and closing, selecting the
         // correct frame for its motion.
@@ -382,9 +362,7 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         // Note that isVertical refers to whether the door is vertical
         // or not, NOT whether the two rooms it joins are placed one
         // above the other.
-        // (a wide door's sprite is as long as its cells, upright, turned
-        // round its far end for a horizontal one)
-        val length = ROOM_SIZE * size
+        val length = ROOM_SIZE
         g.pushTransform()
         if (isVertical) {
             g.translate(offsetX.f - ROOM_SIZE / 2, offsetY.f)
@@ -395,7 +373,7 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
 
         // Draw the mouse hover highlight
         val frame = (stateAnimation * 4).toInt()
-        if (group.any { it.hovered }) {
+        if (hovered) {
             val highlightFilter = Colour(1f, 1f, 1f, 0.75f)
             drawHighlight(highlight, frame, highlightFilter)
         }
@@ -426,14 +404,6 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
      * apart, not filling the gap between them.
      */
     private fun drawHighlight(highlight: Image, frame: Int, filter: Colour) {
-        // A wide door's highlights are made for each frame (see
-        // tools/door_sizes.py)
-        if (group.size > 1) {
-            val length = (ROOM_SIZE * group.size).f
-            val x = (ROOM_SIZE * frame).f
-            highlight.draw(0f, 0f, ROOM_SIZE.f, length, x, 0f, x + ROOM_SIZE, length, 1f, filter)
-            return
-        }
         if (frame == 0) {
             highlight.draw(0f, 0f, filter)
             return
@@ -452,11 +422,6 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
     private var attackFlash = 0f
 
     fun attackDoor() {
-        // (a wide door's one door, its first keeping its damage)
-        if (leader !== this) {
-            leader.attackDoor()
-            return
-        }
         if (isSealed)
             return
 
@@ -511,8 +476,8 @@ data class Door(val position: ConstPoint, val left: Room?, val right: Room?, val
         // Skip the animation when the door is first opened.
         // Note the crew gets a few updates before this is called, so crew
         // requests will be handled properly.
-        val visualOpen = open || group.any { it.crewOpenDemand }
-        leader.stateAnimation = if (visualOpen) 1f else 0f
+        val visualOpen = open || crewOpenDemand
+        stateAnimation = if (visualOpen) 1f else 0f
     }
 
     /**

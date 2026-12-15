@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_button_pirate.xml
-    (copyright (c) 2012 by Subset Games). 4 columns wider at column 1.
+    (copyright (c) 2012 by Subset Games). 2 columns wider at column 1.
 -->
 <FTL>
-<img x="-48" y="-50" w="481" h="359"/>
+<img x="-48" y="-50" w="411" h="359"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
 <weaponMounts>
 	<mount x="52" y="136" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="428" y="136" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="358" y="136" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="63" y="107" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="417" y="107" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="153" y="68" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="363" y="67" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="347" y="107" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="118" y="68" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="293" y="67" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -22,13 +22,13 @@
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>15</x>
-		<y>18</y>
+		<y>13</y>
 	</gib1>
 	<gib2>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>240</x>
+		<x>205</x>
 		<y>13</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>240</x>
+		<x>205</x>
 		<y>179</y>
 	</gib4>
 </explosion>

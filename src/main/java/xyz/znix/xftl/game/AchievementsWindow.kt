@@ -14,7 +14,8 @@ import xyz.znix.xftl.sys.Input
 import kotlin.math.roundToInt
 
 /**
- * Every ship's achievements (the ones XFTL tracks, see AchievementTracker:
+ * Every ship's achievements (see AchievementTracker for the ones XFTL
+ * tracks):
  * the mod's six for each of its ships), two ships to a row, in the
  * hangar's order (the default ship first, then the others as the mod's
  * achievements list them, which is the hangar's order, so each race's A
@@ -127,10 +128,8 @@ class AchievementsWindow(private val game: InGameState, private val close: () ->
         g.colour = Constants.JUMP_DISABLED_TEXT
         Buttons.drawRounded(g, x + 2, y + 2, CELL_WIDTH - 4, CELL_HEIGHT - 4, 3)
 
-        // The ship's picture for this window, the hangar's miniature at
-        // half its size (made by tools/achievement_art.py, as crisp as the
-        // miniature, rather than the game halving it, which skips pixels),
-        // or the miniature halved, for a ship without one
+        // The ship's picture for this window, a miniature at half its size
+        // if it has one, or the hangar's miniature halved
         val blueprint = row.blueprint
         val picture = blueprint?.let { game.getImgIfExists("img/customizeUI/xftl_ach_ship_${it.img}.png") }
         val mini = picture ?: blueprint?.let { game.getImgIfExists("img/customizeUI/miniship_${it.img}.png") }
@@ -240,9 +239,9 @@ class AchievementsWindow(private val game: InGameState, private val close: () ->
                 font.baselineToTop * font.scale).roundToInt()
 
     /**
-     * An achievement's icon at this window's size, [ICON] (`<image>_48.png`,
-     * made by tools/achievement_art.py, scaled down smoothly), or its full
-     * one, which the game scales down, for one without it (vanilla's).
+     * An achievement's icon at this window's size, [ICON] (`<image>_48.png`),
+     * or its full one, which the game scales down, for one without it
+     * (vanilla's).
      */
     private fun smallIcon(img: String): Image =
         game.getImgIfExists(img.removeSuffix(".png") + "_$ICON.png") ?: game.getImg(img)

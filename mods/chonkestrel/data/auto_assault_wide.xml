@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla auto_assault.xml
-    (copyright (c) 2012 by Subset Games). 6 columns wider at column 4.
+    (copyright (c) 2012 by Subset Games). 4 columns wider at column 4.
 -->
 <FTL>
-<img x="-84" y="-61" w="624" h="252"/>
+<img x="-84" y="-61" w="554" h="252"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
 <weaponMounts>
 	<mount x="150" y="50" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="474" y="50" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="404" y="50" rotate="false" mirror="false" slide="up" gib="2"/>
 	<mount x="89" y="65" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="534" y="65" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="276" y="55" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="464" y="65" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="259" y="55" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="294" y="55" rotate="false" mirror="false" slide="up" gib="2"/>
 	<mount x="329" y="55" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="381" y="55" rotate="false" mirror="false" slide="up" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>312</x>
+		<x>277</x>
 		<y>22</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>312</x>
+		<x>277</x>
 		<y>126</y>
 	</gib4>
 </explosion>

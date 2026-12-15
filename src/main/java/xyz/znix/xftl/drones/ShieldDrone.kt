@@ -44,16 +44,6 @@ class ShieldDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
             return targetShip.superShield >= minOf(limit, targetShip.maxSuperShield)
         }
 
-    override fun onLaunched() {
-        super.onLaunched()
-
-        // A combined overcharger's copies charge one after another, a
-        // share of the way through each other's charge (see
-        // doc/game/drone-sizes.md), rather than all at once
-        if (copyIndex > 0)
-            cooldown = typeCooldown * (1f + copyIndex.toFloat() / type.combinedCount)
-    }
-
     override fun onInit() {
         offImage = game.getImg("img/ship/drones/${type.droneImage}_off.png")
         chargedImage = game.getImg("img/ship/drones/${type.droneImage}_charged.png")

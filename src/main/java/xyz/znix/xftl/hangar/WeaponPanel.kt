@@ -17,8 +17,8 @@ class WeaponPanel(val editor: ShipEditor) : UIObject {
 
     /**
      * How many slots go in each row: with several weapons systems, a row
-     * for each, with its share of the slots (as the ship window's
-     * equipment has them: 4+4 on the Chonkestrel, 3+3+3 on the Rock ships),
+     * for each, with its share of the slots (as the ship window's equipment
+     * has them),
      * as long as that's no more than four; or else rows of four. All of
      * them are shown, as there's room for them in the hangar.
      */

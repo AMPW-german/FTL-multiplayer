@@ -153,14 +153,6 @@
 			<crewMember amount="1" class="mantis"/>
 		</event>
 	</choice>
-	<choice req="mind" lvl="4" hidden="true">
-		<text id="event_XFTL_MANTIS_OUTCAST_c4_choice"/>
-		<event>
-			<text id="event_XFTL_MANTIS_OUTCAST_c4_text"/>
-			<crewMember amount="1" class="mantis"/>
-			<autoReward level="LOW">stuff</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_MANTIS_OUTCAST_OUTCOME">
 	<event>
@@ -210,14 +202,7 @@
 			<xftlMercenary ship="MANTIS_FIGHT"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_MANTIS_GUILD_HALL_c4_choice"/>
-		<event>
-			<text id="event_XFTL_MANTIS_GUILD_HALL_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="xftl_counter:XFTL_GUILD_FAVOUR" hidden="true">
+		<choice req="xftl_counter:XFTL_GUILD_FAVOUR" hidden="true">
 		<text id="event_XFTL_MANTIS_GUILD_HALL_c5_choice"/>
 		<event>
 			<text id="event_XFTL_MANTIS_GUILD_HALL_c5_text"/>

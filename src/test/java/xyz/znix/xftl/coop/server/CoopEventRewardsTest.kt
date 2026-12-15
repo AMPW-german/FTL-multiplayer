@@ -232,7 +232,7 @@ class CoopEventRewardsTest {
         val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
         val elem = Element("xftlBossReward").setAttribute("tier", "4")
         val resources = ResourceSet()
-        BossRewards(elem).addTo(resources, kit.state, Random(0), 1)
+        BossRewards(elem).addTo(resources, kit.state, Random(0))
         resources.prepareCoopItems(kit.state, listOf(kit.player, ally), Random(0))
 
         for (ship in listOf(kit.player, ally)) {

@@ -484,19 +484,18 @@ class GameMap private constructor(
     }
 
     /**
-     * The events a sector can have, for a player ship of the given size: some
-     * are only for big ships, one act, or some sectors, and the wild ones
-     * only up to the game's [WildSpace] level.
+     * The events a sector can have: some are only for one act or some
+     * sectors, and the wild ones only up to the game's [WildSpace] level.
      */
     @JvmOverloads
     fun eventsFor(
-        sectorInfo: SectorInfo, playerShipSize: Int, wildSpace: WildSpace = WildSpace.OFF
+        sectorInfo: SectorInfo, wildSpace: WildSpace = WildSpace.OFF
     ): List<SectorType.EventInfo> {
         val act = actOf(sectorInfo.columnNumber)
         val sectorNumber = nominalSectorNumber(sectorInfo.columnNumber)
         return sectorInfo.type.events.filter {
-            playerShipSize >= it.minShipSize && (it.act == null || it.act == act) &&
-                    (it.sectors == null || sectorNumber in it.sectors) && it.wild <= wildSpace.level
+            (it.act == null || it.act == act) && (it.sectors == null || sectorNumber in it.sectors) &&
+                    it.wild <= wildSpace.level
         }
     }
 
@@ -504,7 +503,7 @@ class GameMap private constructor(
         val eventPool = ArrayList<Event>()
         // The events that don't get a hazardous sector's hazards
         val noHazardEvents: MutableSet<Event> = Collections.newSetFromMap(IdentityHashMap())
-        for (ev in eventsFor(sectorInfo, game.playerBlueprint.shipSize, game.wildSpace)) {
+        for (ev in eventsFor(sectorInfo, game.wildSpace)) {
             // There's more beacons than in vanilla, so scale up the number
             // of events to fill them. Don't scale events that only appear
             // once, though, since they're usually special.

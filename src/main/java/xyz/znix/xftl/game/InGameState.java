@@ -178,6 +178,10 @@ public class InGameState extends MainGame.GameState {
     // The enemy ships seen jumping away, for show (see JumpAwayEffect)
     private final List<JumpAwayEffect> jumpAwayEffects = new ArrayList<>();
 
+    // The beacon/sector transition to make once the player's jump-out animation finishes
+    @Nullable
+    private Runnable pendingPlayerJump;
+
     private final Point playerShipOffset = new Point(0, 0);
 
     // The size of the screen, set while rendering, for the projectiles
@@ -295,8 +299,13 @@ public class InGameState extends MainGame.GameState {
      */
     public static InGameState forHeadlessCoopCampaign(
             GameContent content, String playerShipName, Difficulty difficulty) {
-        InGameState state = new InGameState(null, content, playerShipName, difficulty, null, null, false, true);
-        return state;
+        return forHeadlessCoopCampaign(content, playerShipName, difficulty, false);
+    }
+
+    public static InGameState forHeadlessCoopCampaign(
+            GameContent content, String playerShipName, Difficulty difficulty, boolean penultimateSectorStart) {
+        return new InGameState(null, content, playerShipName, difficulty, null, null, false, true,
+                penultimateSectorStart);
     }
 
     /**
@@ -332,6 +341,13 @@ public class InGameState extends MainGame.GameState {
     private InGameState(MainGame mainGame, GameContent content, String playerShipName, Difficulty difficulty,
                         EditableShip customised, @Nullable String namePreset, boolean menuScene,
                         boolean stockCampaignRules) {
+        this(mainGame, content, playerShipName, difficulty, customised, namePreset, menuScene, stockCampaignRules,
+                false);
+    }
+
+    private InGameState(MainGame mainGame, GameContent content, String playerShipName, Difficulty difficulty,
+                        EditableShip customised, @Nullable String namePreset, boolean menuScene,
+                        boolean stockCampaignRules, boolean penultimateSectorStart) {
         this(mainGame, content);
         this.menuScene = menuScene;
         this.difficulty = difficulty;
@@ -349,7 +365,10 @@ public class InGameState extends MainGame.GameState {
         // Be sure we do this after creating the player ship, it's used by the enemy AI
         // Note that we don't store the current sector anywhere - it's determined via
         // the current beacon.
-        Sector firstSector = gameMap.generateSector(gameMap.getSectors().get(0).get(0), this);
+        int startingColumnNumber = penultimateSectorStart ? gameMap.getSectors().size() - 2 : 0;
+        List<GameMap.SectorInfo> startingColumn = gameMap.getSectors().get(startingColumnNumber);
+        GameMap.SectorInfo startingSectorInfo = startingColumn.get(Random.Default.nextInt(startingColumn.size()));
+        Sector firstSector = gameMap.generateSector(startingSectorInfo, this);
         setCurrentBeacon(firstSector.getStartBeacon());
 
         // Do this after setting the initial beacon, since the ship reads the current
@@ -662,6 +681,7 @@ public class InGameState extends MainGame.GameState {
     @Override
     public void update(@NotNull GameContainer container, float delta) throws SlickException {
         renderingDeltaTime = delta;
+        player.updateJumpArrival(delta);
 
         if (autosaveRequested) {
             autosaveRequested = false;
@@ -903,15 +923,9 @@ public class InGameState extends MainGame.GameState {
         // The ships jumping away (see JumpAwayEffect)
         for (JumpAwayEffect effect : jumpAwayEffects) {
             effect.update(renderingDeltaTime);
-            effect.render();
+            effect.render(g);
         }
         jumpAwayEffects.removeIf(JumpAwayEffect::isFinished);
-
-        // The player's combined beams' long aiming lines, over all the enemy
-        // windows they go through (see HostileShipUI.renderLongBeamTargeting)
-        for (Opponent opponent : opponents) {
-            opponent.getUi().renderLongBeamTargeting(g);
-        }
 
         shipUI.renderCrewSelection(g);
 
@@ -1025,12 +1039,56 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * Start the player ship's retail jump-out animation, running [completion]
+     * when it finishes. The transition's gameplay effects belong in that
+     * callback, so they all happen together at the end of the animation.
+     */
+    public boolean startPlayerJump(@NotNull Runnable completion) {
+        if (pendingPlayerJump != null || player.getJumpAnimationProgress() != null)
+            return false;
+        pendingPlayerJump = completion;
+        player.setJumpAnimationProgress(0f);
+        getSounds().getSample("jumpLeave").play();
+        return true;
+    }
+
+    public boolean isPlayerJumping() {
+        return pendingPlayerJump != null;
+    }
+
+    void updatePlayerJump(float delta) {
+        Runnable completion = pendingPlayerJump;
+        if (completion == null)
+            return;
+        Float progress = player.getJumpAnimationProgress();
+        if (progress == null)
+            progress = 0f;
+        progress = Math.min(1f, progress + delta / Ship.JUMP_ANIMATION_DURATION);
+        player.setJumpAnimationProgress(progress);
+        if (progress < 1f)
+            return;
+
+        pendingPlayerJump = null;
+        player.setJumpAnimationProgress(null);
+        completion.run();
+        startPlayerJumpArrival();
+    }
+
+    private void startPlayerJumpArrival() {
+        player.startJumpArrival();
+        FTLSound arriveSound = getSounds().getSampleOrWarn("jumpArrive");
+        if (arriveSound != null)
+            arriveSound.play();
+    }
+
+    /**
      * Update the in-game state.
      * <p>
      * This is only public so that automated tests can call it - it should
      * NOT be called elsewhere from the main code.
      */
     public void updateGameState(float dt) {
+        updatePlayerJump(dt);
         currentBeacon.getEnvironment(this).update(dt);
         AntiShipBattery battery = currentBeacon.getAntiShipBattery(this);
         if (battery != null)
@@ -1464,23 +1522,6 @@ public class InGameState extends MainGame.GameState {
     private void renderWeaponTargeting(Graphics g, Ship target, Ship source, @Nullable Colour remoteColour) {
         for (Weapons weapons : source.getWeaponSystems()) {
             target.renderTargeting(g, weapons.getSelectedTargets(), remoteColour);
-        }
-    }
-
-    public void renderLongBeamWeaponTargeting(Graphics g, Ship target) {
-        if (coopTargetingShips.isEmpty()) {
-            renderLongBeamWeaponTargeting(g, target, player, null);
-            return;
-        }
-        for (Ship source : coopTargetingShips) {
-            Colour remoteColour = coopRemoteTargetingShips.contains(source) ? coopRemoteTargetingColours.getOrDefault(source, Constants.COOP_REMOTE_TARGET_COLOUR) : null;
-            renderLongBeamWeaponTargeting(g, target, source, remoteColour);
-        }
-    }
-
-    private void renderLongBeamWeaponTargeting(Graphics g, Ship target, Ship source, @Nullable Colour remoteColour) {
-        for (Weapons weapons : source.getWeaponSystems()) {
-            target.renderLongBeamTargeting(g, weapons.getSelectedTargets(), remoteColour);
         }
     }
 
@@ -2688,7 +2729,8 @@ public class InGameState extends MainGame.GameState {
 
     private void addJumpAwayEffect(Ship ship, IPoint shipPos) {
         jumpAwayEffects.add(new JumpAwayEffect(ship.getHullImage(), new ConstPoint(
-                shipPos.getX() + ship.getHullOffset().getX(), shipPos.getY() + ship.getHullOffset().getY())));
+                shipPos.getX() + ship.getHullOffset().getX(), shipPos.getY() + ship.getHullOffset().getY()),
+                getImgIfExists("img/effects/glowing_star.png")));
         getSounds().getSample("jumpLeave").play();
     }
 

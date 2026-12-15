@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla crystal_scout.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_CRYSTAL_SLUG, 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_CRYSTAL_SLUG, 4 rows longer at row 2.
 -->
 <FTL>
 <img x="-66" y="-95" w="271" h="580"/>
@@ -11,9 +11,9 @@
 <weaponMounts>
 	<mount x="63" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="126" y="80" rotate="false" mirror="false" slide="right" gib="1"/>
-	<mount x="176" y="380" rotate="false" mirror="false" slide="right" gib="4"/>
-	<mount x="52" y="486" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="63" y="270" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="176" y="310" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="52" y="416" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="63" y="235" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>

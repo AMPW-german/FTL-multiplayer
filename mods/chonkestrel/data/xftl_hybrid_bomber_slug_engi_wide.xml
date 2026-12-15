@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_croissant.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_SLUG_ENGI, 7 columns wider at column 4.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_SLUG_ENGI, 4 columns wider at column 4.
 -->
 <FTL>
-<img x="-86" y="-60" w="628" h="292"/>
+<img x="-86" y="-60" w="523" h="292"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
 <weaponMounts>
 	<mount x="46" y="161" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="581" y="161" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="476" y="161" rotate="false" mirror="false" slide="right" gib="4"/>
 	<mount x="87" y="84" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="541" y="84" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="287" y="48" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="348" y="48" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="409" y="48" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="436" y="84" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="261" y="48" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="296" y="48" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="331" y="48" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>314</x>
+		<x>261</x>
 		<y>16</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>314</x>
+		<x>261</x>
 		<y>146</y>
 	</gib4>
 </explosion>

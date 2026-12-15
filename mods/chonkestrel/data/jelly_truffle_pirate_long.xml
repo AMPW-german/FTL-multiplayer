@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_truffle_pirate.xml
-    (copyright (c) 2012 by Subset Games). 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). 4 rows longer at row 2.
 -->
 <FTL>
-<img x="-79" y="-64" w="404" h="580"/>
+<img x="-79" y="-64" w="404" h="529"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
 <weaponMounts>
 	<mount x="150" y="54" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="254" y="50" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="73" y="357" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="330" y="357" rotate="false" mirror="false" slide="right" gib="4"/>
-	<mount x="83" y="204" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="83" y="274" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="321" y="239" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="73" y="287" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="330" y="287" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="83" y="180" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="83" y="227" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="321" y="204" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -37,14 +37,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>13</x>
-		<y>290</y>
+		<y>264</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>202</x>
-		<y>290</y>
+		<y>264</y>
 	</gib4>
 </explosion>
 </FTL>

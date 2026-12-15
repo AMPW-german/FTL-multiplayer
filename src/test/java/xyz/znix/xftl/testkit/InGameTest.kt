@@ -35,12 +35,9 @@ class InGameTest(
 
             "data/test_ship.xml",
             "data/test_ship.txt",
-            // A ship with bigger rooms (2x2 and 3x3), for the bulwarks
+            // A ship with bigger rooms (2x2 and 3x3)
             "data/test_big_ship.xml",
             "data/test_big_ship.txt",
-            // Big rooms joined by a passage two doors wide, and by a single door
-            "data/test_bulwark_ship.xml",
-            "data/test_bulwark_ship.txt",
             "img/ship/test_ship_base.png",
 
             "data/names.xml",

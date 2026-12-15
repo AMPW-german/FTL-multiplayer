@@ -90,14 +90,6 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
     val isVariant: Boolean get() = variantOf.isNotEmpty()
 
     /**
-     * For a big player ship, the vanilla player ship it was made from (its
-     * Kestrel, Engi Type B and so on), set with an xftlVanillaShip element
-     * (an XFTL extension). The hangar's Normal and Chonky buttons switch
-     * between the two (see SelectShipState).
-     */
-    val vanillaShip: String? = elem.getChildTextTrim("xftlVanillaShip")?.takeIf { it.isNotEmpty() }
-
-    /**
      * For player ships, how many vanilla-sized hostile ships they fight at
      * once, set with an opponentShips element (an XFTL extension). This is
      * the ship's size by default. See [Opponent.enemyShipCount].
@@ -175,8 +167,8 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
 
     /**
      * Whether it has its own debug mode loadout, an xftlDebug element, as
-     * the Chonkestrel has. A player ship without one gets one made up
-     * instead, as full as the Chonkestrel's (see [madeUpDebugLoadout]), so
+     * a player ship's blueprint has. A player ship without one gets one made
+     * up instead (see [madeUpDebugLoadout]), so
      * the hangar shows it too, and a full crew in the game (see
      * Ship.fillDebugCrew).
      */
@@ -223,12 +215,6 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
     val rooms: List<ParsedRoom> = ArrayList()
     val doors: List<ParsedDoor> = ArrayList()
 
-    /**
-     * The layout's wide doors (its XFTL_WIDE_DOOR lines, see
-     * tools/wide_passages.py): its DOORs side by side, on [ParsedWideDoor.size]
-     * cells of a wall, that are one door (see Door.group).
-     */
-    val wideDoors: List<ParsedWideDoor> = ArrayList()
     lateinit var shieldEllipse: Rectangle
         private set
     lateinit var roomOffset: ConstPoint
@@ -316,14 +302,12 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
     }
 
     /**
-     * A debug loadout for a player ship without its own, as full as the
-     * Chonkestrel's: every weapon slot full of triple weapons (Burst Laser
-     * IIs, a Glaive Beam and an Ion Bomb in turn), a Combat Drone I in
-     * every drone slot (which the game swaps for random twin and triple
-     * drones, see Ship.fillDebugDrones), the Weapon Pre-Igniter and Zoltan
-     * shields in every augment slot, and the cargo hold full of the
-     * Chonkestrel's goodies. The crew are as usual, and filled up in the
-     * game.
+     * A debug loadout for a player ship without its own: every weapon slot
+     * full (Burst Laser IIs, a Glaive Beam and an Ion Bomb in turn), a Combat
+     * Drone I in every drone slot (which the game swaps for random drones,
+     * see Ship.fillDebugDrones), the Weapon Pre-Igniter and Zoltan shields in
+     * every augment slot, and a full cargo hold. The crew are as usual, and
+     * filled up in the game.
      */
     private fun madeUpDebugLoadout(normal: Loadout): Loadout {
         // (vanilla's ships without a number of slots have four weapon slots
@@ -385,7 +369,6 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
         // Use this trick so we can mutate the arrays here, but nowhere else (without a cast).
         require(rooms is ArrayList)
         require(doors is ArrayList)
-        require(wideDoors is ArrayList)
 
         val l = layout.replace("\r\n", "\n").split('\n')
         var i = 0
@@ -429,12 +412,6 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
                     doors += ParsedDoor(ConstPoint(x, y), left, right, vertical)
                 }
 
-                "XFTL_WIDE_DOOR" -> {
-                    val pos = ConstPoint(l[i++].toInt(), l[i++].toInt())
-                    val vertical = l[i++].toInt() == 1
-                    wideDoors += ParsedWideDoor(pos, vertical, l[i++].toInt())
-                }
-
                 "" -> {
                 }
 
@@ -467,9 +444,6 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
 
     class ParsedRoom(val id: Int, val pos: IPoint, val size: IPoint)
     class ParsedDoor(val pos: ConstPoint, val left: ParsedRoom?, val right: ParsedRoom?, val isVertical: Boolean)
-
-    /** A wide door: the DOORs on the [size] cells along its wall from [pos]. */
-    class ParsedWideDoor(val pos: ConstPoint, val isVertical: Boolean, val size: Int)
 
     class ParsedHardpoint(
         val position: IPoint,
@@ -526,15 +500,14 @@ class ShipBlueprint(private val elem: Element, df: Datafile) : Blueprint(elem) {
     }
 }
 
-// The made-up debug loadout's equipment (see ShipBlueprint.madeUpDebugLoadout),
-// as the Chonkestrel's own (see its xftlDebug element)
-private val DEBUG_WEAPONS = listOf("XFTL_X3_LASER_BURST_3", "XFTL_X3_LASER_BURST_3", "XFTL_X3_BEAM_3", "XFTL_X3_BOMB_ION")
+// The made-up debug loadout's equipment (see ShipBlueprint.madeUpDebugLoadout)
+private val DEBUG_WEAPONS = listOf("LASER_BURST_3", "LASER_BURST_3", "BEAM_3", "BOMB_ION")
 private const val DEBUG_DRONE = "COMBAT_1"
 private const val DEBUG_FIRST_AUGMENT = "WEAPON_PREIGNITE"
 private const val DEBUG_AUGMENT = "ENERGY_SHIELD"
 private val DEBUG_CARGO = listOf(
-    "BEAM_3", "XFTL_X2_BEAM_LONG", "MISSILES_3", "LASER_CHAINGUN",
-    "XFTL_X3_LASER_BURST_1", "CRYSTAL_HEAVY_1", "DEFENSE_2", "COMBAT_BEAM_2",
+    "BEAM_3", "BEAM_LONG", "MISSILES_3", "LASER_CHAINGUN",
+    "LASER_BURST_1", "CRYSTAL_HEAVY_1", "DEFENSE_2", "COMBAT_BEAM_2",
 )
 private const val DEBUG_MISSILES = 8
 private const val DEBUG_DRONE_PARTS = 8

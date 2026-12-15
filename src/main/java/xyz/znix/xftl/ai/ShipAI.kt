@@ -18,7 +18,6 @@ import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.BombBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
-import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.random.Random
 
 internal class RandomizedTargetCycle<T : Any>(private val random: Random) {
@@ -282,13 +281,6 @@ class ShipAI(val ship: Ship, private val playerShip: Ship) {
                     val startRoom = pickTarget(remainingRooms)
                     val endRoom = pickTarget(remainingRooms)
                     val aim = weapon.buildAim(startRoom, endRoom, false)
-                    // A combined beam is that many beams long, as the
-                    // player's the only ship to fire at (see WeaponSizes)
-                    if (weapon.type.isCombined) {
-                        aim.length = WeaponSizes.beamLength(aim.length, weapon.type.combinedCount)
-                        aim.updateHitRooms()
-                    }
-
                     // Set the weapon to start firing
                     weapon.fire(aim)
 

@@ -34,13 +34,10 @@ import xyz.znix.xftl.systems.SelectedTarget
 import xyz.znix.xftl.systems.SystemBlueprint
 import xyz.znix.xftl.weapons.AbstractProjectile
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
-import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.Damage
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import xyz.znix.xftl.weapons.MissileBlueprint
-import xyz.znix.xftl.weapons.ShadowTargets
-import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -53,7 +50,7 @@ import kotlin.random.Random
  * proved by tests (see src/test/java/xyz/znix/xftl/proofs/).
  *
  * The first ones are taken in the debug game the screenshots start with (the
- * Chonkestrel, with everything), each putting the ship right first; the
+ * default ship, with everything), each putting the ship right first; the
  * last ones in new games without debug mode, as a player has them.
  */
 object BugProofs {
@@ -145,36 +142,6 @@ object BugProofs {
             game.player.cargoUpdated()
             fightRandomShip(game)
         },
-
-        // "x3 halberd beam sometimes changes sizes [IF THERE IS ONE SHIP IT
-        // HAS A SMALLER RANGE]": a triple beam, at its full length, against
-        // one ship
-        Scenario(
-            "triple-beam-at-full-length-against-one-ship", settleSeconds = 1.1f, fight = true,
-            prepare = { game ->
-                for (hardpoint in game.player.hardpoints) {
-                    val weapon = hardpoint.weapon ?: continue
-                    weapon.timeCharged = weapon.chargeTime
-                }
-            },
-            caption = {
-                "x3 beam against one ship: the full length of three beams " +
-                        "(${WeaponSizes.beamLength(BEAM_LENGTH, 3)}px for a ${BEAM_LENGTH}px beam), " +
-                        "not cut short for the missing ships"
-            }
-        ) { game ->
-            calm(game)
-            val beam = game.blueprintManager["XFTL_X3_BEAM_1"] as AbstractWeaponBlueprint
-            for (hardpoint in game.player.hardpoints)
-                hardpoint.weapon = null
-            game.player.hardpoints[0].weapon = beam.buildInstance(game.player)
-            game.player.cargoUpdated()
-            fightRandomShip(game)
-        },
-
-        // "2x beam did not do multi ship if there was 3 ship total": a twin
-        // beam swept from the right-hand ship through the middle one
-        twinBeamThroughThreeShips(),
 
         // "nebula spawns are random and not clustered": a nebula sector's
         // map, its nebulas gathered into clouds
@@ -430,29 +397,6 @@ object BugProofs {
         // something else
         freeDroneIsNotOneTheShipHas(),
 
-        // "On ships with three drone systems, the third (actually the first)
-        // is covered by a long third enemy ship": the Chonktorus, against
-        // two ships and a long one
-        Scenario("third-drones-box-clear-of-a-long-third-enemy", settleSeconds = 2f, caption = {
-            "Drones boxes: the Chonktorus's three against a long third enemy: the first system's box is " +
-                    "right of the bottom one, not stacked up under the long window"
-        }) { game ->
-            val newGame = newGame(game, "PLAYER_SHIP_XFTL_ENGI")
-            newGame.debugFlags.noEnemyFire.set = true
-            val spec = VideoDirector.enemySpec(newGame, "AUTO_ASSAULT", "The enemy")
-            newGame.debugFightShapes(spec, listOf(ShipShape.NORMAL, ShipShape.NORMAL, ShipShape.LONG))
-        },
-        // ...and the same for the Rocks' three weapons systems, against a
-        // wide ship, which pushes the long one over the weapons boxes
-        Scenario("third-weapons-box-clear-of-a-long-third-enemy", settleSeconds = 2f, caption = {
-            "Weapons boxes: the Chonkwark's three against a wide ship and a long one: the first system's box is " +
-                    "right of the bottom one, not stacked up under the long window"
-        }) { game ->
-            val newGame = newGame(game, "PLAYER_SHIP_XFTL_ROCK")
-            newGame.debugFlags.noEnemyFire.set = true
-            val spec = VideoDirector.enemySpec(newGame, "AUTO_ASSAULT", "The enemy")
-            newGame.debugFightShapes(spec, listOf(ShipShape.NORMAL, ShipShape.WIDE, ShipShape.LONG))
-        },
     )
 
     /**
@@ -477,58 +421,11 @@ object BugProofs {
     private fun chance(game: InGameState, augment: String): String =
         "${(100 * game.player.getAugmentValue(augment)).roundToInt()}%"
 
-    // The beam the x3 beam's made of's length (see WeaponSizes.beamLength)
-    private const val BEAM_LENGTH = 60
-
     // The fleet's position, halfway across the map (see Sector.dangerZoneCentre)
     private const val FLEET_HALFWAY = 150
 
     // The middle of the ship button, at the top (see PlayerShipUI.updateButtons)
     private val SHIP_BUTTON = ConstPoint(531 + 101 + 30, 29 + 20)
-
-    private fun twinBeamThroughThreeShips(): Scenario {
-        var copies = ""
-        var crossed = ""
-        return Scenario(
-            "twin-beam-copy-goes-into-the-ship-its-swept-through", settleSeconds = 1.6f,
-            prepare = { game ->
-                val (left, middle, right) = game.hostileShipsLeftToRight
-                val beam = game.player.hardpoints[0].weapon as BeamBlueprint.BeamInstance
-                // From the right-hand ship's right edge, sweeping left, at a
-                // height where the line crosses rooms in it and the middle
-                // one (the copy goes into the ship the line crosses)
-                val startX = right.rooms.maxOf { it.x + it.width } * 35 - 5
-                val aim = (0 until right.rooms.maxOf { it.y + it.height } * 35 step 5).firstNotNullOfOrNull { y ->
-                    val aim = SelectedTarget.BeamAim(beam, 0, right, ConstPoint(startX, y))
-                    aim.angle = PI.toFloat()
-                    aim.length = WeaponSizes.beamLength(aim.length, 2)
-                    aim.updateHitRooms()
-                    aim.takeIf {
-                        it.hitRooms.isNotEmpty() && ShadowTargets.beamAimIn(game, it, middle).hitRooms.isNotEmpty()
-                    }
-                } ?: error("No line through the right-hand and middle ships")
-                crossed = listOf("left" to left, "middle" to middle, "right" to right)
-                    .filter { (_, ship) -> ship == right || ShadowTargets.beamAimIn(game, aim, ship).hitRooms.isNotEmpty() }
-                    .joinToString { it.first }
-                beam.timeCharged = beam.chargeTime
-                beam.fire(aim)
-                copies = "left ${left.inboundBeams.size}, middle ${middle.inboundBeams.size}, right ${right.inboundBeams.size}"
-            },
-            caption = {
-                "Twin beam against three ships, swept left from the right-hand one, its line crossing rooms in: " +
-                        "$crossed. Beams in each: $copies - the copy's in the first ship the line crosses, not just the leftmost"
-            }
-        ) { game ->
-            calm(game)
-            game.debugFlags.noEnemyFire.set = true
-            ScreenshotDirector.fightRandomShips(game, 3)
-            val beam = game.blueprintManager[WeaponSizes.nameFor("BEAM_1", 2)] as AbstractWeaponBlueprint
-            for (hardpoint in game.player.hardpoints)
-                hardpoint.weapon = null
-            game.player.hardpoints[0].weapon = beam.buildInstance(game.player)
-            game.player.cargoUpdated()
-        }
-    }
 
     private fun lastStandFleet(): Scenario {
         var taken = ""

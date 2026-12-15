@@ -27,33 +27,33 @@ class BackupBatteryTest {
     }
 
     @Test
-    fun testBatteriesDoNotGoPastTheBiggestReactor() {
+    fun testBatteriesCanExceedTheReactorLimit() {
         val kit = InGameTest(extraBlueprints = listOf(BLUEPRINT_XML), playerShip = "PLAYER_SHIP_TWO_BATTERIES")
         val player = kit.player
 
-        // With one bar of room left, the batteries only fill that one
+        // Battery power is additional power, even with only one bar of room left
         player.purchasedReactorPower = player.maxReactorPower - 1
         for (battery in player.batterySystems) {
             battery.startBattery()
         }
         player.updateAvailablePower()
-        assertEquals(1, player.powerAvailableTypes[BatteryEnergySource])
+        assertEquals(4, player.powerAvailableTypes[BatteryEnergySource])
 
-        // And with a maxed-out reactor, they give nothing
+        // And with a maxed-out reactor
         player.purchasedReactorPower = player.maxReactorPower
         player.updateAvailablePower()
-        assertEquals(0, player.powerAvailableTypes[BatteryEnergySource])
+        assertEquals(4, player.powerAvailableTypes[BatteryEnergySource])
     }
 
     @Test
-    fun testDebugReactorLeavesRoomForTheBatteries() {
+    fun testDebugReactorCanUseTheBatteries() {
         val wasEnabled = XftlDebug.enabled
         XftlDebug.enabled = true
         try {
             val kit = InGameTest(extraBlueprints = listOf(BLUEPRINT_XML), playerShip = "PLAYER_SHIP_TWO_BATTERIES")
             val player = kit.player
 
-            // Two batteries at level two give eight power, which all fits
+            // Two batteries at level two give eight power
             assertEquals(XftlDebug.REACTOR_POWER, player.purchasedReactorPower)
             for (battery in player.batterySystems) {
                 battery.startBattery()

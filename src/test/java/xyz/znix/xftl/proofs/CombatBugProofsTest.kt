@@ -28,7 +28,6 @@ import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.LaserBlueprint
 import xyz.znix.xftl.weapons.MissileBlueprint
-import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.math.PI
 import kotlin.random.Random
 
@@ -107,56 +106,6 @@ class CombatBugProofsTest {
     }
 
     /**
-     * "x3 halberd beam sometimes changes sizes [smaller range with one ship,
-     * or if the other ship is cloaked]"
-     *
-     * Double and triple beams are always their full length (see
-     * [WeaponSizes.beamLength]), however many enemy ships there are and
-     * whether they're cloaked. The length used to depend on the number of
-     * other ships to reach, so with one ship (or the other cloaked) a
-     * triple beam was only three times the beam long, rather than reaching
-     * on as far as two more windows.
-     *
-     * The player's aiming (a click in PlayerShipUI) can't be run here, but
-     * it takes its length from [WeaponSizes.beamLength], which no longer
-     * knows about the other ships. This checks that length, and that firing
-     * a beam that long keeps it, alone or with a cloaked wingman.
-     */
-    @Test
-    fun testCombinedBeamsAreAlwaysFullLength() {
-        // As long again as the beam, or the distance to the next window,
-        // for each extra copy: the same however many ships there are
-        val base = 60
-        assertEquals(base + 2 * 400, WeaponSizes.beamLength(base, 3))
-        assertEquals(base + 400, WeaponSizes.beamLength(base, 2))
-
-        // Against one ship, the beam's fired its whole length, and all its
-        // copies stand for it in that ship
-        val alone = beamKit("TEST_SHIP", "PROOF_ENEMY")
-        val enemy = alone.state.enemy!!
-        val (beam, aim) = fireTripleBeam(alone, enemy)
-        assertEquals(WeaponSizes.beamLength(base, 3), aim.length)
-        assertEquals(WeaponSizes.beamLength(base, 3), beam.firedAim!!.length)
-        assertEquals(3, beam.copiesInTarget)
-        assertEquals(listOf(beam), enemy.inboundBeams)
-
-        // Against a ship whose wingman's cloaked, the same: no copy goes into
-        // the cloaked ship, and the beam's no shorter for it
-        val cloaked = beamKit("PLAYER_SHIP_TWO_ENEMIES", "PROOF_CLOAKING_ENEMY")
-        val main = cloaked.state.enemy!!
-        val wingman = cloaked.state.wingmen.single().ship
-        wingman.cloaking!!.activateCloak()
-        cloaked.state.updateGameState(0.05f)
-        assertTrue("The wingman didn't cloak", wingman.isCloakActive)
-
-        val (cloakedBeam, cloakedAim) = fireTripleBeam(cloaked, main)
-        assertEquals(WeaponSizes.beamLength(base, 3), cloakedAim.length)
-        assertEquals(WeaponSizes.beamLength(base, 3), cloakedBeam.firedAim!!.length)
-        assertEquals(3, cloakedBeam.copiesInTarget)
-        assertTrue(wingman.inboundBeams.isEmpty())
-    }
-
-    /**
      * "overcharger drone is always glowing when on"
      *
      * The Shield Overcharger only glows while it's charging a point, not
@@ -229,48 +178,6 @@ class CombatBugProofsTest {
     }
 
     /**
-     * "2x beam did not do multi ship if there was 3 ships total"
-     *
-     * A twin beam against three ships hits the one it's swept through: its
-     * copy went to the leftmost of the other ships, even when the beam went
-     * through the middle one.
-     */
-    @Test
-    fun testTwinBeamCopyGoesIntoTheShipItsSweptThrough() {
-        val kit = InGameTest(
-            extraBlueprints = listOf(WingmanTest.BLUEPRINT_XML, BLUEPRINT_XML),
-            extraEvents = listOf(WingmanTest.EVENT_XML, EVENT_XML),
-            extraAnimations = listOf(ANIMATIONS_XML),
-            playerShip = "PLAYER_SHIP_THREE_ENEMIES"
-        )
-        kit.state.debugSpawnShip(kit.state.eventManager.getShip("TEST_ENEMY"), Difficulty.NORMAL, 0, 1)
-        kit.state.updateGameState(0.01f)
-
-        val (left, middle, right) = kit.state.hostileShipsLeftToRight
-        assertSame(kit.state.enemy, right)
-
-        // Put the windows side by side, as they're drawn (nothing's drawn in
-        // the tests, so they're all at the same place otherwise)
-        for ((i, ship) in listOf(left, middle, right).withIndex()) {
-            (kit.state.getEnemyPosition(ship) as Point).set(ConstPoint(i * 400, 0))
-        }
-
-        // Aim at the right-hand ship's top-left room, sweeping left: the
-        // line goes on through the middle ship's top row, but stops short
-        // of the left-hand one
-        kit.givePlayerBP(WeaponSizes.nameFor("PROOF_BEAM", 2))
-        val beam = kit.player.hardpoints[0].weapon as BeamBlueprint.BeamInstance
-        val aim = SelectedTarget.BeamAim(beam, 0, right, ConstPoint(17, 17))
-        aim.angle = PI.toFloat()
-        aim.length = WeaponSizes.beamLength(aim.length, 2)
-        aim.updateHitRooms()
-        beam.fire(aim)
-
-        assertEquals("The copy isn't in the ship the beam's swept through", 1, middle.inboundBeams.size)
-        assertTrue("The copy went to the leftmost ship", left.inboundBeams.isEmpty())
-    }
-
-    /**
      * "Звук урона по корпусу от событий" (no sound for an event's hull
      * damage)
      *
@@ -302,30 +209,6 @@ class CombatBugProofsTest {
         kit.powerUpAll()
         repeat(10) { kit.updateSingle(1f) }
         return kit
-    }
-
-    private fun beamKit(playerShip: String, enemy: String): InGameTest {
-        val kit = InGameTest(
-            extraBlueprints = listOf(WingmanTest.BLUEPRINT_XML, BLUEPRINT_XML),
-            extraEvents = listOf(EVENT_XML),
-            extraAnimations = listOf(ANIMATIONS_XML),
-            playerShip = playerShip
-        )
-        kit.state.debugSpawnShip(kit.state.eventManager.getShip(enemy), Difficulty.NORMAL, 0, 1)
-        kit.state.updateGameState(0.01f)
-        return kit
-    }
-
-    // Fire a triple beam its full length (as the player aims it) at the
-    // middle of [target]
-    private fun fireTripleBeam(kit: InGameTest, target: Ship): Pair<BeamBlueprint.BeamInstance, SelectedTarget.BeamAim> {
-        kit.givePlayerBP(WeaponSizes.nameFor("PROOF_BEAM", 3))
-        val beam = kit.player.hardpoints[0].weapon as BeamBlueprint.BeamInstance
-        val aim = SelectedTarget.BeamAim(beam, 0, target, ConstPoint(17, 17))
-        aim.length = WeaponSizes.beamLength(aim.length, 3)
-        aim.updateHitRooms()
-        beam.fire(aim)
-        return beam to aim
     }
 
     // The player with a hacking system, against a ship with two engines
@@ -571,7 +454,6 @@ class CombatBugProofsTest {
         <damage>1</damage>
     </weaponBlueprint>
 
-    <!-- Combined into its twin and triple versions, as it has a rarity -->
     <weaponBlueprint name="PROOF_BEAM">
         <type>BEAM</type>
         <weaponArt>generic_test_weapon</weaponArt>

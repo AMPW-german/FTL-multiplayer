@@ -225,8 +225,7 @@ class Cloaking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
          * [text], one of vanilla's that says cloaking gives
          * [VANILLA_EVASION] evasion (the system's tooltip and description,
          * in any language), with what it gives [ship] instead: less, for a
-         * bigger ship, as it doesn't hide it as well (half, for the
-         * Chonkestrel).
+         * bigger ship, as it doesn't hide it as well.
          */
         fun withEvasion(text: String, ship: xyz.znix.xftl.Ship): String {
             val evasion = VANILLA_EVASION / ship.type.shipSize
@@ -235,31 +234,11 @@ class Cloaking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             return text.replace(VANILLA_EVASION.toString(), evasion.toString())
         }
 
-        /**
-         * Past vanilla's three bars, as far as the cloaking system can be
-         * upgraded (the Chonkestrel mod lets it go to six, at a steep
-         * price), each bar adds less and less time ([EXTRA_DURATIONS]),
-         * rather than [TIME_PER_POWER]: one cloaking system, upgraded,
-         * rather than several, which could take it in turns to cloak all
-         * the time.
-         */
+        /** Vanilla's most bars. */
         const val VANILLA_MAX_POWER = 3
 
-        /**
-         * How long the cloak lasts with four bars, five, six and so on: two
-         * seconds more, two, then one, so six bars is 20 seconds.
-         */
-        val EXTRA_DURATIONS = listOf(17f, 19f, 20f)
-
-        /**
-         * How long the cloak lasts with [power] bars: five seconds a bar up
-         * to three, then as [EXTRA_DURATIONS] has it (and as the last of
-         * those, for more bars than that).
-         */
-        fun durationFor(power: Int): Float = when {
-            power <= VANILLA_MAX_POWER -> power * TIME_PER_POWER
-            else -> EXTRA_DURATIONS[minOf(power - VANILLA_MAX_POWER, EXTRA_DURATIONS.size) - 1]
-        }
+        /** How long the cloak lasts with [power] bars. */
+        fun durationFor(power: Int): Float = power * TIME_PER_POWER
         const val FADE_TIMER = 0.5f
 
         val INFO: SystemInfo = CloakingInfo

@@ -557,10 +557,7 @@ class ColossalBoss(val kind: Kind, val ship: Ship) {
 
         /** How long a bay takes to build a drone, and the drones it builds. */
         const val BAY_BUILD_TIME = 40f
-        val BAY_DRONES = listOf(
-            "BATTLE", "XFTL_X2_BATTLE", "XFTL_X3_BATTLE", "COMBAT_1", "XFTL_X2_COMBAT_1",
-            "COMBAT_BEAM", "DEFENSE_1", "XFTL_X2_DEFENSE_1", "BOARDER",
-        )
+        val BAY_DRONES = listOf("BATTLE", "COMBAT_1", "COMBAT_BEAM", "DEFENSE_1", "BOARDER")
 
         /** The bays' build bars: their height, and how far in from the room's edge. */
         private const val BAR_HEIGHT = 4

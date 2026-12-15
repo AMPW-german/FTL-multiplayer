@@ -8,13 +8,12 @@ import xyz.znix.xftl.game.Difficulty
 import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.testkit.InGameTest
 import xyz.znix.xftl.weapons.DroneBlueprint
-import xyz.znix.xftl.weapons.DroneSizes
 
 /**
  * Boarding drones (and Ion Intruders) never fly at a ship with a Zoltan
- * super shield up, which would destroy them: a combined one's copies all
- * go to the ships without one, and with every ship shielded, none are
- * launched (and no drone parts used) until a shield's down.
+ * super shield up, which would destroy them: they go to the ships without
+ * one, and with every ship shielded, none are launched (and no drone parts
+ * used) until a shield's down.
  */
 class ZoltanBoardingTest {
     private fun kit(): InGameTest {
@@ -43,35 +42,31 @@ class ZoltanBoardingTest {
         assertEquals(3, ships.size)
         ships.forEach { it.superShield = 5 }
 
-        for (name in listOf("BOARDER_ION", DroneSizes.nameFor("BOARDER", 3))) {
+        for (name in listOf("BOARDER_ION", "BOARDER")) {
             val system = kit.equip(name)
             system.setDronePower(0, true)
             assertTrue(name, system.drones[0]!!.liveCopies.isEmpty())
             assertEquals(name, 10, kit.player.dronesCount)
         }
 
-        // Once one's down, they go, all to that ship
+        // Once one's down, it goes to that ship
         ships[2].superShield = 0
-        val system = kit.equip(DroneSizes.nameFor("BOARDER", 3))
+        val system = kit.equip("BOARDER")
         assertTrue(system.setDronePower(0, true))
-        val copies = system.drones[0]!!.liveCopies.map { it as BoardingDrone }
-        assertEquals(3, copies.size)
-        assertTrue(copies.all { it.boardingShip == ships[2] })
+        val drone = system.drones[0]!!.liveCopies.single() as BoardingDrone
+        assertEquals(ships[2], drone.boardingShip)
     }
 
     @Test
-    fun aTripleGoesToTheShipsWithoutShields() {
+    fun itGoesToAShipWithoutShields() {
         val kit = kit()
         val ships = listOf(kit.state.enemy!!) + kit.state.wingmen.map { it.ship }
         ships[0].superShield = 5
 
-        val system = kit.equip(DroneSizes.nameFor("BOARDER_ION", 3))
+        val system = kit.equip("BOARDER_ION")
         assertTrue(system.setDronePower(0, true))
-        val targets = system.drones[0]!!.liveCopies.map { (it as BoardingDrone).boardingShip }
-        assertEquals(3, targets.size)
-        assertTrue(targets.none { it == ships[0] })
-        // (one to each of the others, and the third doubling up)
-        assertEquals(setOf(ships[1], ships[2]), targets.toSet())
+        val target = (system.drones[0]!!.liveCopies.single() as BoardingDrone).boardingShip
+        assertTrue(target == ships[1] || target == ships[2])
     }
 
     companion object {

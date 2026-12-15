@@ -219,7 +219,7 @@ class HunterBoss private constructor(val sector: Sector, val game: InGameState) 
         game.dropDelayedQuests(steps)
 
         // (the sector's events that come up more than once: not its story's)
-        val pool = game.gameMap.eventsFor(sector.info, game.playerBlueprint.shipSize, game.wildSpace)
+        val pool = game.gameMap.eventsFor(sector.info, game.wildSpace)
             .filter { it.count.last > 1 }
         // One of them, as a beacon would get it: not a quest or a store
         fun ordinaryEvent(): Event? = (1..ORDINARY_EVENT_TRIES).firstNotNullOfOrNull {

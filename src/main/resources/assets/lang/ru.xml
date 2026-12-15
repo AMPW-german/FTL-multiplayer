@@ -32,9 +32,6 @@
     <!-- The hangar -->
     <text name="xftl_edit_ship">ИЗМЕНИТЬ</text>
     <text name="xftl_clear_edit_ship">СБРОСИТЬ ИЗМЕНЕНИЯ</text>
-    <text name="xftl_hangar_type">ТИП</text>
-    <text name="xftl_hangar_normal">ОБЫЧНЫЙ</text>
-    <text name="xftl_hangar_chonky">ЧОНК</text>
 
     <!-- Options -->
     <text name="xftl_options_display">Настройки экрана</text>
@@ -143,17 +140,8 @@
     <text name="xftl_reward_drones">дрон-комплекты: \1</text>
     <text name="xftl_reward_nothing">ничего</text>
     <text name="xftl_max_piercing">Макс. пробивание: \1</text>
-    <text name="xftl_weapon_combined">\1 в одном: стреляет одновременно по кораблям противника (до \1)</text>
-    <text name="xftl_weapon_combined_beam">\1 в одном: один длинный луч сквозь корабли противника (до \1)</text>
-    <text name="xftl_weapon_title_x2">\1 (спаренная)</text>
-    <text name="xftl_weapon_title_x3">\1 (строенная)</text>
-    <text name="xftl_weapon_short_x2">\1 (x2)</text>
-    <text name="xftl_weapon_short_x3">\1 (x3)</text>
     <text name="xftl_level_manned">Пост занят</text>
-    <text name="xftl_artillery_5">Перезарядка 17 сек., 2 корабля</text>
-    <text name="xftl_artillery_6">Перезарядка 14 сек., 3 корабля</text>
     <text name="xftl_crew_killed">ЭКИПАЖ УБИТ</text>
-    <text name="xftl_mind_duration">Действует \1 сек.</text>
     <text name="xftl_fleet_surrender">Их капитан говорит за всю группу: если вы согласитесь, остальные корабли тоже прекратят огонь.</text>
     <text name="xftl_fleet_reward_single">Разделавшись с вражеским кораблем, вы собираете то, что от него осталось.</text>
 

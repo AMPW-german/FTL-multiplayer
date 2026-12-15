@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla mantis_bomber.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_MANTIS_SLUG, 6 rows longer at row 4.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_MANTIS_SLUG, 4 rows longer at row 4.
 -->
 <FTL>
 <img x="-67" y="-90" w="414" h="580"/>
@@ -13,8 +13,8 @@
 	<mount x="259" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="62" y="226" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="352" y="226" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="59" y="335" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="356" y="335" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="59" y="300" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="356" y="300" rotate="false" mirror="false" slide="right" gib="4"/>
 </weaponMounts>
 <explosion>
 	<gib1>

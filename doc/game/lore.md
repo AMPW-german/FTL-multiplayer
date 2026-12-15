@@ -42,7 +42,7 @@ just hums.
 **Act 2: the hum (sectors 9-15).** The Rebel fleet is CONCORD's now, and the
 player heads for the Mainframe. Nebulas, ion storms and the most dangerous
 parts of the galaxy block the hum, so the safest places for the mind are
-the hardest on the hull: the Chonkestrel runs through the more dangerous
+the hardest on the hull: the player runs through the more dangerous
 side of the galaxy's arm, where hazards come two and three at once more and
 more often (see [extreme-hazards.md](extreme-hazards.md)). The Federation's
 own space is gone, so the vanilla civilian sectors are rare (about a tenth as
@@ -52,7 +52,7 @@ Engi split between CONCORD's network and their own, a station where everyone's
 happy and humming, or Rebel loyalists fighting CONCORD's ships. The new act 2
 sectors appear alongside the vanilla ones (and twice as often as each of
 them). The three civilian ones are each unique, so there's at most one of
-each in act 2; their stores sell double and triple weapons far more often
+each in act 2; their stores are the fullest
 (see [stores.md](stores.md)), and each has one quest of its own, offered as
 the player arrives (by the sector's start event, so it's never missed), and no
 vanilla ones (`XFTL_HAVEN_NEUTRAL` and `XFTL_HAVEN_DISTRESS` are vanilla's
@@ -60,7 +60,7 @@ lists without the events that lead to quests):
 
 | Sector            | Class     | What's there                                                                                                                                                                                                                                                           |
 |-------------------|-----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| The Free Colonies | civilian  | Unique. Federation colonists and Rebel deserters hiding together: a drydock, volunteers, patrols with supplies, an armory, colonies whose jammers are under attack, an election, a plague, a flight academy, a pirate radio station, a clinic for spliced crews, deserters asking for asylum, a burnt-out jammer. Quest: the courier job (two double or triple weapons). |
+| The Free Colonies | civilian  | Unique. Federation colonists and Rebel deserters hiding together: a drydock, volunteers, patrols with supplies, an armory, colonies whose jammers are under attack, an election, a plague, a flight academy, a pirate radio station, a clinic for spliced crews, deserters asking for asylum, a burnt-out jammer. Quest: the courier job (weapons and a drone). |
 | The Anvil Yards   | civilian  | Unique. Where the Chonkestrels were built, to a design with no network, so the one shipyard CONCORD can't see into: a free refit, engineers, a supply depot, a weapons test range, a drone lab, the workers' canteen, an evacuation, a foundry, a slipway fire, a CONCORD probe, the Chonkestrel's designer, and CONCORD's raiders. Quest: the lost prototype's flight recorder (two augments, one a Zoltan Shield). |
 | The Quiet         | civilian  | Unique. Zoltan monks whose meditation drowns out the hum: a monastery, refugees of every race (with a market), a refugee to bring back from the hum, a drydock run by hand, a garden station, a silent trader, a freighter that brought the hum with it, pilgrims to escort, and CONCORD's ships trying to get in. Quest: the hermit Brother Ilo (he joins, fully trained, with plenty of supplies). |
 | 28 hybrid sectors | hostile   | One for each pair of races, such as the Rock-Zoltan Controlled Sector: the worlds CONCORD took, held by that pair's hybrid ships (and a few others), with both races' events. See [sectors.md](sectors.md#the-hybrid-sectors).                                         |
@@ -125,45 +125,10 @@ three, it's usually three or four at once.
 Nebulas are thicker, so FTL drives charge more slowly in them, and there
 are new kinds of nebula. See [nebulas.md](nebulas.md).
 
-## Events for big ships
-
-There are events only for big player ships (size 2, like the Chonkestrel),
-in `newEvents.xml.append`: 25 of them, mostly in three lists (civilian,
-hostile and nebula) added to the vanilla sectors, plus some for the act 2
-sectors. They're rare in act 1 (at most one per sector), so the vanilla
-events come first, and common in act 2.
-
-They're about what it's like to fly a capital ship: stations too small to
-dock with, civilians cheering a Federation cruiser, towing freighters, taking
-in a whole refugee flotilla, Rebel battle groups and bounty hunters sent
-after it, minefields made for capital ships, ramming small ships out of the
-way, and leaving a wake through nebulas.
-
-### Ready for big hostile ships
-
-There aren't any size 2 hostile ships yet (apart from the flagship), and
-making them takes new art, so for now big player ships fight several vanilla
-ships at once instead (see `Wingman.kt`). The events are written so they'll
-work either way:
-
-- Their enemies are "battle groups", "packs" and "hunter groups", which read
-  right whether they're three ships or one big one.
-- Their ships have an `xftlBigBlueprint` list (`SHIPS_REBEL_SIZE2`,
-  `SHIPS_PIRATE_SIZE2`, `SHIPS_AUTO_SIZE2`, `SHIPS_MANTIS_SIZE2` and
-  `SHIPS_ROCK_SIZE2`, in `autoBlueprints.xml.append`). They're empty for now.
-  Once a size 2 ship is added to one, big player ships fight it alone in
-  every event using that list.
-
-Each wingman gives its own rewards, so a battle group of three gives three
-times the rewards of one ship. A single big ship will need bigger rewards to
-match.
-
 ## Opponents in act 1
 
-The Chonkestrel starts out fighting one ship at a time, and the fights grow
-through each sector and from sector to sector: one ship in sector 1, then
-two and a long one in sector 2, up to three long ships after the blockade.
-See [ship-shapes.md](ship-shapes.md) for the table.
+Fights can include wingmen and bigger hostile ships as the campaign grows.
+See [ship-shapes.md](ship-shapes.md) for how those fights are planned.
 
 ## Sector data extensions
 
@@ -194,7 +159,6 @@ These are XFTL extensions to `sector_data.xml`'s `<sectorDescription>`:
 
 And on a `<sectorDescription>`'s `<event>`:
 
-- `xftlMinShipSize="2"`: only for player ships at least that big.
 - `xftlAct="1"` or `"2"`: only in that act.
 - `xftlSectors="1-5"` (or `"6-"`): only in those sectors, numbered as for
   the sector's own `xftlSectors`. This is to have more of the new events
@@ -202,13 +166,6 @@ And on a `<sectorDescription>`'s `<event>`:
 
 ## Event extensions
 
-- `xftlScale="size"` on `<item_modify>`, `<damage>`, `<autoReward>` (its
-  fuel, missiles, drone parts and scrap, but not its items) and `<boarders>`:
-  multiply the amount by the size of the player's ship. This is for costs and
-  rewards that should grow with the ship, like repairs and supplies.
-- `req="xftl_ship_size"` on a `<choice>`, with `lvl` and `max_lvl`: the size
-  of the player's ship. For example, `req="xftl_ship_size" lvl="2"
-  hidden="true"` is a blue option for big ships.
 - `xftlBigBlueprint` on a `<ship>`: the ships to use against player ships
   bigger than vanilla, if there are any, instead of several copies of the
   `auto_blueprint` ships.

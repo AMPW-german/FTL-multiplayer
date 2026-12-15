@@ -16,7 +16,6 @@ import xyz.znix.xftl.utils.WeaponPowerManager
 import xyz.znix.xftl.weapons.AbstractWeaponInstance
 import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
-import xyz.znix.xftl.weapons.ShadowTargets
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -157,21 +156,7 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
                 g.translate(-anim.mountPoint.x.f, -anim.mountPoint.y.f)
 
-                // A combined weapon is drawn once for each of its copies,
-                // side by side (see WeaponSizes)
-                val offsets = weapon.type.copyOffsets(anim)
-                for ((index, offset) in offsets.withIndex()) {
-                    weapon.renderingCopy = offsets.size - 1 - index
-                    weapon.renderingCopyOffset = offset
-                    weapon.renderingFrontOffset = offsets.last()
-                    g.pushTransform()
-                    g.translate(offset.x.f, offset.y.f)
-                    weapon.render(g)
-                    g.popTransform()
-                }
-                weapon.renderingCopy = 0
-                weapon.renderingCopyOffset = ConstPoint.ZERO
-                weapon.renderingFrontOffset = ConstPoint.ZERO
+                weapon.render(g)
 
                 drawEnemyChargeBar(ship, weapon, isHackedPoweredUp, isHackActive)
             }
@@ -315,10 +300,6 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
             val target = SelectedTarget.RoomAim(room, weapon, weaponId)
             target.autofire = autofire
-            // A combined weapon's other copies aim at the other ships (only
-            // for the player, who's fighting several)
-            if (ship == ship.sys.player)
-                target.shadowRooms += ShadowTargets.pick(ship.sys, room, weapon.type.combinedCount)
             targets[weaponId] = target
         }
 
@@ -345,12 +326,6 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             // Un-target all unpowered weapons
             selectedTargets.targets.values.removeIf { !it.weapon.isPowered }
 
-            // Drop the shadow targets on ships that have been destroyed or
-            // given up (that copy fires at the main target instead)
-            for (target in targets.values) {
-                if (target is SelectedTarget.RoomAim)
-                    target.shadowRooms.removeIf { !ShadowTargets.isStillValid(ship.sys, it) }
-            }
         }
 
         fun fireChargedWeapons() {
@@ -377,11 +352,7 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
                 when (tgt) {
                     is SelectedTarget.BeamAim -> tgt.beamWeapon.fire(tgt)
-                    // (a copy aimed at another ship that's cloaked fires at
-                    // the main target instead)
-                    is SelectedTarget.RoomAim -> tgt.roomTargetingWeapon.fireCombined { copy ->
-                        tgt.roomForCopy(copy).takeUnless { it.ship.isCloakActive } ?: tgt.room
-                    }
+                    is SelectedTarget.RoomAim -> tgt.roomTargetingWeapon.fire { tgt.room }
                 }
 
                 this@Weapons.onWeaponFired()
@@ -537,17 +508,6 @@ sealed class SelectedTarget(val weapon: AbstractWeaponInstance, val weaponNumber
         val roomTargetingWeapon get() = weapon as IRoomTargetingWeapon
         override val targetShip: Ship get() = room.ship
 
-        /**
-         * For a combined weapon, the rooms its other copies fire at, in the
-         * other ships (see [ShadowTargets]), copy 1 first.
-         */
-        val shadowRooms = ArrayList<Room>()
-
-        /**
-         * The room a combined weapon's [copy] fires at: its shadow target,
-         * or the main target if it hasn't one.
-         */
-        fun roomForCopy(copy: Int): Room = if (copy == 0) room else shadowRooms.getOrNull(copy - 1) ?: room
     }
 
     class BeamAim(
@@ -622,10 +582,6 @@ sealed class SelectedTarget(val weapon: AbstractWeaponInstance, val weaponNumber
             is RoomAim -> {
                 SaveUtil.addAttr(elem, "type", "room")
                 SaveUtil.addAttrInt(elem, "roomId", room.id)
-                for ((i, shadow) in shadowRooms.withIndex()) {
-                    if (refs.contains(shadow.ship))
-                        SaveUtil.addRoomRef(elem, "shadow$i", refs, shadow)
-                }
             }
 
             is BeamAim -> {
@@ -661,11 +617,6 @@ sealed class SelectedTarget(val weapon: AbstractWeaponInstance, val weaponNumber
                         val room = targetShip!!.rooms[roomId]
                         val target = RoomAim(room, weapon, hardpointIndex)
                         target.autofire = autofire
-                        var i = 0
-                        while (elem.getChild("shadow$i") != null) {
-                            SaveUtil.getRoomRef(elem, "shadow$i", refs) { target.shadowRooms += it }
-                            i++
-                        }
                         onLoaded(target)
                     }
                 }

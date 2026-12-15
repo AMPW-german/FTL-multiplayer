@@ -197,10 +197,8 @@ doesn't beat a layer: CONCORD takes the controls itself
 its own systems, until its hull is destroyed (`InGameState.updateOpponents`).
 
 **Drones everywhere.** Every layer is swarming with them, three to each of
-its drones systems (as they are, not combined further, as the other
-bosses' are): inside, a dozen or more anti-personnel drones guarding its
-rooms, among them twin and triple bulwarks, and system repair drones; outside,
-defence drones and combat drones.
+its drones systems: inside, anti-personnel drones guarding its rooms and
+system repair drones; outside, defence drones and combat drones.
 
 **Three phases**, each a layer of it, one after another. When a phase is
 beaten, that layer breaks away, its hybrids jump away, the player's
@@ -227,12 +225,12 @@ keeps coming, so it's a breather, not a way round.
 
 CONCORD's voice, come out to meet the player. Its guns are mostly gone, and it turns on the crew instead.
 
-- **Mirages:** four weapons (a triple burst laser, a triple heavy laser,
-  a twin heavy beam and a twin heavy ion), each looking like a weapon of
-  another kind, as an enemy's do in a mirage nebula
+- **Mirages:** four weapons (a Burst Laser III, a Heavy Laser I, a Halberd
+  Beam and an Ion Blast II), each looking like a weapon of another kind, as
+  an enemy's do in a mirage nebula
   (`Mirage.weaponDisguise`). With a Slug aboard, they're shown as what
   they are.
-- **Mind control** at 6 bars, every 12 seconds, on the player's crew, and
+- **Mind control**, every 12 seconds, on the player's crew, and
   the **Zoltan Shield Bypass**, so the player's super shield doesn't stop
   it, or its pulses.
 - **Drones:** seven drones systems: six inside, as the Firewall's, and
@@ -261,17 +259,17 @@ is what it builds.
 - **Two bays** (one without the foundry): its last two drones systems,
   which start empty. While a bay works and has an empty slot (three each),
   it builds a drone: a bar over the room fills for **40 seconds**, then a
-  drone (an anti-personnel drone or bulwark, a combat, defence or boarding
+  drone (an anti-personnel, combat, defence or boarding
   drone, at random) goes in the slot, and its AI launches it. Breaking a
   bay stops its bar (and empties it). There's no room on the screen for
   ships alongside a size 4 one, so it builds drones rather than hybrids.
-- **Six more drones systems,** full from the start: four inside (a triple
-  bulwark, three twin ones, five anti-personnel drones and three repair
-  drones), and defence and combat drones.
+- **Six more drones systems,** full from the start: four inside (ten
+  anti-personnel drones and three repair drones), and defence and combat
+  drones.
 - **Spliced boarders:** its crew, with a teleporter (its first party lined
   up and sent at once, as the other bosses' are).
 - **Weapons:** eight, a mix of lasers, missiles and a beam, as the Vigilance's
-  are, twins and triples.
+  are.
 
 The way through: the bays first (boarders are good at it), and the hull
 before they've filled up.
@@ -285,13 +283,12 @@ getting through to the hull is hard.
 the vanilla Rebel flagship (its first stage) in the middle, the left half
 of one race's bomber on its left and the right half of another's on its
 right, joined to the flagship by plain plated sections, split into big
-rooms for its crew and bulwarks. There are four, one picked for each
+rooms for its crew. There are four, one picked for each
 game: Mantis and Engi, Rock and Zoltan, Crystal and Lanius, and Slug and
 Federation (`XFTL_BOSS_MAINFRAMES`, made by `tools/boss_ships.py`'s
 `glue_firewall`). The flagship's artillery rooms are weapons rooms, and
 two of its artillery wings, which vanilla's crew could never reach, are
-just hull. Its systems go in the smallest rooms, leaving the big ones for
-the bulwarks.
+just hull. Its systems go in the smallest rooms.
 
 - **Three shields systems** (two without the Firewall relay), 4 layers
   each, as the Vigilance's are.
@@ -299,14 +296,13 @@ the bulwarks.
   5 more every 25 seconds, while its **Firewall core** works. The core is its
   first shields system: break it (with weapons or boarders), and the super
   shield stops coming back. This is the phase's key.
-- **Drones:** eight drones systems: six inside, with two triple bulwarks,
-  three twin ones, nine anti-personnel drones and four repair drones; a
-  triple defence drone and two more (fewer without the defence grid), and
-  three combat drones.
-- **Hacking** at 6 bars, which goes for the player's shields first, then
+- **Drones:** eight drones systems: six inside, with fourteen
+  anti-personnel drones and four repair drones; three defence drones
+  (fewer without the defence grid), and three combat drones.
+- **Hacking**, which goes for the player's shields first, then
   the weapons.
-- **Weapons:** four, mostly ion (twin and triple ion blasts, a heavy ion),
-  to keep the player's shields down while the hacking works.
+- **Weapons:** four, mostly ion, to keep the player's shields down while
+  the hacking works.
 
 The way through: ion or beams to wear down the super shield, boarders (or
 a bomb) for the Firewall core, and enough weapons left to hit the hull.

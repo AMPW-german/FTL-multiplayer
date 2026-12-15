@@ -31,9 +31,6 @@
 
     <text name="xftl_edit_ship">MODIFIER</text>
     <text name="xftl_clear_edit_ship">ANNULER MODIFS</text>
-    <text name="xftl_hangar_type">TYPE</text>
-    <text name="xftl_hangar_normal">NORMAL</text>
-    <text name="xftl_hangar_chonky">DODU</text>
     <text name="xftl_options_display">Configurer l'affichage</text>
     <text name="xftl_button_back">RETOUR</text>
     <text name="xftl_button_reset">EFFACER</text>
@@ -132,17 +129,8 @@
     <text name="xftl_reward_drones">\1 pièces de drone</text>
     <text name="xftl_reward_nothing">rien</text>
     <text name="xftl_max_piercing">Perforation max. : \1</text>
-    <text name="xftl_weapon_combined">\1 en une : tire sur jusqu'à \1 vaisseaux ennemis à la fois</text>
-    <text name="xftl_weapon_combined_beam">\1 en une : un long rayon, qui traverse jusqu'à \1 vaisseaux ennemis</text>
-    <text name="xftl_weapon_title_x2">Double \1</text>
-    <text name="xftl_weapon_title_x3">Triple \1</text>
-    <text name="xftl_weapon_short_x2">\1 (x2)</text>
-    <text name="xftl_weapon_short_x3">\1 (x3)</text>
     <text name="xftl_level_manned">Avec homme</text>
-    <text name="xftl_artillery_5">17 secondes de recharge, 2 vaisseaux</text>
-    <text name="xftl_artillery_6">14 secondes de recharge, 3 vaisseaux</text>
     <text name="xftl_crew_killed">ÉQUIPAGE TUÉ</text>
-    <text name="xftl_mind_duration">Dure \1 secondes</text>
     <text name="xftl_fleet_surrender">Leur capitaine parle au nom de tout le groupe : si vous acceptez, les autres vaisseaux cesseront le combat eux aussi.</text>
     <text name="xftl_fleet_reward_single">Une fois le vaisseau ennemi neutralisé, vous récupérez ce qu'il en reste.</text>
     <text name="xftl_hotkeys_crew_group">GESTION DE L'ÉQUIPAGE</text>

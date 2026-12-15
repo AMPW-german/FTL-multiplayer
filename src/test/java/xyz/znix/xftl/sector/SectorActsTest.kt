@@ -140,15 +140,13 @@ class SectorActsTest {
         // Find a TYPE_ sector in each act
         val actOne = (1 until GameMap.SECTOR_COUNT / 2 - 1).first { c -> map.sectors[c].any { it.type.name.startsWith("TYPE_") } }
         val actTwo = (GameMap.SECTOR_COUNT / 2 until GameMap.SECTOR_COUNT - 1).first { c -> map.sectors[c].any { it.type.name.startsWith("TYPE_") } }
-        fun eventsIn(column: Int, size: Int): List<String> {
+        fun eventsIn(column: Int): List<String> {
             val sector = map.sectors[column].first { it.type.name.startsWith("TYPE_") }
-            return map.eventsFor(sector, size).map { it.name }
+            return map.eventsFor(sector).map { it.name }
         }
 
-        assertEquals(listOf("ANY_EVENT"), eventsIn(actOne, 1))
-        assertEquals(listOf("ANY_EVENT", "BIG_EVENT"), eventsIn(actOne, 2))
-        assertEquals(listOf("ANY_EVENT", "ACT_TWO_EVENT"), eventsIn(actTwo, 1))
-        assertEquals(listOf("ANY_EVENT", "BIG_EVENT", "ACT_TWO_EVENT"), eventsIn(actTwo, 2))
+        assertEquals(listOf("ANY_EVENT"), eventsIn(actOne))
+        assertEquals(listOf("ANY_EVENT", "ACT_TWO_EVENT"), eventsIn(actTwo))
     }
 
     @Test
@@ -182,7 +180,6 @@ class SectorActsTest {
         <nameList><name>Type $it</name></nameList>
         <trackList/>
         <event name="ANY_EVENT" min="1" max="1"/>
-        <event name="BIG_EVENT" min="1" max="1" xftlMinShipSize="2"/>
         <event name="ACT_TWO_EVENT" min="1" max="1" xftlAct="2"/>
     </sectorDescription>""" }}
     <sectorDescription name="ACT_TWO" minSector="0" unique="false" xftlAct="2">
@@ -212,7 +209,6 @@ class SectorActsTest {
 <FTL>
     <event name="MIDPOINT_EXIT"/>
     <event name="ANY_EVENT"/>
-    <event name="BIG_EVENT"/>
     <event name="ACT_TWO_EVENT"/>
 </FTL>
 """

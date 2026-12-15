@@ -32,7 +32,7 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
      * How many layers of shields this beam gets through: as many as its
      * damage and shield piercing are more than them. It's shown in its
      * description, as its shield piercing is only what it has on top of its
-     * damage (an XFTL line, for the combined beams, see WeaponSizes).
+     * damage.
      */
     val maxPiercing: Int get() = (damage + shieldPiercing - 1).coerceAtLeast(0)
 
@@ -132,24 +132,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         val coopOriginPos: IPoint get() = originPos
         val coopContactTimer: Float get() = contact.timer
 
-        // A combined beam's other copies (see WeaponSizes): hidden beams of
-        // the same weapon, fired along the same line as this one but each
-        // into another enemy ship, so together they're one beam going on
-        // through the enemy windows. (A copy with no other ship to reach
-        // makes this beam longer instead, see WeaponSizes.beamLength.) They
-        // aren't saved: a beam that's firing when the game's saved carries
-        // on without them.
-        private val copyBeams = ArrayList<BeamInstance>()
-
-        // True for one of those copies
-        private var isCopy = false
-
-        // How many of a combined beam's copies this beam stands for in the
-        // ship it's aimed at: itself, and those with no other ship to reach
-        // (it's longer for them). It hits a Zoltan shield that many times as
-        // hard, so a combined beam cuts through one in proportion.
-        private var superShieldCopies = 1
-
         init {
             // Turns out this is a one-frame animation, leave it looping in case
             // a mod replaces it or something.
@@ -173,30 +155,12 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
                 val offset = shownAnimation.firePoint
                 val damage = computeDamage().hullDamage
                 val visibleStrength = max(1, damage)
-                if (type.isCombined && type.copyOffsets(shownAnimation).size > 1) {
-                    // A combined beam drawn as copies of the single weapon
-                    // (without its own image): its barrels' beams meet in
-                    // front of it, and go on as one, a bit thicker
-                    val meet = offset + renderingFrontOffset - renderingCopyOffset + ConstPoint(0, -BEAM_MEET_DISTANCE)
-                    val src = offset + ConstPoint(0, 10)
-                    val angle = atan2((meet.y - src.y).f, (meet.x - src.x).f)
-                    drawBeam(g, ship.sys, visibleStrength, src, meet, angle + PIf)
-                    if (renderingCopy == 0) {
-                        drawBeam(
-                            g, ship.sys, visibleStrength + type.combinedCount - 1,
-                            meet, meet + ConstPoint(0, -5000), 1.5f
-                        )
-                    }
-                } else {
-                    // (A combined beam's own image has one barrel in the
-                    // middle, and its beam's thicker, see WeaponSizes)
-                    drawBeam(
-                        g, ship.sys, visibleStrength + WeaponSizes.beamThickness(type.combinedCount),
-                        offset + ConstPoint(0, 10),
-                        offset + ConstPoint(0, -5000),
-                        1.5f // Close enough to pi/2 since we won't see it
-                    )
-                }
+                drawBeam(
+                    g, ship.sys, visibleStrength,
+                    offset + ConstPoint(0, 10),
+                    offset + ConstPoint(0, -5000),
+                    1.5f // Close enough to pi/2 since we won't see it
+                )
 
                 // Manually compute the frames rather than using an animation, since
                 // we're controlling the laser progress on the same timer.
@@ -255,11 +219,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
             // Figure out where the beam touches the ship
             val targetPos = pointAtTime(firingTime)
 
-            // A combined beam's long line runs through several enemy windows,
-            // and is only drawn in each while it's over that window's ship
-            if (type.isCombined && !isOverShip(target.targetShip, targetPos))
-                return
-
             // Calculate the point where the beam and the shield bubble intersect
             // (Note that if the shields are off, we still do this - but the beams
             //  on each side will appear the same, so it doesn't matter)
@@ -290,10 +249,8 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
             // Beams that do no damage (eg the fire beam) still have a line
             // drawn, which is the same as a one-power beam.
-            // (a combined beam's thicker, see WeaponSizes)
-            val thicker = WeaponSizes.beamThickness(type.combinedCount)
-            val visualPower = computeDamage().hullDamage.coerceAtLeast(1) + thicker
-            val piercing = computeDamageWithShields(targetShip)?.hullDamage?.coerceAtLeast(1)?.plus(thicker)
+            val visualPower = computeDamage().hullDamage.coerceAtLeast(1)
+            val piercing = computeDamageWithShields(targetShip)?.hullDamage?.coerceAtLeast(1)
 
             // Find the shield bubble's tangent, and use that to set the angle
             // of the end of the beam, so it cleanly lines up with the shield.
@@ -323,11 +280,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
         override fun update(dt: Float, chargeTime: Float, canCharge: Boolean) {
             super.update(dt, chargeTime, canCharge)
-
-            // A combined beam's copies sweep along with it
-            for (copy in copyBeams)
-                copy.update(dt, 0f, false)
-            copyBeams.removeIf { it.target == null }
 
             if (isBeamOn) {
                 val targetShip = target!!.targetShip
@@ -443,14 +395,8 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         private fun stopFiring() {
             target?.targetShip?.inboundBeams?.remove(this)
 
-            // Stopping early (being turned off) stops the copies too
-            for (copy in copyBeams)
-                copy.stopFiring()
-            copyBeams.clear()
-
             attackTimer = 0f
             superShieldReady = false
-            superShieldCopies = 1
             target = null
 
             // Reset these to make the savegame more compact
@@ -494,7 +440,7 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
                 // Clamp here to avoid repairing them if the weapon does negative damage.
                 // The Reverse Ion Field can stop the ion part.
                 val ion = if (targetShip.resistsIon()) 0 else max(ionDamage, 0)
-                val damage = (max(damage, 1) + ion * 2) * superShieldCopies
+                val damage = max(damage, 1) + ion * 2
 
                 if (shieldHitPos != null && damage > 0) {
                     targetShip.showDamageTextAt(shieldHitPos!!, damage, Constants.DAMAGE_COLOUR_ZOLTAN)
@@ -581,69 +527,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
             fire()
             pickOrigin(target)
 
-            // A combined beam's long line takes a bit longer to sweep (and
-            // sweeps faster)
-            if (type.isCombined) {
-                fireDuration = this@BeamBlueprint.fireDuration * WeaponSizes.beamDurationFactor(type.combinedCount)
-                fireCopies(target)
-                superShieldCopies = type.combinedCount - copyBeams.size
-            }
-        }
-
-        /**
-         * Fire a combined beam's other copies along the same line as its
-         * main beam, aimed by [target]: each into the next of the other ships
-         * fighting the player (those the line crosses first, then the rest,
-         * left to right), with its start point moved so
-         * it's on the same line across the screen. There's none for the
-         * copies with no other ship to reach.
-         */
-        private fun fireCopies(target: SelectedTarget.BeamAim) {
-            copyBeams.clear()
-            val game = ship.sys
-            // The ships the line goes through come first: a twin beam aimed
-            // from the right-hand ship on through the middle one must have
-            // its copy there, not in the left-hand one it doesn't reach
-            val others = when (ship) {
-                game.player -> ShadowTargets.otherShips(game, target.targetShip)
-                    .map { it to ShadowTargets.beamAimIn(game, target, it) }
-                    .sortedBy { (_, aim) -> aim.hitRooms.isEmpty() }
-                else -> emptyList()
-            }
-            for (copy in 1 until type.combinedCount) {
-                // Where the other ship is, relative to this one's, on the screen
-                val (other, aim) = others.getOrNull(copy - 1) ?: break
-                val offset = game.getEnemyPosition(target.targetShip) - game.getEnemyPosition(other)
-
-                val beam = BeamInstance(ship)
-                beam.isCopy = true
-                beam.forceSetPowered(true)
-                // It comes from the same place on the screen, so it's one beam
-                beam.fireAsCopy(aim, fireDuration, firingChainCount, originPos + offset)
-                copyBeams += beam
-            }
-        }
-
-        // Fire as one of a combined beam's copies (see fireCopies): silently,
-        // without using missiles or charge, for the main beam's duration
-        private fun fireAsCopy(target: SelectedTarget.BeamAim, duration: Float, chainCount: Int, origin: IPoint) {
-            this.target = target
-            target.targetShip.inboundBeams.add(this)
-            fireDuration = duration
-            firingChainCount = chainCount
-            originPos.set(origin)
-        }
-
-        /**
-         * Whether [point] (in [ship]'s space) is over the ship: inside its
-         * shield bubble, with a little to spare.
-         */
-        private fun isOverShip(ship: Ship, point: IPoint): Boolean {
-            val half = ship.shieldHalfSize
-            val origin = ship.shieldOrigin
-            val dx = (point.x - origin.x) / (half.x * OVER_SHIP_MARGIN)
-            val dy = (point.y - origin.y) / (half.y * OVER_SHIP_MARGIN)
-            return dx * dx + dy * dy <= 1f
         }
 
         private fun pickOrigin(target: SelectedTarget.BeamAim) {
@@ -768,7 +651,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
             SaveUtil.addTagInt(elem, "firingChainCount", firingChainCount, 0)
             SaveUtil.addTagFloat(elem, "fireDuration", fireDuration, this@BeamBlueprint.fireDuration)
             SaveUtil.addTagBoolIfTrue(elem, "superShieldReady", superShieldReady)
-            SaveUtil.addTagInt(elem, "superShieldCopies", superShieldCopies, 1)
 
             // (not a ship that's gone since it started firing, such as an
             // enemy that jumped away or an ally that left: it's not saved,
@@ -796,7 +678,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
             attackTimer = SaveUtil.getOptionalTagFloat(elem, "attackTimer") ?: 0f
             firingChainCount = SaveUtil.getOptionalTagInt(elem, "firingChainCount") ?: 0
             fireDuration = SaveUtil.getOptionalTagFloat(elem, "fireDuration") ?: this@BeamBlueprint.fireDuration
-            superShieldCopies = SaveUtil.getOptionalTagInt(elem, "superShieldCopies") ?: 1
 
             val targetElem = elem.getChild("target")
             if (targetElem != null) {
@@ -1018,14 +899,6 @@ class BeamBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
     }
 
     companion object {
-        // How far in front of a combined beam weapon its barrels' beams
-        // meet, to go on as one (in pixels)
-        private const val BEAM_MEET_DISTANCE = 30
-
-        // How far past a ship's shield bubble a combined beam is still
-        // drawn in its window, as a fraction of the bubble's size
-        private const val OVER_SHIP_MARGIN = 1.3f
-
         // Speed defaults to 5 according to:
         // https://ftl.fandom.com/wiki/Beam_(Weapons)#Beam_weapons_table
         // (By matching the speed of something like the Halbard beam (BEAM_2) with the XML)

@@ -53,11 +53,6 @@ class InfoPanel(private val game: InGameState) {
 
         // Build all the weapon attributes that appear when hovering over it
 
-        // A combined weapon (see WeaponSizes) says what it does first
-        if (blueprint.isCombined) {
-            val key = if (blueprint is BeamBlueprint) "xftl_weapon_combined_beam" else "xftl_weapon_combined"
-            lines += game.translator[key].replaceArg(blueprint.combinedCount)
-        }
         lines += game.translator["required_power"].replaceArg(blueprint.power)
         lines += game.translator["charge_time"].replaceArg(UIUtils.formatFloat(blueprint.chargeTime))
         if (blueprint.boost?.type == AbstractWeaponBlueprint.BoostType.COOLDOWN) {
@@ -93,8 +88,7 @@ class InfoPanel(private val game: InGameState) {
             lines += game.translator["shield_piercing"].replaceArg(blueprint.shieldPiercing)
         }
         // How many layers of shields a beam gets through: as many as its
-        // damage and shield piercing are more than them (an XFTL line, to
-        // make the combined beams' extra piercing clear, see WeaponSizes)
+        // damage and shield piercing are more than them
         if (blueprint is BeamBlueprint && blueprint.damage > 0) {
             lines += game.translator["xftl_max_piercing"].replaceArg(blueprint.maxPiercing)
         }

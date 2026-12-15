@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla jelly_truffle.xml
-    (copyright (c) 2012 by Subset Games). 6 columns wider at column 6.
+    (copyright (c) 2012 by Subset Games). 4 columns wider at column 6.
 -->
 <FTL>
-<img x="-64" y="-70" w="614" h="389"/>
+<img x="-64" y="-70" w="544" h="389"/>
 <offsets>
 	<cloak x="32" y="32"/>
 </offsets>
@@ -12,10 +12,10 @@
 	<mount x="150" y="54" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="254" y="50" rotate="false" mirror="false" slide="right" gib="1"/>
 	<mount x="73" y="147" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="540" y="147" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="326" y="69" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="470" y="147" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="309" y="69" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="344" y="69" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="379" y="69" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="431" y="69" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,8 +29,8 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>307</x>
-		<y>29</y>
+		<x>272</x>
+		<y>28</y>
 	</gib2>
 	<gib3>
 		<velocity min="0.2" max="0.8"/>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>307</x>
+		<x>272</x>
 		<y>194</y>
 	</gib4>
 </explosion>

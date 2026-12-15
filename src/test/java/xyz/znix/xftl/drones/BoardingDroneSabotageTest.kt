@@ -9,17 +9,15 @@ import xyz.znix.xftl.game.Difficulty
 import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.testkit.InGameTest
 import xyz.znix.xftl.weapons.DroneBlueprint
-import xyz.znix.xftl.weapons.DroneSizes
 
 /**
  * A boarding drone breaks the enemy's systems by shooting at them with its
- * little laser, as vanilla's does, not with its fists (it can't punch), at
- * any size (see doc/game/drone-sizes.md).
+ * little laser, as vanilla's does, not with its fists (it can't punch).
  */
 class BoardingDroneSabotageTest {
     // Whether, launched once, it got to breaking a system; it must never
     // punch, whatever it's doing
-    private fun sabotages(size: Int): Boolean {
+    private fun sabotages(): Boolean {
         val kit = InGameTest(
             extraBlueprints = listOf(BLUEPRINT_XML), extraAnimations = listOf(ANIMATIONS_XML),
             extraEvents = listOf(EVENT_XML), playerShip = "TEST_SABOTAGE_PLAYER_SHIP"
@@ -33,8 +31,7 @@ class BoardingDroneSabotageTest {
             crew.jumpTo(enemy.findSpaceForCrew(enemy.rooms[0], AbstractCrew.SlotType.CREW))
         val system = kit.player.droneSystems.single()
         kit.player.dronesCount = 10
-        val name = if (size == 1) "BOARDER" else DroneSizes.nameFor("BOARDER", size)
-        system.drones[0] = Drones.DroneInfo(kit.state.blueprintManager[name] as DroneBlueprint, null)
+        system.drones[0] = Drones.DroneInfo(kit.state.blueprintManager["BOARDER"] as DroneBlueprint, null)
         assertTrue(system.setDronePower(0, true))
         val info = system.drones[0]!!
 
@@ -56,15 +53,10 @@ class BoardingDroneSabotageTest {
     // (it lands in a random room, which may be the crew's, so it's given a
     // good few goes at getting to a system: with five, now and then none of
     // them did)
-    private fun checkItShoots(size: Int) {
-        assertTrue((1..15).any { sabotages(size) })
+    @Test
+    fun itShootsAtTheSystem() {
+        assertTrue((1..15).any { sabotages() })
     }
-
-    @Test
-    fun aSingleOneShootsAtTheSystem() = checkItShoots(1)
-
-    @Test
-    fun aTripleOnesCopiesShootToo() = checkItShoots(3)
 
     companion object {
         @Language("XML")

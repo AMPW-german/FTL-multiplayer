@@ -778,21 +778,11 @@ class Hacking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     companion object {
         val INFO: SystemInfo = HackingInfo
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to six. */
+        /** Vanilla's most bars. */
         const val VANILLA_MAX_POWER = 3
 
-        /**
-         * How long a pulse lasts with four bars, five and six: as with the
-         * cloak (see Cloaking.durationFor), each bar past three adds less
-         * and less, two seconds, two, then one.
-         */
-        val EXTRA_DURATIONS = listOf(12f, 14f, 15f)
-
-        /** How long a hacking pulse lasts with [power] bars: 4, 7 or 10 seconds, then as [EXTRA_DURATIONS]. */
-        fun durationFor(power: Int): Float = when {
-            power <= VANILLA_MAX_POWER -> 1f + power * 3f
-            else -> EXTRA_DURATIONS[minOf(power - VANILLA_MAX_POWER, EXTRA_DURATIONS.size) - 1]
-        }
+        /** How long a hacking pulse lasts with [power] bars. */
+        fun durationFor(power: Int): Float = 1f + power * 3f
 
         const val PROBE_SERIALISATION_TYPE = "hackingProbe"
 

@@ -173,7 +173,7 @@ tasks.register<JavaExec>("runCoopServer") {
 
 tasks.register("runMultiplayerDev") {
     group = "application"
-    description = "Compiles the game, then runs a local co-op server and named game instances."
+    description = "Compiles the game, then runs a local co-op server and named game instances. Pass -Pfinal to start beside the last stand."
     dependsOn(classes)
     dependsOn(":slipstream:jar")
 
@@ -240,16 +240,20 @@ tasks.register("runMultiplayerDev") {
         val shutdownHook = Thread { stopChildren() }
         Runtime.getRuntime().addShutdownHook(shutdownHook)
         try {
+            val finalRun = providers.gradleProperty("final").isPresent
+            val serverArguments = mutableListOf(
+                "--bind", "127.0.0.1",
+                "--port", "3035",
+                "--build", project.property("xftlVersion").toString(),
+                "--ftl-dat", workingDirectory.resolve("ftl.dat").absolutePath,
+                "--checkpoint-dir", devDirectory.resolve("coop-checkpoints").absolutePath,
+            )
+            if (finalRun)
+                serverArguments += "--final"
             launch(
                 "coop-server",
                 "xyz.znix.xftl.coop.server.CoopServerMainKt",
-                listOf(
-                    "--bind", "127.0.0.1",
-                    "--port", "3035",
-                    "--build", project.property("xftlVersion").toString(),
-                    "--ftl-dat", workingDirectory.resolve("ftl.dat").absolutePath,
-                    "--checkpoint-dir", devDirectory.resolve("coop-checkpoints").absolutePath,
-                ),
+                serverArguments,
             )
 
             val clientJvmArgs = application.applicationDefaultJvmArgs.toList()

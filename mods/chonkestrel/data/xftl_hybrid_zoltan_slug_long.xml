@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla energy_fighter.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_ZOLTAN_SLUG, 6 rows longer at row 8.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_ZOLTAN_SLUG, 4 rows longer at row 8.
 -->
 <FTL>
-<img x="-66" y="-44" w="278" h="580"/>
+<img x="-66" y="-56" w="278" h="580"/>
 <offsets>
 	<cloak x="20" y="18"/>
 </offsets>
 <weaponMounts>
-	<mount x="131" y="68" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="241" y="148" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="64" y="218" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="110" y="168" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="46" y="441" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="131" y="80" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="241" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="64" y="230" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="110" y="180" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="46" y="406" rotate="false" mirror="true" slide="left" gib="3"/>
 </weaponMounts>
 <explosion>
 	<gib1>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>23</x>
+		<x>31</x>
 		<y>6</y>
 	</gib1>
 	<gib2>

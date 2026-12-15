@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rock_fight_pirate.xml
-    (copyright (c) 2012 by Subset Games). 7 columns wider at column 2.
+    (copyright (c) 2012 by Subset Games). 4 columns wider at column 2.
 -->
 <FTL>
-<img x="-42" y="-80" w="504" h="391"/>
+<img x="-42" y="-80" w="399" h="391"/>
 <offsets>
 	<cloak x="19" y="17"/>
 </offsets>
 <weaponMounts>
 	<mount x="58" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="447" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="342" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="35" y="190" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="469" y="190" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="173" y="59" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="234" y="59" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="295" y="59" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="364" y="190" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="147" y="59" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="182" y="59" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="217" y="59" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>252</x>
+		<x>199</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>252</x>
+		<x>199</x>
 		<y>195</y>
 	</gib4>
 </explosion>

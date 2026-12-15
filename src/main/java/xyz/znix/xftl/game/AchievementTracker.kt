@@ -20,9 +20,9 @@ import xyz.znix.xftl.weapons.Damage
 
 /**
  * Tracks this game's progress towards the player ship's achievements (the
- * ones with an XFTL goal, see [AchievementGoal]: the mod's six for each of
- * its ships), and unlocks them in the profile as their goals are met, with
- * a short notice at the top of the screen. See doc/game/achievements.md.
+ * ones with an XFTL goal, see [AchievementGoal]), and unlocks them in the
+ * profile as their goals are met, with a short notice at the top of the
+ * screen.
  *
  * The game tells it what happens through small hooks (an enemy ship
  * beaten, an enemy crewmember dying, a missile fired and so on), and it

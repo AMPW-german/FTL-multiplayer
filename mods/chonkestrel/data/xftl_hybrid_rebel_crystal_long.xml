@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rebel_long.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_REBEL_CRYSTAL, 6 rows longer at row 3.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_REBEL_CRYSTAL, 4 rows longer at row 3.
 -->
 <FTL>
-<img x="-121" y="-45" w="346" h="580"/>
+<img x="-121" y="-45" w="346" h="521"/>
 <offsets>
 	<cloak x="20" y="19"/>
 </offsets>
 <weaponMounts>
-	<mount x="101" y="445" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="231" y="365" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="101" y="375" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="231" y="295" rotate="false" mirror="false" slide="right" gib="4"/>
 	<mount x="140" y="101" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="205" y="101" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="118" y="255" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="118" y="220" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -35,14 +35,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>71</x>
-		<y>290</y>
+		<y>260</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>173</x>
-		<y>290</y>
+		<y>260</y>
 	</gib4>
 </explosion>
 </FTL>

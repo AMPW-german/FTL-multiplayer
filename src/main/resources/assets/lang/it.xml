@@ -30,9 +30,6 @@
     -->
     <text name="xftl_edit_ship">MODIFICA NAVE</text>
     <text name="xftl_clear_edit_ship">ANNULLA MODIFICHE</text>
-    <text name="xftl_hangar_type">TIPO</text>
-    <text name="xftl_hangar_normal">NORMALE</text>
-    <text name="xftl_hangar_chonky">CHONKY</text>
     <text name="xftl_options_display">Impostazioni schermo</text>
     <text name="xftl_button_back">INDIETRO</text>
     <text name="xftl_button_reset">AZZERA</text>
@@ -131,17 +128,8 @@
     <text name="xftl_reward_drones">\1 chip per droni</text>
     <text name="xftl_reward_nothing">niente</text>
     <text name="xftl_max_piercing">Perforazione max: \1</text>
-    <text name="xftl_weapon_combined">\1 in una: spara fino a \1 navi nemiche insieme</text>
-    <text name="xftl_weapon_combined_beam">\1 in una: un lungo raggio che attraversa fino a \1 navi nemiche</text>
-    <text name="xftl_weapon_title_x2">\1 doppio</text>
-    <text name="xftl_weapon_title_x3">\1 triplo</text>
-    <text name="xftl_weapon_short_x2">\1 (x2)</text>
-    <text name="xftl_weapon_short_x3">\1 (x3)</text>
     <text name="xftl_level_manned">Presidiato</text>
-    <text name="xftl_artillery_5">Ricarica di 17 secondi, 2 navi</text>
-    <text name="xftl_artillery_6">Ricarica di 14 secondi, 3 navi</text>
     <text name="xftl_crew_killed">EQUIPAGGIO UCCISO</text>
-    <text name="xftl_mind_duration">Dura \1 secondi</text>
     <text name="xftl_fleet_surrender">Il loro capitano parla per tutto il gruppo: se accetti, anche le altre navi si ritireranno.</text>
     <text name="xftl_fleet_reward_single">Sistemata la nave nemica, recuperi ciò che ne resta.</text>
     <text name="xftl_hotkeys_crew_group">GESTIONE EQUIPAGGIO</text>

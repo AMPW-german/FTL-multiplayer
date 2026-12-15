@@ -598,10 +598,22 @@ class CoopBattleState(
             visualAntiShipBattery?.advanceCoopVisualTime(delta)
         }
         val localOwnerShipId = snapshot.ships.firstOrNull { it.ownerSeatId == session.seatId }?.id
+        var jumpSoundPlayed = false
         for (shipSnapshot in snapshot.ships) {
             seen += shipSnapshot.id
-            val projection = projections.getOrPut(shipSnapshot.id) { ProjectionShip(shipSnapshot) }
+            val existing = projections[shipSnapshot.id]
+            val projection = existing ?: ProjectionShip(shipSnapshot).also { projections[shipSnapshot.id] = it }
+            val previousSnapshot = existing?.snapshot
+            val wasInSameJumpPhase = previousSnapshot?.jumpAnimationProgress != null &&
+                    previousSnapshot.jumpAnimationArriving == shipSnapshot.jumpAnimationArriving
             projection.sync(shipSnapshot, localOwnerShipId)
+            if (!wasInSameJumpPhase && shipSnapshot.jumpAnimationProgress != null && !jumpSoundPlayed) {
+                val sound = if (shipSnapshot.jumpAnimationArriving) "jumpArrive" else "jumpLeave"
+                scene.sounds.getSampleOrWarn(sound)?.play()
+                jumpSoundPlayed = true
+            }
+            if (!presentationFrozen || shipSnapshot.jumpAnimationArriving)
+                projection.updateJumpAnimation(delta)
             if (!presentationFrozen)
                 projection.update(delta)
         }
@@ -1719,8 +1731,6 @@ class CoopBattleState(
         }.toMap()
         val doors = projection.snapshot.doors.mapNotNull { snapshotDoor ->
             val door = projection.localDoor(snapshotDoor) ?: return@mapNotNull null
-            if (door.group.first() !== door)
-                return@mapNotNull null
             snapshotDoor.id to door.isSetOpen
         }.toMap()
         return ControlState(
@@ -2242,6 +2252,8 @@ class CoopBattleState(
 
         init {
             ship.loadDefaultContents()
+            ship.jumpAnimationProgress = initial.jumpAnimationProgress
+            ship.jumpAnimationArriving = initial.jumpAnimationArriving
             ship.coopFleetMember = initial.ally
             ship.teleporterSystems.forEach { it.allowCoopFriendlyTargets = initial.ally }
             ship.droneSystems.forEach { it.deferDroneDeployment = true }
@@ -2258,6 +2270,8 @@ class CoopBattleState(
         }
 
         fun sync(next: SnapshotShip, localOwnerShipId: Long?) {
+            val jumpAnimationChanged = next.jumpAnimationProgress != snapshot.jumpAnimationProgress ||
+                    next.jumpAnimationArriving != snapshot.jumpAnimationArriving
             snapshot = next
             syncCoopProjectionAugments(ship, next.augmentBlueprintIds, next.overflowAugmentBlueprintIds)
             ship.health = next.hull.toInt()
@@ -2269,6 +2283,10 @@ class CoopBattleState(
             ship.ftlChargeProgress = next.ftlChargeProgress.coerceIn(0f, 1f)
             ship.coopFtlReadyOverride = next.ftlReady
             ship.coopCanChargeFtlOverride = next.canChargeFtl
+            if (jumpAnimationChanged) {
+                ship.jumpAnimationProgress = next.jumpAnimationProgress
+                ship.jumpAnimationArriving = next.jumpAnimationArriving
+            }
             ship.escapeTimer = next.escapeTimer
             ship.purchasedReactorPower = next.reactorPower
             ship.updateAvailablePower()
@@ -2410,7 +2428,6 @@ class CoopBattleState(
                     drone.initialiseRunning(snapshot.running)
                 drone.running = snapshot.running
                 drone.intruder = snapshot.intruder
-                drone.droneScale = snapshot.scale.coerceAtLeast(1)
                 drone.projectionMovementSpeed = snapshot.movementSpeed
                 drone.health = snapshot.health
                 drone.setCoopProjectionAnimation(snapshot.animation.toProjectionState())
@@ -2547,6 +2564,21 @@ class CoopBattleState(
                 ?: content.blueprintManager.get("human") as CrewBlueprint
             val info = LivingCrewInfo(scene, race, snapshot.name, 0)
             return ship.addCrewMember(info, false, false, room).apply { isCoopProjection = true }
+        }
+
+        fun updateJumpAnimation(dt: Float) {
+            val progress = ship.jumpAnimationProgress ?: return
+            if (ship.jumpAnimationArriving) {
+                val nextProgress = progress - dt / Ship.JUMP_ANIMATION_DURATION
+                if (nextProgress <= 0f) {
+                    ship.jumpAnimationProgress = null
+                    ship.jumpAnimationArriving = false
+                } else {
+                    ship.jumpAnimationProgress = nextProgress
+                }
+            } else {
+                ship.jumpAnimationProgress = (progress + dt / Ship.JUMP_ANIMATION_DURATION).coerceAtMost(1f)
+            }
         }
 
         fun update(dt: Float) {
@@ -3093,7 +3125,6 @@ class CoopBattleState(
         ) : AbstractCrew(blueprint, scene.animations, room, look) {
             var running = true
             var intruder = false
-            var droneScale = 1
             var projectionMovementSpeed = BASE_MOVEMENT_SPEED
             private var powerUpDuration = 0f
             private var runningLastUpdate = true
@@ -3106,7 +3137,7 @@ class CoopBattleState(
             override val mode: SlotType get() = if (intruder) SlotType.INTRUDER else SlotType.CREW
             override val movementSpeed: Float get() = projectionMovementSpeed
             override val maxHealth: Float get() = when (droneType) {
-                DroneBlueprint.DroneType.BATTLE, DroneBlueprint.DroneType.BOARDER -> 150f * droneScale * droneScale
+                DroneBlueprint.DroneType.BATTLE, DroneBlueprint.DroneType.BOARDER -> 150f
                 else -> 100f
             }
             override val canManSystem: Boolean get() = false
@@ -3115,7 +3146,6 @@ class CoopBattleState(
             override val hasDyingAnimation: Boolean get() = false
             override val suffocationMultiplier: Float get() = 0f
             override val fireDamageMult: Float get() = 0f
-            override val cellsWide: Int get() = droneScale
             override val providesPlayerVision: Boolean get() = false
 
 
@@ -3155,24 +3185,9 @@ class CoopBattleState(
             }
 
             override fun drawImage(x0: Float, y0: Float, x1: Float, y1: Float, baseFrame: xyz.znix.xftl.rendering.Image, alpha: Float) {
-                val scaledX1 = x0 + (x1 - x0) * droneScale
-                val scaledY1 = y0 + (y1 - y0) * droneScale
-                val bigBase = bulwarkSheet("base")
-                if (droneScale == 1 || bigBase == null) {
-                    super.drawImage(x0, y0, scaledX1, scaledY1, baseFrame, alpha)
-                    if (runningLastUpdate && powerUpDuration == 0f)
-                        drawDroneLightLayer(x0, y0, scaledX1, scaledY1, baseFrame, alpha)
-                    return
-                }
-
-                val sheet = scene.getImg("img/people/${look}_base.png")
-                val frameX = (baseFrame.textureOffsetX - sheet.textureOffsetX) * droneScale
-                val frameY = (baseFrame.textureOffsetY - sheet.textureOffsetY) * droneScale
-                drawBulwarkFrame(bigBase, frameX, frameY, baseFrame, x0, y0, scaledX1, scaledY1, alpha)
+                super.drawImage(x0, y0, x1, y1, baseFrame, alpha)
                 if (runningLastUpdate && powerUpDuration == 0f)
-                    bulwarkSheet("layer1")?.let {
-                        drawBulwarkFrame(it, frameX, frameY, baseFrame, x0, y0, scaledX1, scaledY1, alpha)
-                    }
+                    drawDroneLightLayer(x0, y0, x1, y1, baseFrame, alpha)
             }
 
             private fun drawDroneLightLayer(
@@ -3193,31 +3208,6 @@ class CoopBattleState(
                 layer.draw(x0, y0, x1, y1, 0f, 0f, layer.width.f, layer.height.f, alpha, Colour.white)
             }
 
-            private fun bulwarkSheet(layer: String): xyz.znix.xftl.rendering.Image? {
-                val path = "img/people/xftl_bulwark_x${droneScale}_$layer.png"
-                if (droneScale == 1 || scene.content.datafile.getOrNull(path) == null)
-                    return null
-                return scene.getImg(path)
-            }
-
-            private fun drawBulwarkFrame(
-                sheet: xyz.znix.xftl.rendering.Image,
-                frameX: Int,
-                frameY: Int,
-                baseFrame: xyz.znix.xftl.rendering.Image,
-                x0: Float,
-                y0: Float,
-                x1: Float,
-                y1: Float,
-                alpha: Float,
-            ) {
-                val width = baseFrame.width * droneScale
-                val height = baseFrame.height * droneScale
-                if (frameX < 0 || frameY < 0 || frameX + width > sheet.width || frameY + height > sheet.height)
-                    return
-                val frame = sheet.getSubImage(frameX, frameY, width, height)
-                frame.draw(x0, y0, x1, y1, 0f, 0f, width.f, height.f, alpha, Colour.white)
-            }
         }
     }
 }

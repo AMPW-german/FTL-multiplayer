@@ -28,7 +28,6 @@
 	<event name="DISTRESS_BEACON_REBEL" min="1" max="2"/>
 	<event name="NOTHING_REBEL" min="1" max="2"/>
 	<event name="NEUTRAL_REBEL" min="2" max="3"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_BLOCKADE_TOLL" min="1" max="1"/>
 	<event name="XFTL_BLOCKADE_DEBRIS" min="1" max="2"/>
 	<event name="XFTL_BLOCKADE_SPY" min="1" max="1"/>
@@ -39,12 +38,11 @@
 <!--
     Act 2: civilian. XFTL_FEDERATION_REMNANT is the Free Colonies. The three
     act 2 civilian sectors are each unique, so there's at most one of each on
-    the map, and their stores sell double and triple weapons far more often
-    than a civilian store does (xftlStoreDoubleChance, xftlStoreTripleChance):
-    they're the last free shipyards. Each has a quest of its own, offered by
+    the map, and their stores are the last free shipyards. Each has a quest
+    of its own, offered by
     its start event, so it's always met (see events.xml.append).
 -->
-<sectorDescription name="XFTL_FEDERATION_REMNANT" minSector="0" unique="true" xftlAct="2" xftlStoreDoubleChance="0.35" xftlStoreTripleChance="0.12">
+<sectorDescription name="XFTL_FEDERATION_REMNANT" minSector="0" unique="true" xftlAct="2">
 	<nameList>
 		<name id="sectorname_XFTL_FEDERATION_REMNANT" short="sectorname_short_XFTL_FEDERATION_REMNANT"/>
 	</nameList>
@@ -64,8 +62,6 @@
 	<event name="XFTL_HAVEN_NEUTRAL" min="1" max="2"/>
 	<event name="XFTL_HAVEN_DISTRESS" min="1" max="2"/>
 	<event name="HOSTILE_CIVILIAN" min="2" max="3"/>
-	<event name="XFTL_BIG_CIVILIAN" min="2" max="3" xftlMinShipSize="2"/>
-	<event name="XFTL_BIG_REMNANT_FLAGSHIP" min="1" max="1" xftlMinShipSize="2"/>
 	<event name="XFTL_REMNANT_ELECTION" min="1" max="1"/>
 	<event name="XFTL_REMNANT_PLAGUE" min="1" max="1"/>
 	<event name="XFTL_REMNANT_ACADEMY" min="1" max="1"/>
@@ -79,7 +75,7 @@
 	<event name="XFTL_WILD_UNHINGED_CHORUS" min="1" max="1" xftlWild="2"/>
 </sectorDescription>
 
-<sectorDescription name="XFTL_ANVIL_YARDS" minSector="0" unique="true" xftlAct="2" xftlStoreDoubleChance="0.35" xftlStoreTripleChance="0.12">
+<sectorDescription name="XFTL_ANVIL_YARDS" minSector="0" unique="true" xftlAct="2">
 	<nameList>
 		<name id="sectorname_XFTL_ANVIL_YARDS" short="sectorname_short_XFTL_ANVIL_YARDS"/>
 	</nameList>
@@ -99,8 +95,6 @@
 	<event name="XFTL_HAVEN_NEUTRAL" min="1" max="2"/>
 	<event name="HOSTILE_REBEL" min="2" max="3"/>
 	<event name="XFTL_HAVEN_DISTRESS" min="1" max="2"/>
-	<event name="XFTL_BIG_CIVILIAN" min="1" max="2" xftlMinShipSize="2"/>
-	<event name="XFTL_BIG_ANVIL_SISTER" min="1" max="1" xftlMinShipSize="2"/>
 	<event name="XFTL_ANVIL_TEST_RANGE" min="1" max="1"/>
 	<event name="XFTL_ANVIL_EVACUATION" min="1" max="2"/>
 	<event name="XFTL_ANVIL_DRONE_LAB" min="1" max="1"/>
@@ -116,7 +110,7 @@
 </sectorDescription>
 
 <!-- Act 2: the new sectors of the story about CONCORD (see events.xml.append) -->
-<sectorDescription name="XFTL_QUIET" minSector="0" unique="true" xftlAct="2" xftlStoreDoubleChance="0.35" xftlStoreTripleChance="0.12">
+<sectorDescription name="XFTL_QUIET" minSector="0" unique="true" xftlAct="2">
 	<nameList>
 		<name id="sectorname_XFTL_QUIET" short="sectorname_short_XFTL_QUIET"/>
 	</nameList>
@@ -141,7 +135,6 @@
 	<event name="XFTL_HAVEN_NEUTRAL" min="1" max="2"/>
 	<event name="XFTL_HAVEN_DISTRESS" min="1" max="2"/>
 	<event name="HOSTILE_CIVILIAN" min="1" max="2"/>
-	<event name="XFTL_BIG_CIVILIAN" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
 	<event name="XFTL_WILD_STRANGE_CHORUS" min="1" max="1" xftlWild="1"/>
@@ -181,7 +174,6 @@
 	<event name="NEUTRAL_REBEL" min="1" max="2"/>
 	<event name="NOTHING_REBEL" min="1" max="2"/>
 	<event name="DISTRESS_BEACON" min="1" max="2"/>
-	<event name="XFTL_BIG_HOSTILE" min="2" max="3" xftlMinShipSize="2"/>
 </sectorDescription>
 
 <!--
@@ -215,7 +207,6 @@
 	<event name="HOSTILE_PIRATE" min="1" max="2"/>
 	<event name="NOTHING_REBEL" min="1" max="2"/>
 	<event name="DISTRESS_BEACON" min="1" max="2"/>
-	<event name="XFTL_BIG_HOSTILE" min="2" max="3" xftlMinShipSize="2"/>
 </sectorDescription>
 
 <!--
@@ -247,7 +238,6 @@
 	<event name="HOSTILE_REBEL" min="3" max="4"/>
 	<event name="HOSTILE_PIRATE" min="1" max="2"/>
 	<event name="DISTRESS_BEACON" min="1" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="2" max="3" xftlMinShipSize="2"/>
 </sectorDescription>
 
 <!--
@@ -278,7 +268,6 @@
 	<event name="NEBULA_NEUTRAL" min="3" max="4"/>
 	<event name="DISTRESS_BEACON" min="1" max="2"/>
 	<event name="XFTL_MORE_NEBULA" min="0" max="1"/>
-	<event name="XFTL_BIG_NEBULA" min="1" max="2" xftlMinShipSize="2"/>
 </sectorDescription>
 
 <sectorDescription name="XFTL_MIRAGE_EXPANSE" minSector="0" unique="false" xftlSectors="5-" xftlHazards="true" xftlNebula="MIRAGE">
@@ -301,7 +290,6 @@
 	<event name="NEBULA_HOSTILE" min="3" max="4"/>
 	<event name="NEBULA_NEUTRAL" min="3" max="4"/>
 	<event name="XFTL_MORE_SLUG" min="0" max="1"/>
-	<event name="XFTL_BIG_NEBULA" min="1" max="2" xftlMinShipSize="2"/>
 </sectorDescription>
 
 <sectorDescription name="XFTL_DARK_REACH" minSector="0" unique="false" xftlSectors="5-" xftlHazards="true" xftlNebula="DARK">
@@ -324,7 +312,6 @@
 	<event name="NEBULA_HOSTILE" min="3" max="4"/>
 	<event name="NEBULA_NEUTRAL" min="3" max="4"/>
 	<event name="XFTL_MORE_LANIUS" min="0" max="1"/>
-	<event name="XFTL_BIG_NEBULA" min="1" max="2" xftlMinShipSize="2"/>
 </sectorDescription>
 
 <!--
@@ -506,16 +493,10 @@
     more often in act 2.
 -->
 <mod:findName type="sectorDescription" name="(CIVILIAN_SECTOR|ENGI_SECTOR|ENGI_HOME|ZOLTAN_SECTOR|ZOLTAN_HOME|STANDARD_SPACE)" regex="true" limit="-1">
-	<mod-append:event name="XFTL_BIG_CIVILIAN" min="0" max="1" xftlMinShipSize="2" xftlAct="1"/>
-	<mod-append:event name="XFTL_BIG_CIVILIAN" min="2" max="3" xftlMinShipSize="2" xftlAct="2"/>
 </mod:findName>
 <mod:findName type="sectorDescription" name="(REBEL_SECTOR|REBEL_SECTOR_MINIBOSS|PIRATE_SECTOR|MANTIS_SECTOR|MANTIS_HOME|ROCK_SECTOR|ROCK_HOME|LANIUS_SECTOR)" regex="true" limit="-1">
-	<mod-append:event name="XFTL_BIG_HOSTILE" min="0" max="1" xftlMinShipSize="2" xftlAct="1"/>
-	<mod-append:event name="XFTL_BIG_HOSTILE" min="2" max="3" xftlMinShipSize="2" xftlAct="2"/>
 </mod:findName>
 <mod:findName type="sectorDescription" name="(NEBULA_SECTOR|SLUG_SECTOR|SLUG_HOME)" regex="true" limit="-1">
-	<mod-append:event name="XFTL_BIG_NEBULA" min="0" max="1" xftlMinShipSize="2" xftlAct="1"/>
-	<mod-append:event name="XFTL_BIG_NEBULA" min="1" max="2" xftlMinShipSize="2" xftlAct="2"/>
 </mod:findName>
 
 <!--
@@ -741,7 +722,6 @@
 	<event name="HOSTILE_MANTIS" min="0" max="1"/>
 	<event name="NEUTRAL_MANTIS" min="0" max="1"/>
 	<event name="XFTL_MORE_MANTIS" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -783,7 +763,6 @@
 	<event name="HOSTILE_ROCK" min="0" max="1"/>
 	<event name="NEUTRAL_ROCK" min="0" max="1"/>
 	<event name="XFTL_MORE_ROCK" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -826,7 +805,6 @@
 	<event name="HOSTILE_SLUG" min="0" max="1"/>
 	<event name="NEBULA_NEUTRAL_SLUG" min="0" max="1"/>
 	<event name="XFTL_MORE_SLUG" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -868,7 +846,6 @@
 	<event name="HOSTILE_LANIUS" min="0" max="1"/>
 	<event name="NEUTRAL_LANIUS" min="0" max="1"/>
 	<event name="XFTL_MORE_LANIUS" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -912,7 +889,6 @@
 	<event name="HOSTILE_CRYSTAL" min="0" max="1"/>
 	<event name="NEUTRAL_CRYSTAL" min="0" max="1"/>
 	<event name="XFTL_MORE_CRYSTAL" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -955,7 +931,6 @@
 	<event name="HOSTILE_ENGI" min="0" max="1"/>
 	<event name="NEUTRAL_ENGI" min="0" max="1"/>
 	<event name="XFTL_MORE_ENGI" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -997,7 +972,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1040,7 +1014,6 @@
 	<event name="HOSTILE_ROCK" min="0" max="1"/>
 	<event name="NEUTRAL_ROCK" min="0" max="1"/>
 	<event name="XFTL_MORE_ROCK" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1083,7 +1056,6 @@
 	<event name="HOSTILE_SLUG" min="0" max="1"/>
 	<event name="NEBULA_NEUTRAL_SLUG" min="0" max="1"/>
 	<event name="XFTL_MORE_SLUG" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1126,7 +1098,6 @@
 	<event name="HOSTILE_LANIUS" min="0" max="1"/>
 	<event name="NEUTRAL_LANIUS" min="0" max="1"/>
 	<event name="XFTL_MORE_LANIUS" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1170,7 +1141,6 @@
 	<event name="HOSTILE_CRYSTAL" min="0" max="1"/>
 	<event name="NEUTRAL_CRYSTAL" min="0" max="1"/>
 	<event name="XFTL_MORE_CRYSTAL" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1214,7 +1184,6 @@
 	<event name="HOSTILE_ENGI" min="0" max="1"/>
 	<event name="NEUTRAL_ENGI" min="0" max="1"/>
 	<event name="XFTL_MORE_ENGI" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1256,7 +1225,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1299,7 +1267,6 @@
 	<event name="HOSTILE_SLUG" min="0" max="1"/>
 	<event name="NEBULA_NEUTRAL_SLUG" min="0" max="1"/>
 	<event name="XFTL_MORE_SLUG" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1341,7 +1308,6 @@
 	<event name="HOSTILE_LANIUS" min="0" max="1"/>
 	<event name="NEUTRAL_LANIUS" min="0" max="1"/>
 	<event name="XFTL_MORE_LANIUS" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1383,7 +1349,6 @@
 	<event name="HOSTILE_CRYSTAL" min="0" max="1"/>
 	<event name="NEUTRAL_CRYSTAL" min="0" max="1"/>
 	<event name="XFTL_MORE_CRYSTAL" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1427,7 +1392,6 @@
 	<event name="HOSTILE_ENGI" min="0" max="1"/>
 	<event name="NEUTRAL_ENGI" min="0" max="1"/>
 	<event name="XFTL_MORE_ENGI" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1469,7 +1433,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1511,7 +1474,6 @@
 	<event name="HOSTILE_LANIUS" min="0" max="1"/>
 	<event name="NEUTRAL_LANIUS" min="0" max="1"/>
 	<event name="XFTL_MORE_LANIUS" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1554,7 +1516,6 @@
 	<event name="HOSTILE_CRYSTAL" min="0" max="1"/>
 	<event name="NEUTRAL_CRYSTAL" min="0" max="1"/>
 	<event name="XFTL_MORE_CRYSTAL" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1599,7 +1560,6 @@
 	<event name="HOSTILE_ENGI" min="0" max="1"/>
 	<event name="NEUTRAL_ENGI" min="0" max="1"/>
 	<event name="XFTL_MORE_ENGI" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1642,7 +1602,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1685,7 +1644,6 @@
 	<event name="HOSTILE_CRYSTAL" min="0" max="1"/>
 	<event name="NEUTRAL_CRYSTAL" min="0" max="1"/>
 	<event name="XFTL_MORE_CRYSTAL" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1729,7 +1687,6 @@
 	<event name="HOSTILE_ENGI" min="0" max="1"/>
 	<event name="NEUTRAL_ENGI" min="0" max="1"/>
 	<event name="XFTL_MORE_ENGI" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1771,7 +1728,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1817,7 +1773,6 @@
 	<event name="HOSTILE_ENGI" min="0" max="1"/>
 	<event name="NEUTRAL_ENGI" min="0" max="1"/>
 	<event name="XFTL_MORE_ENGI" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1861,7 +1816,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>
@@ -1903,7 +1857,6 @@
 	<event name="HOSTILE_ZOLTAN" min="0" max="1"/>
 	<event name="NEUTRAL_ZOLTAN" min="0" max="1"/>
 	<event name="XFTL_MORE_ZOLTAN" min="0" max="1"/>
-	<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>
 	<event name="XFTL_CHORUS" min="1" max="1"/>
 	<event name="XFTL_WILD_STRANGE" min="0" max="1" xftlWild="1"/>
 	<event name="XFTL_WILD_UNHINGED" min="0" max="1" xftlWild="2"/>

@@ -27,16 +27,7 @@ THE BLOCKADE LINE (the midpoint)
 			<ship load="XFTL_BLOCKADE_COMMAND" hostile="true"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_BLOCKADE_EXIT_c2_choice"/>
-		<event>
-			<text id="event_XFTL_BLOCKADE_EXIT_c2_text"/>
-			<autoReward level="LOW" xftlScale="size">stuff</autoReward>
-			<xftlBossOpening>noSuperShield</xftlBossOpening>
-			<ship load="XFTL_BLOCKADE_COMMAND" hostile="true"/>
-		</event>
-	</choice>
-	<choice req="cloaking" hidden="true">
+		<choice req="cloaking" hidden="true">
 		<text id="event_XFTL_BLOCKADE_EXIT_c3_choice"/>
 		<event>
 			<text id="event_XFTL_BLOCKADE_EXIT_c3_text"/>
@@ -50,7 +41,7 @@ THE BLOCKADE LINE (the midpoint)
 <ship name="XFTL_BLOCKADE_COMMAND" blueprint="XFTL_BOSS_VIGILANCE">
 	<destroyed>
 		<text id="ship_XFTL_BLOCKADE_COMMAND_destroyed_text"/>
-		<xftlBossReward tier="2" weapon="XFTL_X2_LASER_HEAVY_2" augment="XFTL_COMMAND_CODES"/>
+		<xftlBossReward tier="2" weapon="LASER_HEAVY_2" augment="XFTL_COMMAND_CODES"/>
 		<choice>
 			<text id="ship_XFTL_BLOCKADE_COMMAND_destroyed_c1_choice"/>
 			<event load="XFTL_BLOCKADE_REVEAL"/>
@@ -58,7 +49,7 @@ THE BLOCKADE LINE (the midpoint)
 	</destroyed>
 	<deadCrew>
 		<text id="ship_XFTL_BLOCKADE_COMMAND_deadCrew_text"/>
-		<xftlBossReward tier="2" weapon="XFTL_X2_LASER_HEAVY_2" augment="XFTL_COMMAND_CODES"/>
+		<xftlBossReward tier="2" weapon="LASER_HEAVY_2" augment="XFTL_COMMAND_CODES"/>
 		<choice>
 			<text id="ship_XFTL_BLOCKADE_COMMAND_deadCrew_c1_choice"/>
 			<event load="XFTL_BLOCKADE_REVEAL"/>
@@ -89,13 +80,7 @@ THE BLOCKADE LINE (the midpoint)
 			<text id="event_XFTL_BLOCKADE_REVEAL_END_c1_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_BLOCKADE_REVEAL_END_c2_choice"/>
-		<event>
-			<text id="event_XFTL_BLOCKADE_REVEAL_END_c2_text"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <textList name="XFTL_BLOCKADE_PATROL">
 	<text id="text_XFTL_BLOCKADE_PATROL_1"/>
@@ -227,20 +212,20 @@ FREE COLONIES (XFTL_FEDERATION_REMNANT)
 		<text id="event_XFTL_REMNANT_DRYDOCK_c1_choice"/>
 		<event>
 			<text id="event_XFTL_REMNANT_DRYDOCK_c1_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-15" max="-15"/>
 			</item_modify>
-			<damage amount="-8" xftlScale="size"/>
+			<damage amount="-8"/>
 		</event>
 	</choice>
 	<choice>
 		<text id="event_XFTL_REMNANT_DRYDOCK_c2_choice"/>
 		<event>
 			<text id="event_XFTL_REMNANT_DRYDOCK_c2_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-40" max="-40"/>
 			</item_modify>
-			<damage amount="-30" xftlScale="size"/>
+			<damage amount="-30"/>
 		</event>
 	</choice>
 	<choice>
@@ -251,10 +236,10 @@ FREE COLONIES (XFTL_FEDERATION_REMNANT)
 		<text id="event_XFTL_REMNANT_DRYDOCK_c4_choice"/>
 		<event>
 			<text id="event_XFTL_REMNANT_DRYDOCK_c4_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-20" max="-20"/>
 			</item_modify>
-			<damage amount="-30" xftlScale="size"/>
+			<damage amount="-30"/>
 		</event>
 	</choice>
 </event>
@@ -271,7 +256,7 @@ FREE COLONIES (XFTL_FEDERATION_REMNANT)
 
 <event name="XFTL_REMNANT_PATROL">
 	<text id="event_XFTL_REMNANT_PATROL_text"/>
-	<item_modify xftlScale="size">
+	<item_modify>
 		<item type="fuel" min="2" max="4"/>
 		<item type="missiles" min="1" max="3"/>
 	</item_modify>
@@ -293,14 +278,7 @@ FREE COLONIES (XFTL_FEDERATION_REMNANT)
 		<text id="event_XFTL_REMNANT_ARMORY_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_REMNANT_ARMORY_c3_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_ARMORY_c3_text"/>
-			<weapon name="RANDOM"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <event name="XFTL_REMNANT_UNDER_ATTACK">
 	<text id="event_XFTL_REMNANT_UNDER_ATTACK_text"/>
@@ -317,15 +295,7 @@ FREE COLONIES (XFTL_FEDERATION_REMNANT)
 			<text id="event_XFTL_REMNANT_UNDER_ATTACK_c2_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_drone" lvl="2" hidden="true">
-		<text id="event_XFTL_REMNANT_UNDER_ATTACK_c3_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_UNDER_ATTACK_c3_text"/>
-			<autoReward level="LOW">standard</autoReward>
-			<ship load="XFTL_REMNANT_RAIDER" hostile="true"/>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_REMNANT_RAIDER" auto_blueprint="SHIPS_REBEL">
 	<destroyed>
 		<text id="ship_XFTL_REMNANT_RAIDER_destroyed_text"/>
@@ -372,15 +342,7 @@ THE ANVIL YARDS
 		<text id="event_XFTL_ANVIL_YARD_c4_choice"/>
 		<event load="XFTL_ANVIL_YARD_C4_OUTCOME"/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_ANVIL_YARD_c5_choice"/>
-		<event>
-			<text id="event_XFTL_ANVIL_YARD_c5_text"/>
-			<upgrade amount="2" system="reactor"/>
-			<upgrade amount="1" system="shields"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <eventList name="XFTL_ANVIL_YARD_OUTCOME">
 	<event>
@@ -427,11 +389,11 @@ THE ANVIL YARDS
 <eventList name="XFTL_ANVIL_YARD_C4_OUTCOME">
 	<event>
 		<text id="event_XFTL_ANVIL_YARD_c4_text"/>
-		<damage amount="-15" xftlScale="size"/>
+		<damage amount="-15"/>
 	</event>
 	<event>
 		<text id="event_XFTL_ANVIL_YARD_c4_text"/>
-		<damage amount="-15" xftlScale="size"/>
+		<damage amount="-15"/>
 	</event>
 	<event>
 		<text id="event_XFTL_ANVIL_YARD_OUTCOME_2_text"/>
@@ -489,7 +451,7 @@ THE ANVIL YARDS
 
 <event name="XFTL_ANVIL_DEPOT">
 	<text id="event_XFTL_ANVIL_DEPOT_text"/>
-	<item_modify xftlScale="size">
+	<item_modify>
 		<item type="fuel" min="3" max="6"/>
 		<item type="missiles" min="2" max="5"/>
 		<item type="drones" min="1" max="3"/>
@@ -533,16 +495,6 @@ THE ANVIL YARDS
 		<text id="event_XFTL_ANVIL_SABOTEUR_c3_choice"/>
 		<event>
 			<text id="event_XFTL_ANVIL_SABOTEUR_c3_text"/>
-		</event>
-	</choice>
-	<choice req="teleporter" xftlCount="2" hidden="true">
-		<text id="event_XFTL_ANVIL_SABOTEUR_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ANVIL_SABOTEUR_c4_text"/>
-			<item_modify xftlScale="size">
-				<item type="fuel" min="2" max="4"/>
-			</item_modify>
-			<autoReward level="HIGH">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -653,15 +605,6 @@ These are for ships of every size, to add variety to the new sectors.
 		<text id="event_XFTL_BLOCKADE_SPY_c2_choice"/>
 		<event>
 			<text id="event_XFTL_BLOCKADE_SPY_c2_text"/>
-		</event>
-	</choice>
-	<choice req="teleporter" lvl="4" hidden="true">
-		<text id="event_XFTL_BLOCKADE_SPY_c3_choice"/>
-		<event>
-			<text id="event_XFTL_BLOCKADE_SPY_c3_text"/>
-			<crewMember amount="1" class="human"/>
-			<reveal_map/>
-			<xftlCounter name="XFTL_BLOCKADE_CODES"/>
 		</event>
 	</choice>
 </event>
@@ -865,14 +808,7 @@ These are for ships of every size, to add variety to the new sectors.
 		<text id="event_XFTL_REMNANT_ACADEMY_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="3" hidden="true">
-		<text id="event_XFTL_REMNANT_ACADEMY_c4_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_ACADEMY_c4_text"/>
-			<crewMember amount="1" class="human" all_skills="1"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <eventList name="XFTL_REMNANT_ACADEMY_OUTCOME">
 	<event>
@@ -899,15 +835,7 @@ These are for ships of every size, to add variety to the new sectors.
 		<text id="event_XFTL_REMNANT_COURIER_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_REMNANT_COURIER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_COURIER_c3_text"/>
-			<quest event="XFTL_REMNANT_COURIER_DELIVERY" xftlAhead="true"/>
-			<autoReward level="LOW">stuff</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <!-- One in three, a CONCORD patrol has been listening, and comes for the chip -->
 <eventList name="XFTL_REMNANT_COURIER_OUTCOME">
 	<event>
@@ -943,20 +871,12 @@ These are for ships of every size, to add variety to the new sectors.
 		<text id="event_XFTL_REMNANT_COURIER_DELIVERY_c2_choice"/>
 		<event>
 			<text id="event_XFTL_REMNANT_COURIER_DELIVERY_c2_text"/>
-			<weapon name="RANDOM" xftlCombined="true"/>
-			<weapon name="RANDOM" xftlCombined="true"/>
-			<drone name="RANDOM" xftlCombined="true"/>
+			<weapon name="RANDOM"/>
+			<weapon name="RANDOM"/>
+			<drone name="RANDOM"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="3" hidden="true">
-		<text id="event_XFTL_REMNANT_COURIER_DELIVERY_c3_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_COURIER_DELIVERY_c3_text"/>
-			<xftlCounter name="XFTL_REMNANT_EVACUATION"/>
-			<weapon name="RANDOM" xftlCombined="true"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 
 <!-- THE ANVIL YARDS -->
@@ -1055,17 +975,6 @@ These are for ships of every size, to add variety to the new sectors.
 		<text id="event_XFTL_ANVIL_DRONE_LAB_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="drones" xftlCount="2" hidden="true">
-		<text id="event_XFTL_ANVIL_DRONE_LAB_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ANVIL_DRONE_LAB_c4_text"/>
-			<drone name="RANDOM"/>
-			<item_modify>
-				<item type="drones" min="3" max="5"/>
-			</item_modify>
-			<autoReward level="LOW">scrap_only</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_ANVIL_DRONE_LAB_OUTCOME">
 	<event>
@@ -1091,7 +1000,7 @@ These are for ships of every size, to add variety to the new sectors.
 				<item type="scrap" min="-15" max="-15"/>
 			</item_modify>
 			<crewMember amount="1"/>
-			<damage amount="-5" xftlScale="size"/>
+			<damage amount="-5"/>
 		</event>
 	</choice>
 	<choice>
@@ -1103,7 +1012,7 @@ These are for ships of every size, to add variety to the new sectors.
 		<event>
 			<text id="event_XFTL_ANVIL_CANTEEN_c3_text"/>
 			<crewMember amount="1"/>
-			<damage amount="-8" xftlScale="size"/>
+			<damage amount="-8"/>
 		</event>
 	</choice>
 </event>
@@ -1174,7 +1083,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_REMNANT_PIRATE_RADIO_c1_choice"/>
 		<event>
 			<text id="event_XFTL_REMNANT_PIRATE_RADIO_c1_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="fuel" min="-2" max="-2"/>
 			</item_modify>
 			<reveal_map/>
@@ -1226,14 +1135,6 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_REMNANT_CLINIC_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="medbay" lvl="4" hidden="true">
-		<text id="event_XFTL_REMNANT_CLINIC_c4_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_CLINIC_c4_text"/>
-			<crewMember amount="1"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 </event>
 
 <event name="XFTL_REMNANT_DESERTERS">
@@ -1255,15 +1156,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<text id="event_XFTL_REMNANT_DESERTERS_c3_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_REMNANT_DESERTERS_c4_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_DESERTERS_c4_text"/>
-			<crewMember amount="1"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_REMNANT_DESERTER_SHIP" auto_blueprint="SHIPS_REBEL">
 	<destroyed>
 		<text id="ship_XFTL_REMNANT_DESERTER_SHIP_destroyed_text"/>
@@ -1315,17 +1208,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_REMNANT_JAMMER_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_combined_drone" lvl="2" hidden="true">
-		<text id="event_XFTL_REMNANT_JAMMER_c4_choice"/>
-		<event>
-			<text id="event_XFTL_REMNANT_JAMMER_c4_text"/>
-			<item_modify>
-				<item type="drones" min="2" max="3"/>
-			</item_modify>
-			<autoReward level="HIGH">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 
 
 <!-- THE ANVIL YARDS -->
@@ -1346,10 +1229,10 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_ANVIL_FOUNDRY_c2_choice"/>
 		<event>
 			<text id="event_XFTL_ANVIL_FOUNDRY_c2_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-20" max="-20"/>
 			</item_modify>
-			<damage amount="-12" xftlScale="size"/>
+			<damage amount="-12"/>
 		</event>
 	</choice>
 	<choice>
@@ -1433,14 +1316,6 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<modifyPursuit amount="1"/>
 		</event>
 	</choice>
-	<choice req="hacking" lvl="4" hidden="true">
-		<text id="event_XFTL_ANVIL_PROBE_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ANVIL_PROBE_c4_text"/>
-			<autoReward level="HIGH">standard</autoReward>
-			<reveal_map/>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_ANVIL_PROBE_SHIP" auto_blueprint="SHIPS_AUTO">
 	<destroyed>
@@ -1470,15 +1345,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_ANVIL_DESIGNER_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_ANVIL_DESIGNER_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ANVIL_DESIGNER_c4_text"/>
-			<augment name="RANDOM"/>
-			<upgrade amount="1" system="weapons"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <eventList name="XFTL_ANVIL_DESIGNER_OUTCOME">
 	<event>
@@ -1522,7 +1389,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
     Once the wreck's won, the prototype's systems can be left for CONCORD to
     haul back to the Splicing Bays, which choke on its build patterns
     (XFTL_ANVIL_PROTOTYPE: the Bays start the Mainframe fight broken), or
-    kept. The same three choices follow the fight and the twin weapon's way.
+    kept. The same three choices follow the fight and the weapon's way.
 -->
 <event name="XFTL_ANVIL_PROTOTYPE_WRECK">
 	<text id="event_XFTL_ANVIL_PROTOTYPE_WRECK_text"/>
@@ -1532,36 +1399,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<ship load="XFTL_ANVIL_PROTOTYPE_SALVAGER" hostile="true"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_ANVIL_PROTOTYPE_WRECK_c2_choice"/>
-		<event>
-			<text id="event_XFTL_ANVIL_PROTOTYPE_WRECK_c2_text"/>
-			<choice>
-				<text id="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c1_choice"/>
-				<event>
-					<text id="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c1_text"/>
-					<xftlCounter name="XFTL_ANVIL_PROTOTYPE"/>
-				</event>
-			</choice>
-			<choice>
-				<text id="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c2_choice"/>
-				<event>
-					<text id="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c2_text"/>
-					<augment name="RANDOM"/>
-					<augment name="ENERGY_SHIELD"/>
-				</event>
-			</choice>
-			<choice req="engi" lvl="2" hidden="true">
-				<text id="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c3_choice"/>
-				<event>
-					<text id="event_XFTL_ANVIL_PROTOTYPE_RECORDER_c3_text"/>
-					<xftlCounter name="XFTL_ANVIL_PROTOTYPE"/>
-					<augment name="ENERGY_SHIELD"/>
-				</event>
-			</choice>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_ANVIL_PROTOTYPE_SALVAGER" auto_blueprint="SHIPS_REBEL" xftlAlone="true">
 	<destroyed>
 		<text id="ship_XFTL_ANVIL_PROTOTYPE_SALVAGER_destroyed_text"/>
@@ -1630,27 +1468,18 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_QUIET_GARDEN_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="oxygen" lvl="4" hidden="true">
-		<text id="event_XFTL_QUIET_GARDEN_c3_choice"/>
-		<event>
-			<text id="event_XFTL_QUIET_GARDEN_c3_text"/>
-			<item_modify xftlScale="size">
-				<item type="fuel" min="3" max="5"/>
-			</item_modify>
-		</event>
-	</choice>
 </event>
 
 <eventList name="XFTL_QUIET_GARDEN_OUTCOME">
 	<event>
 		<text id="event_XFTL_QUIET_GARDEN_c1_text"/>
-		<item_modify xftlScale="size">
+		<item_modify>
 			<item type="fuel" min="2" max="3"/>
 		</item_modify>
 	</event>
 	<event>
 		<text id="event_XFTL_QUIET_GARDEN_c1_text"/>
-		<item_modify xftlScale="size">
+		<item_modify>
 			<item type="fuel" min="2" max="3"/>
 		</item_modify>
 	</event>
@@ -1669,7 +1498,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<item_modify>
 				<item type="missiles" min="-3" max="-3"/>
 			</item_modify>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="fuel" min="4" max="5"/>
 			</item_modify>
 		</event>
@@ -1678,7 +1507,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_QUIET_SILENT_TRADER_c2_choice"/>
 		<event>
 			<text id="event_XFTL_QUIET_SILENT_TRADER_c2_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="fuel" min="-3" max="-3"/>
 			</item_modify>
 			<item_modify>
@@ -1694,7 +1523,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_QUIET_SILENT_TRADER_c4_choice"/>
 		<event>
 			<text id="event_XFTL_QUIET_SILENT_TRADER_c4_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="fuel" min="4" max="5"/>
 			</item_modify>
 		</event>
@@ -1753,14 +1582,6 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<text id="event_XFTL_QUIET_PILGRIMS_c2_text"/>
 		</event>
 	</choice>
-	<choice req="shields" xftlCount="2" hidden="true">
-		<text id="event_XFTL_QUIET_PILGRIMS_c3_choice"/>
-		<event>
-			<text id="event_XFTL_QUIET_PILGRIMS_c3_text"/>
-			<crewMember amount="1"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_QUIET_PILGRIM_RAIDER" auto_blueprint="SHIPS_REBEL">
 	<destroyed>
@@ -1809,43 +1630,6 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_QUIET_HERMITAGE_c1_choice"/>
 		<event>
 			<ship load="XFTL_QUIET_HERMIT_CAPTOR" hostile="true"/>
-		</event>
-	</choice>
-	<choice req="hacking" lvl="4" hidden="true">
-		<text id="event_XFTL_QUIET_HERMITAGE_c2_choice"/>
-		<event>
-			<text id="event_XFTL_QUIET_HERMITAGE_c2_text"/>
-			<choice>
-				<text id="event_XFTL_QUIET_HERMITAGE_FREED_c1_choice"/>
-				<event>
-					<text id="event_XFTL_QUIET_HERMITAGE_FREED_c1_text"/>
-					<xftlCounter name="XFTL_QUIET_ILO"/>
-				</event>
-			</choice>
-			<choice>
-				<text id="event_XFTL_QUIET_HERMITAGE_FREED_c2_choice"/>
-				<event>
-					<text id="event_XFTL_QUIET_HERMITAGE_FREED_c2_text"/>
-					<crewMember amount="1" class="energy" all_skills="2"/>
-					<item_modify>
-						<item type="scrap" min="90" max="120"/>
-						<item type="missiles" min="6" max="8"/>
-						<item type="drones" min="5" max="7"/>
-					</item_modify>
-				</event>
-			</choice>
-			<choice req="energy" lvl="3" hidden="true">
-				<text id="event_XFTL_QUIET_HERMITAGE_FREED_c3_choice"/>
-				<event>
-					<text id="event_XFTL_QUIET_HERMITAGE_FREED_c3_text"/>
-					<xftlCounter name="XFTL_QUIET_ILO"/>
-					<item_modify>
-						<item type="scrap" min="90" max="120"/>
-						<item type="missiles" min="6" max="8"/>
-						<item type="drones" min="5" max="7"/>
-					</item_modify>
-				</event>
-			</choice>
 		</event>
 	</choice>
 </event>
@@ -2013,7 +1797,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_MAW_SONG_FIELD_c2_choice"/>
 		<event>
 			<text id="event_XFTL_MAW_SONG_FIELD_c2_text"/>
-			<weapon name="RANDOM" xftlCombined="true"/>
+			<weapon name="RANDOM"/>
 		</event>
 	</choice>
 	<choice req="engi" lvl="2" hidden="true">
@@ -2061,7 +1845,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 	<event>
 		<text id="event_XFTL_MAW_WRECK_SALVAGE_2_text"/>
 		<autoReward level="LOW">stuff</autoReward>
-		<damage amount="3" xftlScale="size"/>
+		<damage amount="3"/>
 	</event>
 </eventList>
 
@@ -2081,12 +1865,12 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 <ship name="XFTL_MAW_DEVOURER" blueprint="XFTL_BOSS_DEVOURER">
 	<destroyed>
 		<text id="ship_XFTL_MAW_DEVOURER_destroyed_text"/>
-		<xftlBossReward tier="1" weapon="XFTL_X2_ION_4" augment="XFTL_HIVE_CORE"/>
+		<xftlBossReward tier="1" weapon="ION_4" augment="XFTL_HIVE_CORE"/>
 		<crewMember amount="1" class="anaerobic"/>
 	</destroyed>
 	<deadCrew>
 		<text id="ship_XFTL_MAW_DEVOURER_deadCrew_text"/>
-		<xftlBossReward tier="1" weapon="XFTL_X2_ION_4" augment="XFTL_HIVE_CORE"/>
+		<xftlBossReward tier="1" weapon="ION_4" augment="XFTL_HIVE_CORE"/>
 		<crewMember amount="1" class="anaerobic"/>
 	</deadCrew>
 </ship>
@@ -2146,13 +1930,6 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_GULLET_FORK_SHARDS_c1_choice"/>
 		<event load="XFTL_GULLET_FORK_SHARDS_OUTCOME"/>
 	</choice>
-	<choice req="shields" xftlCount="2" hidden="true">
-		<text id="event_XFTL_GULLET_FORK_SHARDS_c2_choice"/>
-		<event>
-			<text id="event_XFTL_GULLET_FORK_SHARDS_c2_text"/>
-			<quest event="XFTL_GULLET_FORK_TUNE" xftlAhead="true"/>
-		</event>
-	</choice>
 	<choice req="drones" hidden="true">
 		<text id="event_XFTL_GULLET_FORK_SHARDS_c3_choice"/>
 		<event>
@@ -2197,16 +1974,8 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_GULLET_FORK_TUNE_c2_choice"/>
 		<event>
 			<text id="event_XFTL_GULLET_FORK_TUNE_c2_text"/>
-			<weapon name="RANDOM" xftlCombined="true"/>
+			<weapon name="RANDOM"/>
 			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="mind" lvl="4" hidden="true">
-		<text id="event_XFTL_GULLET_FORK_TUNE_c3_choice"/>
-		<event>
-			<text id="event_XFTL_GULLET_FORK_TUNE_c3_text"/>
-			<xftlCounter name="XFTL_GULLET_FORK"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -2233,21 +2002,14 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_GULLET_PURSUERS_c2_choice"/>
 		<event load="XFTL_GULLET_PURSUERS_LOSE"/>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="3" hidden="true">
-		<text id="event_XFTL_GULLET_PURSUERS_c3_choice"/>
-		<event>
-			<text id="event_XFTL_GULLET_PURSUERS_c3_text"/>
-			<autoReward level="MED">stuff</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_GULLET_PURSUERS_LOSE">
 	<event>
 		<text id="event_XFTL_GULLET_PURSUERS_LOSE_1_text"/>
 	</event>
 	<event>
 		<text id="event_XFTL_GULLET_PURSUERS_LOSE_2_text"/>
-		<damage amount="3" xftlScale="size"/>
+		<damage amount="3"/>
 	</event>
 	<event>
 		<text id="event_XFTL_GULLET_PURSUERS_LOSE_3_text"/>
@@ -2265,14 +2027,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_GULLET_DERELICT_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_combined_drone" lvl="2" hidden="true">
-		<text id="event_XFTL_GULLET_DERELICT_c3_choice"/>
-		<event>
-			<text id="event_XFTL_GULLET_DERELICT_c3_text"/>
-			<autoReward level="HIGH">stuff</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_GULLET_DERELICT_SALVAGE">
 	<event>
 		<text id="event_XFTL_GULLET_DERELICT_SALVAGE_1_text"/>
@@ -2281,7 +2036,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 	<event>
 		<text id="event_XFTL_GULLET_DERELICT_SALVAGE_2_text"/>
 		<autoReward level="MED">stuff</autoReward>
-		<damage amount="4" xftlScale="size"/>
+		<damage amount="4"/>
 	</event>
 </eventList>
 
@@ -2302,14 +2057,6 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<modifyPursuit amount="-1"/>
 		</event>
 	</choice>
-	<choice req="battery" xftlCount="2" hidden="true">
-		<text id="event_XFTL_GULLET_SHELTER_c4_choice"/>
-		<event>
-			<text id="event_XFTL_GULLET_SHELTER_c4_text"/>
-			<reveal_map/>
-			<modifyPursuit amount="-1"/>
-		</event>
-	</choice>
 </event>
 
 <eventList name="XFTL_GULLET_SHELTER_OUTCOME">
@@ -2323,21 +2070,21 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 	</event>
 	<event>
 		<text id="event_XFTL_GULLET_SHELTER_OUTCOME_2_text"/>
-		<damage amount="3" xftlScale="size"/>
+		<damage amount="3"/>
 	</event>
 </eventList>
 <eventList name="XFTL_GULLET_SHELTER_C2_OUTCOME">
 	<event>
 		<text id="event_XFTL_GULLET_SHELTER_c2_text"/>
-		<damage amount="-5" xftlScale="size"/>
+		<damage amount="-5"/>
 	</event>
 	<event>
 		<text id="event_XFTL_GULLET_SHELTER_c2_text"/>
-		<damage amount="-5" xftlScale="size"/>
+		<damage amount="-5"/>
 	</event>
 	<event>
 		<text id="event_XFTL_GULLET_SHELTER_C2_OUTCOME_2_text"/>
-		<damage amount="2" xftlScale="size"/>
+		<damage amount="2"/>
 	</event>
 </eventList>
 
@@ -2357,11 +2104,11 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 <ship name="XFTL_GULLET_STORMBREAKER" blueprint="XFTL_BOSS_STORMBREAKER">
 	<destroyed>
 		<text id="ship_XFTL_GULLET_STORMBREAKER_destroyed_text"/>
-		<xftlBossReward tier="3" weapon="XFTL_X3_LASER_BURST_3" augment="XFTL_RELAY_SHARD"/>
+		<xftlBossReward tier="3" weapon="LASER_BURST_3" augment="XFTL_RELAY_SHARD"/>
 	</destroyed>
 	<deadCrew>
 		<text id="ship_XFTL_GULLET_STORMBREAKER_deadCrew_text"/>
-		<xftlBossReward tier="3" weapon="XFTL_X3_LASER_BURST_3" augment="XFTL_RELAY_SHARD"/>
+		<xftlBossReward tier="3" weapon="LASER_BURST_3" augment="XFTL_RELAY_SHARD"/>
 	</deadCrew>
 </ship>
 
@@ -2418,15 +2165,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 			<quest event="XFTL_BELLY_REST_SCUTTLE" xftlAhead="true"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_drone" lvl="2" hidden="true">
-		<text id="event_XFTL_BELLY_REST_STATION_c3_choice"/>
-		<event>
-			<text id="event_XFTL_BELLY_REST_STATION_c3_text"/>
-			<autoReward level="MED">standard</autoReward>
-			<quest event="XFTL_BELLY_REST_SCUTTLE" xftlAhead="true"/>
-		</event>
-	</choice>
-	<choice>
+		<choice>
 		<text id="event_XFTL_BELLY_REST_STATION_c4_choice"/>
 		<event/>
 	</choice>
@@ -2460,19 +2199,11 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_BELLY_REST_SCUTTLE_c2_choice"/>
 		<event>
 			<text id="event_XFTL_BELLY_REST_SCUTTLE_c2_text"/>
-			<drone name="RANDOM" xftlCombined="true"/>
+			<drone name="RANDOM"/>
 			<augment name="RANDOM"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_BELLY_REST_SCUTTLE_c3_choice"/>
-		<event>
-			<text id="event_XFTL_BELLY_REST_SCUTTLE_c3_text"/>
-			<xftlCounter name="XFTL_BELLY_REST"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <textList name="XFTL_BELLY_EMPTY">
 	<text id="text_XFTL_BELLY_EMPTY_1"/>
@@ -2493,17 +2224,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_BELLY_GRAVEYARD_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_combined_drone" lvl="3" hidden="true">
-		<text id="event_XFTL_BELLY_GRAVEYARD_c3_choice"/>
-		<event>
-			<text id="event_XFTL_BELLY_GRAVEYARD_c3_text"/>
-			<item_modify>
-				<item type="drones" min="2" max="3"/>
-			</item_modify>
-			<autoReward level="HIGH">stuff</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_BELLY_GRAVEYARD_SEARCH">
 	<event>
 		<text id="event_XFTL_BELLY_GRAVEYARD_SEARCH_1_text"/>
@@ -2512,11 +2233,11 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 	<event>
 		<text id="event_XFTL_BELLY_GRAVEYARD_SEARCH_2_text"/>
 		<autoReward level="MED">stuff</autoReward>
-		<damage amount="5" xftlScale="size"/>
+		<damage amount="5"/>
 	</event>
 	<event>
 		<text id="event_XFTL_BELLY_GRAVEYARD_SEARCH_3_text"/>
-		<damage amount="6" xftlScale="size"/>
+		<damage amount="6"/>
 	</event>
 </eventList>
 
@@ -2559,7 +2280,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_BELLY_EYE_c3_choice"/>
 		<event>
 			<text id="event_XFTL_BELLY_EYE_c3_text"/>
-			<damage amount="-6" xftlScale="size"/>
+			<damage amount="-6"/>
 			<reveal_map/>
 		</event>
 	</choice>
@@ -2568,15 +2289,15 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 <eventList name="XFTL_BELLY_EYE_OUTCOME">
 	<event>
 		<text id="event_XFTL_BELLY_EYE_c1_text"/>
-		<damage amount="-6" xftlScale="size"/>
+		<damage amount="-6"/>
 	</event>
 	<event>
 		<text id="event_XFTL_BELLY_EYE_c1_text"/>
-		<damage amount="-6" xftlScale="size"/>
+		<damage amount="-6"/>
 	</event>
 	<event>
 		<text id="event_XFTL_BELLY_EYE_OUTCOME_2_text"/>
-		<damage amount="3" xftlScale="size"/>
+		<damage amount="3"/>
 	</event>
 </eventList>
 <eventList name="XFTL_BELLY_EYE_C2_OUTCOME">
@@ -2590,7 +2311,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 	</event>
 	<event>
 		<text id="event_XFTL_BELLY_EYE_C2_OUTCOME_2_text"/>
-		<damage amount="4" xftlScale="size"/>
+		<damage amount="4"/>
 	</event>
 </eventList>
 
@@ -2610,11 +2331,11 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 <ship name="XFTL_BELLY_OSSUARY" blueprint="XFTL_BOSS_OSSUARY">
 	<destroyed>
 		<text id="ship_XFTL_BELLY_OSSUARY_destroyed_text"/>
-		<xftlBossReward tier="4" weapon="XFTL_X3_BEAM_2" augment="XFTL_OSSUARY_SCHEMATICS"/>
+		<xftlBossReward tier="4" weapon="BEAM_2" augment="XFTL_OSSUARY_SCHEMATICS"/>
 	</destroyed>
 	<deadCrew>
 		<text id="ship_XFTL_BELLY_OSSUARY_deadCrew_text"/>
-		<xftlBossReward tier="4" weapon="XFTL_X3_BEAM_2" augment="XFTL_OSSUARY_SCHEMATICS"/>
+		<xftlBossReward tier="4" weapon="BEAM_2" augment="XFTL_OSSUARY_SCHEMATICS"/>
 	</deadCrew>
 </ship>
 
@@ -2628,7 +2349,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<text id="event_XFTL_MAW_HAVEN_c2_choice"/>
 		<event>
 			<text id="event_XFTL_MAW_HAVEN_c2_text"/>
-			<damage amount="-4" xftlScale="size"/>
+			<damage amount="-4"/>
 			<item_modify>
 				<item type="scrap" min="-10" max="-10"/>
 			</item_modify>
@@ -2639,7 +2360,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 		<event>
 			<text id="event_XFTL_MAW_HAVEN_c3_text"/>
 			<reveal_map/>
-			<damage amount="-4" xftlScale="size"/>
+			<damage amount="-4"/>
 		</event>
 	</choice>
 </event>
@@ -2655,7 +2376,7 @@ has its quest once, at the beacon given to it in sector_data.xml.append.
 	</event>
 	<event>
 		<text id="event_XFTL_MAW_HAVEN_OUTCOME_2_text"/>
-		<damage amount="3" xftlScale="size"/>
+		<damage amount="3"/>
 	</event>
 </eventList>
 
@@ -2774,14 +2495,6 @@ so it stays mostly FTL, until the Blockade Line explains them.
 			<autoReward level="LOW">scrap_only</autoReward>
 		</event>
 	</choice>
-	<choice req="medbay" lvl="4" hidden="true">
-		<text id="event_XFTL_OMEN_DESERTER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_OMEN_DESERTER_c3_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
 </event>
 
 <eventList name="XFTL_OMEN_DESERTER_OUTCOME">
@@ -2854,15 +2567,7 @@ so it stays mostly FTL, until the Blockade Line explains them.
 			<text id="event_XFTL_OMEN_WORRIED_CAPTAIN_c1_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_OMEN_WORRIED_CAPTAIN_c2_choice"/>
-		<event>
-			<text id="event_XFTL_OMEN_WORRIED_CAPTAIN_c2_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="LOW">stuff</autoReward>
-		</event>
-	</choice>
-	<choice>
+		<choice>
 		<text id="event_XFTL_OMEN_WORRIED_CAPTAIN_c3_choice"/>
 		<event>
 			<text id="event_XFTL_OMEN_WORRIED_CAPTAIN_c3_text"/>
@@ -2888,14 +2593,6 @@ so it stays mostly FTL, until the Blockade Line explains them.
 	<choice>
 		<text id="event_XFTL_OMEN_LISTENING_POST_c3_choice"/>
 		<event/>
-	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_OMEN_LISTENING_POST_c4_choice"/>
-		<event>
-			<text id="event_XFTL_OMEN_LISTENING_POST_c4_text"/>
-			<reveal_map/>
-			<autoReward level="MED">scrap_only</autoReward>
-		</event>
 	</choice>
 </event>
 
@@ -2969,14 +2666,7 @@ One in each of act 2's vanilla sectors (see sector_data.xml.append).
 			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_CHORUS_BROADCAST_c4_choice"/>
-		<event>
-			<text id="event_XFTL_CHORUS_BROADCAST_c4_text"/>
-			<autoReward level="HIGH">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <event name="XFTL_CHORUS_JOINED">
 	<text id="event_XFTL_CHORUS_JOINED_text"/>
@@ -2998,15 +2688,7 @@ One in each of act 2's vanilla sectors (see sector_data.xml.append).
 			<text id="event_XFTL_CHORUS_ENGI_SPLIT_c2_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_CHORUS_ENGI_SPLIT_c3_choice"/>
-		<event>
-			<text id="event_XFTL_CHORUS_ENGI_SPLIT_c3_text"/>
-			<crewMember amount="1" class="engi"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_CHORUS_NETWORKED_ENGI" auto_blueprint="SHIPS_CIRCLE">
 	<destroyed>
 		<text id="ship_XFTL_CHORUS_NETWORKED_ENGI_destroyed_text"/>
@@ -3071,15 +2753,7 @@ One in each of act 2's vanilla sectors (see sector_data.xml.append).
 			<text id="event_XFTL_CHORUS_LOYALISTS_c2_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_CHORUS_LOYALISTS_c3_choice"/>
-		<event>
-			<text id="event_XFTL_CHORUS_LOYALISTS_c3_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_CHORUS_CONCORD_HUNTER" auto_blueprint="SHIPS_AUTO">
 	<destroyed>
 		<text id="ship_XFTL_CHORUS_CONCORD_HUNTER_destroyed_text"/>
@@ -3171,14 +2845,7 @@ place in act 2.
 			<store/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_QUIET_REFUGEES_c3_choice"/>
-		<event>
-			<text id="event_XFTL_QUIET_REFUGEES_c3_text"/>
-			<crewMember amount="2"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <eventList name="XFTL_QUIET_REFUGEES_OUTCOME">
 	<event>
@@ -3219,14 +2886,6 @@ place in act 2.
 		<text id="event_XFTL_QUIET_HUMMING_GUEST_c4_choice"/>
 		<event/>
 	</choice>
-	<choice req="mind" lvl="4" hidden="true">
-		<text id="event_XFTL_QUIET_HUMMING_GUEST_c5_choice"/>
-		<event>
-			<text id="event_XFTL_QUIET_HUMMING_GUEST_c5_text"/>
-			<crewMember amount="1" class="human" engines="2" repair="2"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_QUIET_HUMMING_GUEST_OUTCOME">
 	<event>
@@ -3245,20 +2904,20 @@ place in act 2.
 		<text id="event_XFTL_QUIET_HAND_DOCK_c1_choice"/>
 		<event>
 			<text id="event_XFTL_QUIET_HAND_DOCK_c1_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-10" max="-10"/>
 			</item_modify>
-			<damage amount="-8" xftlScale="size"/>
+			<damage amount="-8"/>
 		</event>
 	</choice>
 	<choice>
 		<text id="event_XFTL_QUIET_HAND_DOCK_c2_choice"/>
 		<event>
 			<text id="event_XFTL_QUIET_HAND_DOCK_c2_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-30" max="-30"/>
 			</item_modify>
-			<damage amount="-30" xftlScale="size"/>
+			<damage amount="-30"/>
 			<modifyPursuit amount="1"/>
 		</event>
 	</choice>
@@ -3270,10 +2929,10 @@ place in act 2.
 		<text id="event_XFTL_QUIET_HAND_DOCK_c4_choice"/>
 		<event>
 			<text id="event_XFTL_QUIET_HAND_DOCK_c4_text"/>
-			<item_modify xftlScale="size">
+			<item_modify>
 				<item type="scrap" min="-15" max="-15"/>
 			</item_modify>
-			<damage amount="-30" xftlScale="size"/>
+			<damage amount="-30"/>
 		</event>
 	</choice>
 </event>
@@ -3404,14 +3063,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<text id="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c2_text"/>
 		</event>
 	</choice>
-	<choice req="mind" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_SPLICING_TENDER_c3_text"/>
-			<crewMember amount="1"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_HYBRIDSEC_SPLICING_TENDER" auto_blueprint="XFTL_HYBRID_SECTOR_SHIPS">
 	<destroyed>
@@ -3441,13 +3092,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<text id="event_XFTL_HYBRIDSEC_CONVOY_c2_text"/>
 		</event>
 	</choice>
-	<choice req="cloaking" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_CONVOY_c3_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_CONVOY_c3_text"/>
-			<autoReward level="MED">stuff</autoReward>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_HYBRIDSEC_CONVOY" auto_blueprint="XFTL_HYBRID_SECTOR_SHIPS">
 	<destroyed>
@@ -3474,13 +3118,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RECRUITER_c2_text"/>
 			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="mind" lvl="4" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RECRUITER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RECRUITER_c3_text"/>
-			<autoReward level="HIGH">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -3546,7 +3183,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<text id="event_XFTL_HYBRIDSEC_CLINIC_c4_choice"/>
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_CLINIC_c4_text"/>
-			<damage amount="-8" xftlScale="size"/>
+			<damage amount="-8"/>
 			<autoReward level="MED">stuff</autoReward>
 		</event>
 	</choice>
@@ -3555,11 +3192,11 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 <eventList name="XFTL_HYBRIDSEC_CLINIC_OUTCOME">
 	<event>
 		<text id="event_XFTL_HYBRIDSEC_CLINIC_c1_text"/>
-		<damage amount="-8" xftlScale="size"/>
+		<damage amount="-8"/>
 	</event>
 	<event>
 		<text id="event_XFTL_HYBRIDSEC_CLINIC_c1_text"/>
-		<damage amount="-8" xftlScale="size"/>
+		<damage amount="-8"/>
 	</event>
 	<event>
 		<text id="event_XFTL_HYBRIDSEC_CLINIC_OUTCOME_2_text"/>
@@ -3673,14 +3310,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<text id="event_XFTL_HYBRIDSEC_SEPARATED_c2_choice"/>
 		<event load="XFTL_HYBRIDSEC_SEPARATED_OUTCOME"/>
 	</choice>
-	<choice req="medbay" lvl="4" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_SEPARATED_c3_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_SEPARATED_c3_text"/>
-			<crewMember amount="1"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
 </event>
 
 <eventList name="XFTL_HYBRIDSEC_SEPARATED_OUTCOME">
@@ -3715,13 +3344,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<text id="event_XFTL_HYBRIDSEC_CENSUS_c3_choice"/>
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_CENSUS_c3_text"/>
-		</event>
-	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_CENSUS_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_CENSUS_c4_text"/>
-			<autoReward level="HIGH">stuff</autoReward>
 		</event>
 	</choice>
 </event>
@@ -3849,15 +3471,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<text id="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_c4_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="HIGH">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_HYBRIDSEC_REBEL_HOLDOUTS_SHIP" auto_blueprint="SHIPS_REBEL" xftlNoHybrid="true">
 	<destroyed>
 		<text id="ship_XFTL_HYBRIDSEC_REBEL_HOLDOUTS_SHIP_destroyed_text"/>
@@ -4041,14 +3655,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<text id="event_XFTL_HYBRIDSEC_MANTIS_PREY_c3_choice"/>
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_MANTIS_PREY_c3_text"/>
-		</event>
-	</choice>
-	<choice req="teleporter" lvl="4" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_MANTIS_PREY_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_MANTIS_PREY_c4_text"/>
-			<crewMember amount="1" class="mantis"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -4543,16 +4149,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<text id="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c3_text"/>
 		</event>
 	</choice>
-	<choice req="teleporter" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_LANIUS_HOLLOW_c4_text"/>
-			<item_modify>
-				<item type="drones" min="2" max="3"/>
-			</item_modify>
-			<autoReward level="HIGH">stuff</autoReward>
-		</event>
-	</choice>
 </event>
 
 <!-- CRYSTAL: the old song CONCORD can't parse, the ones it joined anyway, and their ruins -->
@@ -4753,7 +4349,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_ENGI_UNPLUGGED_c2_text"/>
 			<crewMember amount="1" class="engi"/>
-			<damage amount="-5" xftlScale="size"/>
+			<damage amount="-5"/>
 		</event>
 	</choice>
 	<choice>
@@ -4770,7 +4366,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<item_modify>
 				<item type="drones" min="2" max="3"/>
 			</item_modify>
-			<damage amount="-10" xftlScale="size"/>
+			<damage amount="-10"/>
 		</event>
 	</choice>
 </event>
@@ -4778,11 +4374,11 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 <eventList name="XFTL_HYBRIDSEC_ENGI_UNPLUGGED_OUTCOME">
 	<event>
 		<text id="event_XFTL_HYBRIDSEC_ENGI_UNPLUGGED_c1_text"/>
-		<damage amount="-8" xftlScale="size"/>
+		<damage amount="-8"/>
 	</event>
 	<event>
 		<text id="event_XFTL_HYBRIDSEC_ENGI_UNPLUGGED_c1_text"/>
-		<damage amount="-8" xftlScale="size"/>
+		<damage amount="-8"/>
 	</event>
 	<event>
 		<text id="event_XFTL_HYBRIDSEC_ENGI_UNPLUGGED_OUTCOME_2_text"/>
@@ -4828,15 +4424,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<ship load="XFTL_HYBRIDSEC_ENGI_QUARANTINE_SHIP" hostile="true"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_ENGI_QUARANTINE_c4_text"/>
-			<crewMember amount="1" class="engi"/>
-			<autoReward level="HIGH">stuff</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <ship name="XFTL_HYBRIDSEC_ENGI_QUARANTINE_SHIP" auto_blueprint="SHIPS_CIRCLE" xftlNoHybrid="true">
 	<destroyed>
 		<text id="ship_XFTL_HYBRIDSEC_ENGI_QUARANTINE_SHIP_destroyed_text"/>
@@ -4944,14 +4532,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<autoReward level="HIGH">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="mind" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c3_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_c3_text"/>
-			<crewMember amount="1" class="energy"/>
-			<autoReward level="HIGH">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_HYBRIDSEC_ZOLTAN_APOLOGY_SHIP" auto_blueprint="XFTL_HYBRID_SECTOR_SHIPS">
 	<destroyed>
@@ -5045,20 +4625,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 	<text id="event_XFTL_START_REBEL_MINIBOSS_text"/>
 </event>
 
-<!--
-    The refuelling station's fuel (and its price) is for the player's ship's
-    size (xftlScale), as a bigger ship takes more fuel a jump: twice as much
-    for the Chonkestrel. Its choices say so (text_events.xml.append).
--->
-<mod:findName type="event" name="REFUEL_STATION">
-	<mod:findLike type="choice" limit="-1">
-		<mod:findLike type="event">
-			<mod:findLike type="item_modify">
-				<mod:setAttributes xftlScale="size"/>
-			</mod:findLike>
-		</mod:findLike>
-	</mod:findLike>
-</mod:findName>
 
 <!--
     A hybrid sector's CONCORD relay, the quest its start event marks (see
@@ -5095,14 +4661,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RELAY_c3_text"/>
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
-		</event>
-	</choice>
-	<choice req="hacking" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_c5_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_c5_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 	<choice>
@@ -5946,15 +5504,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_REBEL_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_REBEL_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="hacking" hidden="true">
+		<choice req="hacking" hidden="true">
 		<text id="event_XFTL_HYBRIDSEC_RELAY_REBEL_c5_choice"/>
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RELAY_REBEL_c5_text"/>
@@ -6002,15 +5552,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="cloaking" hidden="true">
+		<choice req="cloaking" hidden="true">
 		<text id="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c5_choice"/>
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RELAY_MANTIS_c5_text"/>
@@ -6066,15 +5608,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_ROCK_c5_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_ROCK_c5_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice>
+		<choice>
 		<text id="event_XFTL_HYBRIDSEC_RELAY_ROCK_c6_choice"/>
 		<event/>
 	</choice>
@@ -6114,14 +5648,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RELAY_SLUG_c3_text"/>
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
-		</event>
-	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_SLUG_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_SLUG_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 	<choice>
@@ -6166,14 +5692,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
 		</event>
 	</choice>
-	<choice req="teleporter" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 	<choice>
 		<text id="event_XFTL_HYBRIDSEC_RELAY_LANIUS_c5_choice"/>
 		<event/>
@@ -6216,15 +5734,7 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="3" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="CRYSTAL_SHARDS" hidden="true">
+		<choice req="CRYSTAL_SHARDS" hidden="true">
 		<text id="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c5_choice"/>
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RELAY_CRYSTAL_c5_text"/>
@@ -6273,14 +5783,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
 		</event>
 	</choice>
-	<choice req="drones" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_ENGI_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_ENGI_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 	<choice>
 		<text id="event_XFTL_HYBRIDSEC_RELAY_ENGI_c5_choice"/>
 		<event/>
@@ -6320,14 +5822,6 @@ ships CONCORD hasn't joined are xftlNoHybrid.
 		<event>
 			<text id="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c3_text"/>
 			<xftlCounter name="XFTL_CONCORD_CODES"/>
-		</event>
-	</choice>
-	<choice req="battery" xftlCount="2" hidden="true">
-		<text id="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c4_choice"/>
-		<event>
-			<text id="event_XFTL_HYBRIDSEC_RELAY_ZOLTAN_c4_text"/>
-			<xftlCounter name="XFTL_CONCORD_CODES"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 	<choice req="mind" hidden="true">
@@ -6940,17 +6434,7 @@ WILD SPACE
 			</item_modify>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_MISSILE_IN_LOVE_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_MISSILE_IN_LOVE_c3_text"/>
-			<item_modify>
-				<item type="missiles" min="-1" max="-1"/>
-			</item_modify>
-			<upgrade amount="1" system="reactor"/>
-		</event>
-	</choice>
-</event>
+	</event>
 
 <event name="XFTL_WILD_MANTIS_PHILOSOPHER">
 	<text id="event_XFTL_WILD_MANTIS_PHILOSOPHER_text"/>
@@ -7199,16 +6683,6 @@ WILD SPACE
 			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="shields" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_HICCUPING_BLACK_HOLE_c5_text"/>
-			<autoReward level="MED">standard</autoReward>
-			<item_modify>
-				<item type="missiles" min="2" max="3"/>
-			</item_modify>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_WILD_HICCUPING_BLACK_HOLE_OUTCOME">
 	<event>
@@ -7378,16 +6852,6 @@ WILD SPACE
 			<text id="event_XFTL_WILD_ENGI_POLITE_DRONE_c2_text"/>
 		</event>
 	</choice>
-	<choice req="drones" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_ENGI_POLITE_DRONE_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_ENGI_POLITE_DRONE_c3_text"/>
-			<damage amount="-6"/>
-			<item_modify>
-				<item type="drones" min="3" max="3"/>
-			</item_modify>
-		</event>
-	</choice>
 	<choice req="engi" hidden="true">
 		<text id="event_XFTL_WILD_ENGI_POLITE_DRONE_c4_choice"/>
 		<event>
@@ -7537,17 +7001,7 @@ WILD SPACE
 			<text id="event_XFTL_WILD_ENGI_DRONE_WEDDING_c2_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_ENGI_DRONE_WEDDING_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_ENGI_DRONE_WEDDING_c3_text"/>
-			<item_modify>
-				<item type="drones" min="2" max="2"/>
-			</item_modify>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_ENGI_DRONE_WEDDING_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_ENGI_DRONE_WEDDING_OUTCOME_1_text"/>
@@ -7682,14 +7136,6 @@ WILD SPACE
 			<text id="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c2_text"/>
 		</event>
 	</choice>
-	<choice req="shields" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c3_text"/>
-			<upgrade amount="1" system="reactor"/>
-			<damage amount="-4"/>
-		</event>
-	</choice>
 	<choice req="energy" hidden="true">
 		<text id="event_XFTL_WILD_ZOLTAN_LONELY_SHIELD_c4_choice"/>
 		<event>
@@ -7821,14 +7267,6 @@ WILD SPACE
 			<text id="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c2_text"/>
 		</event>
 	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c3_text"/>
-			<reveal_map/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 	<choice req="crystal" hidden="true">
 		<text id="event_XFTL_WILD_CRYSTAL_SLOW_COURIER_c4_choice"/>
 		<event>
@@ -7864,13 +7302,6 @@ WILD SPACE
 		<text id="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c2_choice"/>
 		<event>
 			<text id="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c2_text"/>
-		</event>
-	</choice>
-	<choice req="hacking" lvl="4" hidden="true">
-		<text id="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CRYSTAL_FORGOTTEN_PASSWORD_c3_text"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 	<choice req="crystal" hidden="true">
@@ -8071,13 +7502,6 @@ WILD SPACE
 			<damage amount="-4"/>
 		</event>
 	</choice>
-	<choice req="medbay" lvl="4" hidden="true">
-		<text id="event_XFTL_WILD_SLUG_SENTIENT_GEL_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_SLUG_SENTIENT_GEL_c4_text"/>
-			<crewMember amount="1" class="slug"/>
-		</event>
-	</choice>
 	<choice req="slug" hidden="true">
 		<text id="event_XFTL_WILD_SLUG_SENTIENT_GEL_c5_choice"/>
 		<event>
@@ -8123,20 +7547,6 @@ WILD SPACE
 		<text id="event_XFTL_WILD_SLUG_SOLD_BEACON_c3_choice"/>
 		<event>
 			<text id="event_XFTL_WILD_SLUG_SOLD_BEACON_c3_text"/>
-		</event>
-	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_SLUG_SOLD_BEACON_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_SLUG_SOLD_BEACON_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="mind" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_SLUG_SOLD_BEACON_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_SLUG_SOLD_BEACON_c5_text"/>
-			<autoReward level="MED">scrap_only</autoReward>
 		</event>
 	</choice>
 </event>
@@ -8359,15 +7769,7 @@ WILD SPACE
 		<text id="event_XFTL_WILD_MANTIS_MOON_HUNT_c3_choice"/>
 		<event/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_MANTIS_MOON_HUNT_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_MANTIS_MOON_HUNT_c4_text"/>
-			<reveal_map/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="mantis" hidden="true">
+		<choice req="mantis" hidden="true">
 		<text id="event_XFTL_WILD_MANTIS_MOON_HUNT_c5_choice"/>
 		<event>
 			<text id="event_XFTL_WILD_MANTIS_MOON_HUNT_c5_text"/>
@@ -8423,13 +7825,6 @@ WILD SPACE
 		<event>
 			<text id="event_XFTL_WILD_PIRATE_TREASURE_MAP_c3_text"/>
 			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_PIRATE_TREASURE_MAP_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_PIRATE_TREASURE_MAP_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -8573,15 +7968,7 @@ WILD SPACE
 		<text id="event_XFTL_WILD_PIRATE_UNION_c2_choice"/>
 		<event load="XFTL_WILD_PIRATE_UNION_C2_OUTCOME"/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_PIRATE_UNION_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_PIRATE_UNION_c3_text"/>
-			<crewMember amount="1" class="human"/>
-			<reveal_map/>
-		</event>
-	</choice>
-	<choice req="human" hidden="true">
+		<choice req="human" hidden="true">
 		<text id="event_XFTL_WILD_PIRATE_UNION_c4_choice"/>
 		<event>
 			<text id="event_XFTL_WILD_PIRATE_UNION_c4_text"/>
@@ -8727,7 +8114,7 @@ WILD SPACE
 		<text id="event_XFTL_WILD_ROCK_LAVA_SPA_c3_choice"/>
 		<event>
 			<text id="event_XFTL_WILD_ROCK_LAVA_SPA_c3_text"/>
-			<damage amount="-5" xftlScale="size"/>
+			<damage amount="-5"/>
 		</event>
 	</choice>
 	<choice req="FIRE_EXTINGUISHERS" hidden="true">
@@ -8744,7 +8131,7 @@ WILD SPACE
 		<item_modify>
 			<item type="scrap" min="-15" max="-15"/>
 		</item_modify>
-		<damage amount="-8" xftlScale="size"/>
+		<damage amount="-8"/>
 	</event>
 	<event>
 		<text id="event_XFTL_WILD_ROCK_LAVA_SPA_OUTCOME_2_text"/>
@@ -8888,14 +8275,6 @@ WILD SPACE
 		<event>
 			<text id="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c3_text"/>
 			<crewMember amount="1" class="anaerobic"/>
-		</event>
-	</choice>
-	<choice req="battery" lvl="4" hidden="true">
-		<text id="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_LANIUS_REACTOR_VIGIL_c4_text"/>
-			<reveal_map/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 	<choice req="engi" hidden="true">
@@ -9136,14 +8515,6 @@ WILD SPACE
 			<modifyPursuit amount="1"/>
 		</event>
 	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_REBEL_MISDELIVERED_ORDERS_c4_text"/>
-			<reveal_map/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_WILD_REBEL_MISDELIVERED_ORDERS_OUTCOME">
 	<event>
@@ -9189,14 +8560,6 @@ WILD SPACE
 			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="clonebay" lvl="4" hidden="true">
-		<text id="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_REBEL_CLONE_COMMITTEE_c5_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_WILD_REBEL_CLONE_COMMITTEE_OUTCOME">
 	<event>
@@ -9236,16 +8599,6 @@ WILD SPACE
 		<event>
 			<text id="event_XFTL_WILD_REBEL_PATRIOT_STAR_c4_text"/>
 			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="shields" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_REBEL_PATRIOT_STAR_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_REBEL_PATRIOT_STAR_c5_text"/>
-			<item_modify>
-				<item type="fuel" min="2" max="3"/>
-			</item_modify>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -9293,13 +8646,6 @@ WILD SPACE
 			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="hacking" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CIVILIAN_SHIP_WEDDING_c5_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_WILD_CIVILIAN_SHIP_WEDDING_OUTCOME">
 	<event>
@@ -9330,14 +8676,7 @@ WILD SPACE
 			<text id="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c2_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_c3_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_CIVILIAN_OLD_GUIDEBOOK_OUTCOME_1_text"/>
@@ -9389,13 +8728,6 @@ WILD SPACE
 		<event>
 			<text id="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c4_text"/>
 			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
-	<choice req="oxygen" lvl="4" hidden="true">
-		<text id="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CIVILIAN_POTATO_UNION_c5_text"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
 </event>
@@ -9617,14 +8949,6 @@ WILD SPACE
 			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="cloaking" xftlCount="2" hidden="true">
-		<text id="event_XFTL_WILD_NEBULA_SHY_FOG_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_NEBULA_SHY_FOG_c4_text"/>
-			<modifyPursuit amount="-1"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_WILD_NEBULA_SHY_FOG_OUTCOME">
 	<event>
@@ -9643,7 +8967,7 @@ WILD SPACE
 
 <!-- Wild Space: the Chorus's wild events, for act 2's hybrid sectors and the
      campaign's sectors, where CONCORD's hum has joined the galaxy into one
-     mind. All act 2, so a twin weapon can be a blue option here. -->
+     mind. -->
 
 <eventList name="XFTL_WILD_STRANGE_CHORUS">
 	<event load="XFTL_WILD_CHORUS_WRONG_NOTE"/>
@@ -9683,15 +9007,7 @@ WILD SPACE
 			<crewMember amount="1" class="human"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_WRONG_NOTE_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_WRONG_NOTE_c4_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_CHORUS_WRONG_NOTE_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_CHORUS_WRONG_NOTE_OUTCOME_1_text"/>
@@ -9726,14 +9042,7 @@ WILD SPACE
 			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_CHORUS_FORGOTTEN_HALF_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_CHORUS_FORGOTTEN_HALF_OUTCOME_1_text"/>
@@ -9943,15 +9252,7 @@ WILD SPACE
 			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_LONELY_RELAY_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_LONELY_RELAY_c5_text"/>
-			<reveal_map/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_CHORUS_LONELY_RELAY_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_CHORUS_LONELY_RELAY_OUTCOME_1_text"/>
@@ -9991,15 +9292,7 @@ WILD SPACE
 			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_c5_text"/>
-			<crewMember amount="1" class="human"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_CHORUS_HUM_ON_HOLIDAY_OUTCOME_1_text"/>
@@ -10090,21 +9383,7 @@ WILD SPACE
 			<text id="event_XFTL_WILD_CHORUS_DIVORCE_c2_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_DIVORCE_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_DIVORCE_c3_text"/>
-			<autoReward level="MED">standard</autoReward>
 		</event>
-	</choice>
-	<choice req="xftl_combined_weapon" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_DIVORCE_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_DIVORCE_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
-</event>
 <eventList name="XFTL_WILD_CHORUS_DIVORCE_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_CHORUS_DIVORCE_OUTCOME_1_text"/>
@@ -10217,15 +9496,7 @@ WILD SPACE
 		<text id="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c2_choice"/>
 		<event load="XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_SABOTAGE_OUTCOME"/>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c3_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c3_text"/>
-			<autoReward level="MED">standard</autoReward>
-			<xftlMercenary ship="PIRATE"/>
-		</event>
-	</choice>
-	<choice req="energy" hidden="true">
+		<choice req="energy" hidden="true">
 		<text id="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c4_choice"/>
 		<event>
 			<text id="event_XFTL_WILD_CHORUS_BATTLE_OF_BANDS_STAGE_c4_text"/>
@@ -10325,17 +9596,7 @@ WILD SPACE
 			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_BEACON_KEEPER_BUOY_c5_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_BEACON_KEEPER_BUOY_c5_text"/>
-			<autoReward level="MED">standard</autoReward>
-			<item_modify>
-				<item type="fuel" min="2" max="2"/>
-			</item_modify>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_BEACON_KEEPER_BUOY_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_BEACON_KEEPER_BUOY_OUTCOME_1_text"/>
@@ -10371,15 +9632,7 @@ WILD SPACE
 			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c4_choice"/>
-		<event>
-			<text id="event_XFTL_WILD_LOST_PARCEL_DELIVERY_c4_text"/>
-			<weapon name="RANDOM"/>
-			<autoReward level="LOW">standard</autoReward>
-		</event>
-	</choice>
-</event>
+	</event>
 <eventList name="XFTL_WILD_LOST_PARCEL_DELIVERY_OUTCOME">
 	<event>
 		<text id="event_XFTL_WILD_LOST_PARCEL_DELIVERY_OUTCOME_1_text"/>

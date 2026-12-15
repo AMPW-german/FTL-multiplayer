@@ -26,15 +26,9 @@ class StoreProfileTest {
         assertEquals(profiles.map { it.sections.last * it.itemsPerSection.last }.sortedDescending(),
             profiles.map { it.sections.last * it.itemsPerSection.last })
         assertEquals(profiles.map { it.resources }.sortedDescending(), profiles.map { it.resources })
-        // But more double weapons (though the odd one even in a civilian
-        // store), and better crew
-        assertTrue(StoreProfile.CIVILIAN.doubleChance(0f) > 0f)
-        assertTrue(profiles.zipWithNext().all { (a, b) -> a.doubleChance(0.5f) < b.doubleChance(0.5f) })
+        // But better crew
         assertTrue(profiles.zipWithNext().all { (a, b) ->
             a.crewMaxSkills * 2 + a.crewPartialSkills < b.crewMaxSkills * 2 + b.crewPartialSkills
         })
-        // and more triple weapons, rare outside the most dangerous ones
-        assertTrue(profiles.zipWithNext().all { (a, b) -> a.tripleChance < b.tripleChance })
-        assertTrue(StoreProfile.HOSTILE.tripleChance < 0.05f)
     }
 }

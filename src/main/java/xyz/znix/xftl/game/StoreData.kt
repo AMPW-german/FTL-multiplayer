@@ -11,7 +11,6 @@ import xyz.znix.xftl.crew.Skill
 import xyz.znix.xftl.crew.SkillLevel
 import xyz.znix.xftl.rollChance
 import xyz.znix.xftl.savegame.SaveUtil
-import xyz.znix.xftl.sector.SectorType
 import xyz.znix.xftl.systems.*
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
@@ -62,20 +61,18 @@ class StoreData {
 
     /**
      * Fill the store, as a store in a sector with [profile] is (see
-     * doc/game/stores.md), [progress] through the game (0 to 1), in a
-     * [sector] that may have its own chances of double and triple weapons.
+     * doc/game/stores.md), [progress] through the game (0 to 1).
      */
     fun generateRandomContents(
         game: InGameState, rand: Random,
         profile: StoreProfile = StoreProfile.CIVILIAN, progress: Float = 0f,
-        sector: SectorType? = null, fleetSize: Int = 1,
+        fleetSize: Int = 1,
     ) {
         require(fleetSize in 1..3)
         // See the original XFTL's doc/stores for generation details.
         // Stores are bigger than in vanilla, so they have more resources too
-        // (and the more dangerous sectors' have less). Later on, the double
-        // and triple weapons use up more missiles, so there are more of
-        // them: twice as many by the end of the game. A bigger ship, which
+        // (and the more dangerous sectors' have less). Later on there are
+        // more missiles: twice as many by the end of the game. A bigger ship, which
         // takes more fuel a jump, finds as many jumps' worth of fuel.
         val scale = ITEMS_PER_SECTION / VANILLA_ITEMS_PER_SECTION * profile.resources
         fun resource(range: IntRange, factor: Float = 1f) = (range.random(rand) * scale * factor).roundToInt()
@@ -130,26 +127,19 @@ class StoreData {
         if (systems.any { it?.info == Drones.INFO })
             freeDrone = pickFreeDrone(game, rand)
 
-        // The weapons, double and triple ones more often in the more
-        // dangerous sectors, and further into the game (see WeaponSizes)
+        // The weapons and drones
         if (sections.contains(Section.WEAPONS)) {
             weapons += fillOffersForFleet(
                 game.lootPool.getManyRandom(
-                    AbstractWeaponBlueprint::class.java, rand, itemsPerSection,
-                    sector?.storeDoubleChance ?: profile.doubleChance(progress),
-                    sector?.storeTripleChance ?: profile.tripleChance, profile.rareBias
+                    AbstractWeaponBlueprint::class.java, rand, itemsPerSection, profile.rareBias
                 ),
                 itemsPerSection, fleetSize,
             )
         }
-        // The drones, double and triple as often as the weapons (see
-        // DroneSizes)
         if (sections.contains(Section.DRONES)) {
             drones += fillOffersForFleet(
                 game.lootPool.getManyRandom(
-                    DroneBlueprint::class.java, rand, itemsPerSection,
-                    sector?.storeDoubleChance ?: profile.doubleChance(progress),
-                    sector?.storeTripleChance ?: profile.tripleChance, profile.rareBias
+                    DroneBlueprint::class.java, rand, itemsPerSection, profile.rareBias
                 ),
                 itemsPerSection, fleetSize,
             )
@@ -241,13 +231,13 @@ class StoreData {
     }
 
     // A common drone (rarity 1 or 2, such as Combat I or Defense I) to come
-    // free with the drones system: one the player hasn't got yet (as a
-    // single, twin or triple), if there is one, so a ship with several
-    // drones systems doesn't end up with the same drone each time.
+    // free with the drones system: one the player hasn't got yet, if there is
+    // one, so a ship with several drones systems doesn't end up with the same
+    // drone each time.
     private fun pickFreeDrone(game: InGameState, rand: Random): DroneBlueprint? {
         val ship = game.player
         val owned = (ship.droneSystems.flatMap { system -> system.drones.mapNotNull { it?.type } } +
-                ship.cargoBlueprints.filterIsInstance<DroneBlueprint>()).map { it.baseName }.toSet()
+                ship.cargoBlueprints.filterIsInstance<DroneBlueprint>()).map { it.name }.toSet()
 
         val common = game.blueprintManager.blueprints.values.filterIsInstance<DroneBlueprint>()
             .filter { (it.rarity ?: 0) in FREE_DRONE_RARITIES }

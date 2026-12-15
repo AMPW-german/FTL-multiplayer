@@ -56,12 +56,12 @@ class BossQuestsTest {
                 assertTrue("$step -> $next", marks.all { it.questAhead })
             }
 
-            // The last weakens the boss, or gives a prize: a twin or triple
-            // weapon or drone
+            // The last weakens the boss, or gives a prize: a random weapon
+            // or drone
             val last = reachable(events[steps.last()]).filterIsInstance<Event>()
             assertNotNull(sector, last.firstOrNull { (counter to 1) in it.counterChanges })
             assertNotNull(sector, last.firstOrNull { reward ->
-                reward.counterChanges.isEmpty() && reward.blueprintRewards.any { "combined" in it }
+                reward.counterChanges.isEmpty() && reward.blueprintRewards.any { it == "xftl_rand_weapon" || it == "xftl_rand_drone" }
             })
         }
     }

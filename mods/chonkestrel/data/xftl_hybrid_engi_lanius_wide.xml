@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla circle_scout.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_ENGI_LANIUS, 7 columns wider at column 1.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_ENGI_LANIUS, 4 columns wider at column 1.
 -->
 <FTL>
-<img x="-70" y="-47" w="665" h="306"/>
+<img x="-70" y="-47" w="560" h="306"/>
 <offsets>
 	<cloak x="19" y="15"/>
 </offsets>
 <weaponMounts>
 	<mount x="95" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="534" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="443" y="32" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="556" y="138" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="186" y="44" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="268" y="44" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="429" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="338" y="32" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="451" y="138" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="151" y="44" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="198" y="44" rotate="false" mirror="true" slide="up" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -22,13 +22,13 @@
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>54</x>
-		<y>8</y>
+		<y>1</y>
 	</gib1>
 	<gib2>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>332</x>
+		<x>280</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>332</x>
+		<x>280</x>
 		<y>153</y>
 	</gib4>
 </explosion>

@@ -5,8 +5,8 @@ the three hazardous sectors, and CONCORD's Mainframe at the end of the game.
 The four sector bosses are in the game (`ColossalBoss`, see
 [How it's made](#how-its-made)); the Mainframe is [put off](#the-mainframe).
 
-They're all **size 3**: bigger than the Chonkestrel (size 2), so they're the
-only fights where the player is the smaller ship. They're thick, packed with
+They're all **size 3**, dwarfing the player's cruiser, so they're the only
+fights where the player is the smaller ship. They're thick, packed with
 weapons and crew, and each one belongs to its place in the story (see
 [story.md](story.md) and [lore.md](lore.md)).
 
@@ -35,11 +35,8 @@ ship of its role would have, as its size says), two or three shields systems,
 and systems upgraded past vanilla's (six-bar cloaking, hacking, mind control
 and so on, see the six-bar systems in [stores.md](stores.md)).
 
-**Packed.** As many weapons as the Chonkestrel can carry (eight) or more,
-every one of them a twin or a triple (see [weapon-sizes.md](weapon-sizes.md)),
-more of them triples the stronger the boss (2, 4, 8 and 12 of them), in
-three to five weapons systems, each with no more weapons than its eight
-power runs,
+**Packed.** Eight weapons or more, spread across three to five weapons
+systems, each with no more weapons than its eight power runs,
 two or three drones systems, and fourteen to forty crew, so boarding them is
 a battle of its own. Its rooms are big (3x3, 3x4, 4x4 and so on, as well
 as vanilla's own), so it has room for them all without dozens of small
@@ -66,9 +63,7 @@ but with that many it's a long boarding fight.
 **Art.** The bosses are made from vanilla's art, as the long, wide and hybrid
 ships are: a vanilla hull stretched both ways (by `tools/ship_variants.py`,
 taught a size 3 shape), or spliced from two (`tools/hybrid_ships.py`), with
-their rooms laid out to match, and the walls between their big empty rooms
-opened up into passages for the bulwarks (`tools/wide_passages.py`, see
-[ship-shapes.md](ship-shapes.md)).
+their rooms laid out to match.
 
 ### Where they are
 
@@ -178,19 +173,14 @@ it; anything that doesn't fit the ship goes to the overflow, see
 | Fuel | 6 | 8 | 10 | 12 |
 | Missiles | 6 | 8 | 10 | 12 |
 | Drone parts | 4 | 6 | 8 | 10 |
-| Weapons | 1 twin | 2 twin | 1 triple, 1 twin | 2 triple |
+| Weapons | 1 | 2 | 2 | 2 |
 | Drones | 1 | 1 | 1 | 2 |
 | Rare augments | 1 | 1 | 1 | 2 |
 | Its own augment | yes | yes | yes | yes |
 
-- **Scrap, fuel, missiles and drone parts** are for a size 2 ship, and
-  scale with the player's ship size as the events' rewards do
-  (`xftlScale="size"`, which multiplies by the size): half of it for a
-  size 1 ship.
 - **Weapons:** the first is always the boss's signature weapon (listed
-  with each boss), and the rest are random twin or triple versions of the
-  stronger vanilla weapons (the top half by price, see
-  [weapon-sizes.md](weapon-sizes.md)), the higher the tier, the stronger.
+  with each boss), and the rest are random vanilla weapons from the
+  stronger half by price, the higher the tier, the stronger.
 - **Drones:** a random drone blueprint, from the rarer ones (rarity 3 and up:
   Combat II, Beam, Defence II, Anti-personnel, Hull Repair, Shield).
 - **Rare augments:** a random augment of rarity 3 and up (vanilla has
@@ -214,7 +204,7 @@ whose comms still hum, which the Lanius won't go near.
 |---|---|
 | Hull | 90, and it heals (see below) |
 | Shields | one system, 3 layers, and a Zoltan shield |
-| Weapons | 8 (2 triples): ion weapons, breach and ion bombs, salvaged lasers and missiles |
+| Weapons | 8: ion weapons, breach and ion bombs, salvaged lasers and missiles |
 | Drones | anti-ship and defence drones, salvaged from wrecks |
 | Crew | 14 Lanius |
 | Systems | no oxygen system (the Lanius don't breathe), 4-bar hacking, a teleporter, mind control |
@@ -231,7 +221,7 @@ player's rooms as they go.
 they don't breathe: the Lanius' own crew don't, Rockmen hold out longer,
 and the Oxygen Masks augment helps. Its fires never burn.
 
-**Signature weapon:** a Twin Ion Blast II.
+**Signature weapon:** an Ion Blast II.
 
 **Its own augment:** the hive-core: one asteroid in four that hits the
 player's ship repairs a point of hull instead. And a Lanius crew member
@@ -243,7 +233,7 @@ that sings, and where the Rebel long ship the Lanius won't touch is. Its
 comms core (the second beacon, a fight or a blue option to get it out)
 can be sown through the Devourer's feeding ground at the third
 (`XFTL_MAW_SONG`): it won't eat asteroids, and starts with a fifth of its
-hull gone (`ColossalBoss.isWeakened`). Or the core's kept: a twin or triple
+hull gone (`ColossalBoss.isWeakened`). Or the core's kept for a strong
 weapon. (Two Engi can split it, for both.)
 
 The hunting bosses' quests (the Maw's, the Gullet's and the Belly's) are
@@ -264,7 +254,7 @@ the same voice. Beating it is the reveal (`XFTL_BLOCKADE_REVEAL`).
 |---|---|
 | Hull | 120 |
 | Shields | two systems, 3 layers each |
-| Weapons | 10 (4 triples): heavy and burst lasers, a twin Breach missile, ion bombs |
+| Weapons | 10: heavy and burst lasers, a Breach missile, ion bombs |
 | Drones | two systems: defence drones, and a pair of combat drones |
 | Crew | 24, all human (Rebel officers), linked: they act as one |
 | Systems | 3-bar cloaking, 3-bar hacking, 2-bar teleporter, two engines |
@@ -281,14 +271,14 @@ skill counts as full) and repair a little faster. Kill a third of them, and
 the link breaks: the rest are stunned for a few seconds, and fight as
 ordinary crew.
 
-**Signature weapon:** a Twin Heavy Laser II.
+**Signature weapon:** a Heavy Laser II.
 
 **Its own augment:** the Vigilance's command codes: Rebel automated ships in
 act 2 hesitate (their weapons charge 20% slower). And the reveal.
 
 **The Blockade Line's spy.** A Federation agent inside the blockade
 (`XFTL_BLOCKADE_SPY`) has its patrol codes, and needs picking up at another
-beacon (or straight away, by a teleporter of level 4). They include the
+beacon. They include the
 frequencies of the Vigilance's Zoltan shields (`XFTL_BLOCKADE_CODES`): it
 starts its fight without them (`ColossalBoss.isWeakened`). The agent joins
 the crew, and the codes reveal the sector's map.
@@ -306,7 +296,7 @@ at the way out.
 |---|---|
 | Hull | 160 |
 | Shields | two systems, 4 layers each, and Reverse Ion Field |
-| Weapons | 12 (8 triples): ion weapons (it hunts by stripping shields), triple burst and heavy lasers, a twin hull laser, bombs |
+| Weapons | 12: ion weapons (it hunts by stripping shields), burst and heavy lasers, a hull laser, bombs |
 | Drones | two systems: ion intruders and defence drones |
 | Crew | 40: 30 Mantis and 10 Rockmen, linked |
 | Systems | 4-bar mind control (the Chorus Relay), 4-bar cloaking, two teleporters, two medbays |
@@ -330,7 +320,7 @@ seconds after while it works,
 keeping twelve aboard to crew it. With forty of them, the player's crew
 fight wave after wave, until the second teleporter's broken.
 
-**Signature weapon:** a Triple Burst Laser II.
+**Signature weapon:** a Burst Laser II.
 
 **Its own augment:** a shard of its relay: the player's crew can't be mind
 controlled for the first 10 seconds of a fight.
@@ -341,8 +331,8 @@ the Stormbreaker's relay, which broke apart in the storm. Its shards are in
 the storm's heart (the second beacon); whole again, at the third, it can be
 sounded at the Stormbreaker (`XFTL_GULLET_FORK`): its relay starts broken,
 its crew stunned and unlinked until it's repaired, and the storm doesn't
-charge its ion weapons. Or it's kept: a twin or triple weapon, and some
-spares. (A mind control of level 4 sounds it, and gets a supply drop too.)
+charge its ion weapons. Or it's kept for a strong weapon and some
+spares.
 
 ## The Ossuary
 
@@ -358,7 +348,7 @@ the fight.
 |---|---|
 | Hull | 200 |
 | Shields | three systems, 3 layers each, and four Zoltan shields |
-| Weapons | 12 (all triples): beams (the Halberd, fire, anti-bio and hull), heavy and burst lasers, Artemis missiles, bombs |
+| Weapons | 12: beams (the Halberd, fire, anti-bio and hull), heavy and burst lasers, Artemis missiles, bombs |
 | Drones | three systems, eight drones: combat (Mark II and beam), shield drones (they refill its super shield) and defence, two boarding drones, and inside, anti-personnel and repair drones |
 | Crew | 30, of every race, spliced |
 | Systems | 4-bar teleporter, 4-bar hacking, three drones systems (the first is the slipway) |
@@ -369,7 +359,7 @@ wrecks: while it works, the Ossuary never has fewer than ten drone parts,
 so it relaunches every drone the player shoots down. Breaking it stops
 that until it's repaired.
 
-**Signature weapon:** a Triple Halberd Beam.
+**Signature weapon:** a Halberd Beam.
 
 **Its own augment:** its schematics: a destroyed enemy ship's drones are
 salvaged as drone parts (one for each drone it had).
@@ -379,8 +369,8 @@ wants the wrecks the Ossuary digs up sunk into the remnant's core, with
 the scuttling codes from his old station (the second beacon, where its
 salvage drones are). At the third, scuttling the graveyard
 (`XFTL_BELLY_REST`) leaves the slipway nothing to rebuild its drones from,
-for the whole fight; or the codes open his vault: a twin or triple drone
-and an augment. (A big ship tows the best wreck clear first, for both.)
+for the whole fight; or the codes open his vault: a rare drone
+and an augment.
 
 ## The Mainframe
 
@@ -406,11 +396,11 @@ The numbers here are a start, to be tuned in playtests (the automatic
 playtest can fight them with `XFTL_DEBUG`'s fight commands). A boss
 should be the hardest fight of its sector, but not a wall:
 
-- At the Devourer (sector 5-7), the Chonkestrel has about 3-5 weapons and
-  one or two shields systems. It should take about a minute and a half, and
+- At the Devourer (sector 5-7), the player has about 3-5 weapons and
+  one shields system. It should take about a minute and a half, and
   15-25 hull off the player.
-- At the Vigilance, the Chonkestrel has about 4-6 weapons, two shields
-  systems at 2-3 layers, and 60-70 hull. It should take about a minute and
+- At the Vigilance, the player has about 4-6 weapons, a shields
+  system at 2-3 layers, and 30 hull. It should take about a minute and
   a half to two minutes, and 20-30 hull off the player.
 - The Stormbreaker and the Ossuary are for players who chose the harder
   road, each a step up from the one before; about two to three minutes.

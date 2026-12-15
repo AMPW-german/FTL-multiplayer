@@ -112,7 +112,7 @@ with nobody left to argue with it.
 
 <event name="XFTL_CAPITAL_DEPOT" unique="false">
 	<text id="event_XFTL_CAPITAL_DEPOT_text"/>
-	<item_modify xftlScale="size">
+	<item_modify>
 		<item type="fuel" min="3" max="5"/>
 	</item_modify>
 </event>
@@ -198,7 +198,7 @@ with nobody left to argue with it.
 		<text id="event_XFTL_CAPITAL_ADMIRAL_c2_choice"/>
 		<event>
 			<text id="event_XFTL_CAPITAL_ADMIRAL_c2_text"/>
-			<damage amount="-6" xftlScale="size"/>
+			<damage amount="-6"/>
 		</event>
 	</choice>
 </event>

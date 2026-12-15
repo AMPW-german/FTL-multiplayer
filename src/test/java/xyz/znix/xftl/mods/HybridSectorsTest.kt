@@ -84,20 +84,20 @@ class HybridSectorsTest {
             assertTrue(variant, relayVariant.choices.any { (it.event as? Event)?.loadShipName == "XFTL_HYBRIDSEC_RELAY_GUARD" })
             // and blue options, each giving one code
             val blues = relayVariant.choices.filter { it.req != null }
-            assertTrue(variant, blues.size >= 2)
+            assertTrue(variant, blues.size >= 1)
             for (choice in blues)
                 assertEquals(variant, codesOne, (choice.event as Event).counterChanges)
         }
 
         // Every way of taking the relay gives one code: beating its guard,
-        // or the blue options (hacking, an Engi, or two hacking systems)
+        // or the blue options (hacking or an Engi)
         val relay = events["XFTL_HYBRIDSEC_RELAY"] as Event
         val guard = events.getShip("XFTL_HYBRIDSEC_RELAY_GUARD")
         val codes = listOf("XFTL_CONCORD_CODES" to 1)
         assertEquals(codes, (guard.destroyed as Event).counterChanges)
         assertEquals(codes, (guard.deadCrew as Event).counterChanges)
         val blue = relay.choices.filter { it.req != null }
-        assertEquals(3, blue.size)
+        assertEquals(2, blue.size)
         for (choice in blue)
             assertEquals(codes, (choice.event as Event).counterChanges)
         assertNotNull(translator.getOrNull("xftl_counter_XFTL_CONCORD_CODES"))
@@ -166,7 +166,7 @@ class HybridSectorsTest {
                     assertTrue(sector.type.name, column > midpoint)
                     assertEquals(sector.type.name, GameMap.SectorClass.HOSTILE, sector.sectorClass)
                     // (this loads its events, so they all exist)
-                    assertTrue(map.eventsFor(sector, 2).isNotEmpty())
+                    assertTrue(map.eventsFor(sector).isNotEmpty())
                     seen += sector.type.name
                 }
             }
@@ -183,7 +183,7 @@ class HybridSectorsTest {
             val name = sector.type.name
             assertEquals(name, "XFTL_HYBRIDSEC_START_${first}_$second", sector.type.startEventName)
 
-            val counts = map.eventsFor(sector, 2).associate { it.name to it.count }
+            val counts = map.eventsFor(sector).associate { it.name to it.count }
             // The hybrid sectors' own events, with both races' pools
             for (own in listOf("HOSTILE", "COMMON", "NOTHING", first, second))
                 assertTrue("$name: $own", ("XFTL_HYBRIDSEC_$own" in counts))

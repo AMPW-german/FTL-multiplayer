@@ -12,14 +12,11 @@ import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.sector.EventManager
 import xyz.znix.xftl.sector.IEvent
 import xyz.znix.xftl.sector.SectorType
-import xyz.znix.xftl.drones.AntiPersonnelDrone
 import xyz.znix.xftl.systems.*
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.LaserBlueprint
 import xyz.znix.xftl.weapons.MissileBlueprint
-import xyz.znix.xftl.weapons.WeaponSizes
-import xyz.znix.xftl.weapons.DroneSizes
 import java.nio.ByteBuffer
 import java.util.*
 import kotlin.math.max
@@ -337,14 +334,6 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
             }
         }
 
-        // Some weapons are double or triple ones (see WeaponSizes), more
-        // further in and on bigger ships; triple ones only in the most
-        // dangerous sectors, at most a couple on each ship
-        val epicSector = sys.currentBeacon.sector.type.hazards.let {
-            it == SectorType.HazardLevel.CATASTROPHIC || it == SectorType.HazardLevel.APOCALYPTIC
-        }
-        var triplesLeft = if (epicSector) WeaponSizes.EPIC_MAX_TRIPLES else 0
-
         // Ships with several weapons systems (such as the bigger versions of
         // the vanilla ships) fill each one's own slots, with its own power.
         // The under-construction flagship and zoltan peace envoy don't have any weapons.
@@ -414,18 +403,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
                 break
             }
 
-            // A double or triple weapon (see WeaponSizes) may need more
-            // power than's left, so the weapons system's upgraded for it, as
-            // far as it can be
-            val picked = suitable.random(rand)
-            val headroom = weaponSystem.blueprint.maxPower - weaponSystem.energyLevels
-            val weapon = WeaponSizes.enemyWeapon(
-                sys.blueprintManager, picked, remainingPower + headroom, ship.type.shape, effectiveSector,
-                triplesLeft > 0, rand
-            )
-            if (weapon.combinedCount >= 3)
-                triplesLeft--
-            addWeaponPower(ship, weaponSystem, weapon.power - remainingPower)
+            val weapon = suitable.random(rand)
 
             val (doesHullDamage, isLaserStyle) = getWeaponFlags(weapon)
             if (doesHullDamage)
@@ -436,20 +414,10 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
             ship.hardpoints[freeSlot].weapon = weapon.buildInstance(ship)
         }
 
-        // A long or wide ship, from a quarter of the way through the game,
-        // always has at least one double weapon: if it hasn't, the first of
-        // its single ones that can be (with the power for it) is made double
-        if (ship.type.shape != ShipShape.NORMAL &&
-            WeaponSizes.progress(effectiveSector) >= WeaponSizes.BIG_SHIP_DOUBLE_FROM &&
-            ship.hardpoints.none { it.weapon?.type?.isCombined == true }
-        ) {
-            makeOneWeaponDouble(sys, ship)
-        }
-
         // The drones the blueprint says the ship always has, spread over its
         // drones systems, with more power for them if they need it (up to
         // each system's most: any that don't fit are left out)
-        for ((index, name) in withBulwarks(ship, ship.type.requiredDrones).withIndex()) {
+        for ((index, name) in ship.type.requiredDrones.withIndex()) {
             val systems = ship.droneSystems
             if (systems.isEmpty())
                 break
@@ -473,10 +441,8 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         addBoardingDrone(sys, ship, sector, rand)
 
         // Ships with several drones systems fill each one, with different
-        // drones where they can. Some are double or triple ones, as the
-        // weapons are (see DroneSizes).
+        // drones where they can.
         val dronesList = parseDronesList(elem)
-        var droneTriplesLeft = if (epicSector) WeaponSizes.EPIC_MAX_TRIPLES else 0
         for (drones in ship.droneSystems) while (true) {
 
             val dronePower = drones.drones.sumOf { it?.type?.power ?: 0 }
@@ -535,24 +501,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
                 drone = fallback.random(rand)
             }
 
-            // A double or triple one may need more power than's left, so
-            // the drones system's upgraded for it, as far as it can be
-            val headroom = drones.blueprint.maxPower - drones.energyLevels
-            var sized = DroneSizes.enemyDrone(
-                sys.blueprintManager, drone, remainingPower + headroom, ship.type.shape, effectiveSector,
-                droneTriplesLeft > 0, rand
-            )
-            // (an anti-personnel one's a bulwark, which needs a room big
-            // enough for it, see AntiPersonnelDrone)
-            val fits = sized.type != DroneBlueprint.DroneType.BATTLE ||
-                    AntiPersonnelDrone.bulwarkFits(ship, sized.combinedCount)
-            if (!fits)
-                sized = drone
-            if (sized.combinedCount >= 3)
-                droneTriplesLeft--
-            addDronePower(ship, drones, sized.power - remainingPower)
-
-            drones.drones[drones.drones.indexOfFirst { it == null }] = Drones.DroneInfo(sized, null)
+            drones.drones[drones.drones.indexOfFirst { it == null }] = Drones.DroneInfo(drone, null)
             ship.cargoUpdated()
         }
 
@@ -595,13 +544,14 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         ship.crewAI.initialCrewCount = ship.crew.size
         ship.escapeHealth = 0
         ship.surrenderHealth = 0
-        // (the Mainframe's drones are already the sizes it wants, singles
-        // among them, see tools/boss_ships.py)
-        ship.colossal?.takeIf { it.kind.mainframePhase == 0 }?.let { combineBossDrones(sys, ship, it.kind.tier) }
+        ensureDroneParts(ship)
         ship.colossal?.lineUpBoarders()
         ship.colossal?.fightStarted()
         return ship
     }
+
+    /** How far through the game [sector] is (vanilla's sector number, 0 to 7), from 0 to 1. */
+    private fun progress(sector: Int): Float = (sector / 7f).coerceIn(0f, 1f)
 
     /**
      * Give a ship [multiplier] times as many crew as it has, for boarding a
@@ -616,7 +566,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
      * lists have them, but among so many others they hardly ever turn up.
      */
     private fun addBoardingDrone(sys: InGameState, ship: Ship, sector: Int, rand: Random) {
-        val progress = WeaponSizes.progress(sector)
+        val progress = progress(sector)
         val chance = BOARDING_DRONE_CHANCE_START + (BOARDING_DRONE_CHANCE_END - BOARDING_DRONE_CHANCE_START) * progress
         if (rand.nextFloat() >= chance)
             return
@@ -668,29 +618,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         // In vanilla it's only the flagship and under-construction flagship
         // that lack a maximum power, and the former is not handled by the ship generator.
         // If this is missing, use the system's maximum power.
-        var maxPower = system.configuration.spec.aiMaxPower ?: system.blueprint.maxPower
-        // A cloaking system that could go as far as vanilla's (three bars)
-        // can go as far as the mod lets it (see Cloaking.durationFor), so
-        // the enemies' cloaks get longer further in, as the player's can;
-        // a ship whose cloaking is held to less stays as it is
-        // (and the same for hacking, mind control and the backup battery)
-        val vanillaMax = when (system) {
-            is Cloaking -> Cloaking.VANILLA_MAX_POWER
-            is Hacking -> Hacking.VANILLA_MAX_POWER
-            is MindControl -> MindControl.VANILLA_MAX_POWER
-            is BackupBattery -> BackupBattery.VANILLA_MAX_POWER
-            is Medbay -> Medbay.VANILLA_MAX_POWER
-            is Clonebay -> Clonebay.VANILLA_MAX_POWER
-            is Oxygen -> Oxygen.VANILLA_MAX_POWER
-            is Teleporter -> Teleporter.VANILLA_MAX_POWER
-            else -> null
-        }
-        if (vanillaMax != null && maxPower >= vanillaMax)
-            maxPower = system.blueprint.maxPower
-        // The artillery goes past vanilla's four bars only for the player
-        // (see Artillery.COOLDOWN_FACTORS): the enemies' stay as fast as vanilla's
-        if (system is Artillery)
-            maxPower = maxPower.coerceAtMost(Artillery.VANILLA_MAX_POWER)
+        val maxPower = system.configuration.spec.aiMaxPower ?: system.blueprint.maxPower
 
         // Lerp between the min and max power
         val numSectors = 8
@@ -751,45 +679,15 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
     }
 
     /**
-     * Give [weapons] (and the ship's reactor) [amount] more power, if it's
-     * more than none, for a weapon that needs it (up to the system's most).
-     */
-    /**
-     * A hybrid's control drones (see doc/game/hybrid-ships.md), [names],
-     * with some of its anti-personnel drones made into bulwarks (see
-     * doc/game/drone-sizes.md): one twin on a long hybrid, a triple and a
-     * twin on a wide one, and another twin on an Engi one, each in place of
-     * as many single ones as it's worth, if it has a room big enough. The
-     * bulwarks come first, so they get the drone slots.
-     */
-    private fun withBulwarks(ship: Ship, names: List<String>): List<String> {
-        val sizes = when (ship.type.shape) {
-            ShipShape.LONG -> listOf(2)
-            ShipShape.WIDE -> listOf(3, 2)
-            else -> emptyList()
-        } + if ("_ENGI" in ship.type.name) listOf(2) else emptyList()
-
-        val result = names.toMutableList()
-        var bulwarks = 0
-        for (size in sizes) {
-            if (result.count { it == CONTROL_DRONE } < size || !AntiPersonnelDrone.bulwarkFits(ship, size))
-                continue
-            repeat(size) { result.remove(CONTROL_DRONE) }
-            result.add(bulwarks++, DroneSizes.nameFor(CONTROL_DRONE, size))
-        }
-        return result
-    }
-
-    /**
      * From [LATE_DOORS_FROM] of the way through the game (see
-     * WeaponSizes.progress), a ship with room for a doors system always has
+     * [progress]), a ship with room for a doors system always has
      * one, at least at level 2, which locks out boarders and their drones
      * (they have to break the doors down, see Door.isLockedFor), and at
      * level 3 from [LATE_DOORS_LEVEL_3_FROM], as far as the system goes.
      * It's a subsystem, so it takes no reactor power.
      */
     private fun lateDoors(ship: Ship, effectiveSector: Int) {
-        val progress = WeaponSizes.progress(effectiveSector)
+        val progress = progress(effectiveSector)
         if (progress < LATE_DOORS_FROM)
             return
         if (ship.doorsSystem == null) {
@@ -802,87 +700,13 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
     }
 
     /**
-     * Give [drones] (and the ship's reactor) [amount] more power, if it's
-     * more than none, for a drone that needs it (up to the system's most).
-     */
-    private fun addDronePower(ship: Ship, drones: Drones, amount: Int) {
-        val added = amount.coerceAtMost(drones.blueprint.maxPower - drones.energyLevels)
-        if (added <= 0)
-            return
-        drones.energyLevels += added
-        ship.purchasedReactorPower += added
-    }
-
-    /**
      * Make sure [ship] has the drone parts to launch its drones a couple of
-     * times: one for each copy of each (see DroneSizes).
+     * times.
      */
     private fun ensureDroneParts(ship: Ship) {
-        val copies = ship.droneSystems.sumOf { system -> system.drones.sumOf { it?.type?.combinedCount ?: 0 } }
-        if (ship.dronesCount < copies * 2)
-            ship.dronesCount = copies * 2
-    }
-
-    /**
-     * Make a size 3 boss's drones twins and triples, as its weapons are (see
-     * DroneSizes.bossTriples): its first ones triples, as many as its [tier]
-     * has, and the rest twins, each with the power for it, as far as its
-     * drones system can be upgraded (or else the next size down).
-     */
-    private fun combineBossDrones(sys: InGameState, ship: Ship, tier: Int) {
-        var triples = DroneSizes.bossTriples(tier)
-        for (drones in ship.droneSystems) {
-            for ((index, info) in drones.drones.withIndex()) {
-                val single = info?.type ?: continue
-                if (single.isCombined)
-                    continue
-                for (size in if (triples > 0) listOf(3, 2) else listOf(2)) {
-                    val sized = DroneSizes.combined(sys.blueprintManager, single, size) ?: continue
-                    val used = drones.drones.sumOf { it?.type?.power ?: 0 }
-                    val needed = used - single.power + sized.power - drones.energyLevels
-                    if (needed > drones.blueprint.maxPower - drones.energyLevels)
-                        continue
-                    addDronePower(ship, drones, needed)
-                    drones.drones[index] = Drones.DroneInfo(sized, null)
-                    if (size == 3)
-                        triples--
-                    break
-                }
-            }
-        }
-        ship.cargoUpdated()
-        ensureDroneParts(ship)
-    }
-
-    private fun addWeaponPower(ship: Ship, weapons: Weapons, amount: Int) {
-        val added = amount.coerceAtMost(weapons.blueprint.maxPower - weapons.energyLevels)
-        if (added <= 0)
-            return
-        weapons.energyLevels += added
-        ship.purchasedReactorPower += added
-    }
-
-    /**
-     * Swap the first of [ship]'s single weapons that has a double version
-     * (see WeaponSizes), whose weapons system can have the power for it, for
-     * that double one.
-     */
-    private fun makeOneWeaponDouble(sys: InGameState, ship: Ship) {
-        for (weapons in ship.weaponSystems) {
-            for (index in weapons.hardpointIndices) {
-                val single = ship.hardpoints.getOrNull(index)?.weapon?.type ?: continue
-                if (single.isCombined)
-                    continue
-                val double = WeaponSizes.combined(sys.blueprintManager, single, 2) ?: continue
-                val used = weapons.hardpointIndices.sumOf { ship.hardpoints.getOrNull(it)?.weapon?.type?.power ?: 0 }
-                val needed = used - single.power + double.power - weapons.energyLevels
-                if (needed > weapons.blueprint.maxPower - weapons.energyLevels)
-                    continue
-                addWeaponPower(ship, weapons, needed)
-                ship.hardpoints[index].weapon = double.buildInstance(ship)
-                return
-            }
-        }
+        val count = ship.droneSystems.sumOf { system -> system.drones.count { it != null } }
+        if (ship.dronesCount < count * 2)
+            ship.dronesCount = count * 2
     }
 
     private fun getWeaponFlags(weapon: AbstractWeaponBlueprint): Pair<Boolean, Boolean> {
@@ -966,10 +790,6 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         const val BOARDING_DRONE_CHANCE_END = 0.3f
         private const val ION_INTRUDER_NAME = "BOARDER_ION"
 
-        // The hybrids' control anti-personnel drone, some of which become
-        // bulwarks (see withBulwarks)
-        private const val CONTROL_DRONE = "BATTLE"
-
         /**
          * In a hybrid sector, how likely an enemy ship that can be a hybrid
          * is to be one of the sector's pair's hybrids, and to be the ship
@@ -1026,7 +846,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         const val VARIANT_CLOAKING_CHANCE = 50
 
         /**
-         * How far through the game (see WeaponSizes.progress) the ships
+         * How far through the game the ships
          * always have a doors system, locked against boarders (see
          * lateDoors), and from when it's at level 3.
          */

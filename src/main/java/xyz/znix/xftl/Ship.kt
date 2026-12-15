@@ -185,6 +185,7 @@ class Ship(
     val floorImage: Image? = type.floorImage?.let { sys.getImg(it) }
     val hullImage: Image = type.hullImage.firstNotNullOf { sys.getImgIfExists(it) }
     val cloakImage: Image? = type.cloakImage?.let { sys.getImg(it) }
+    private val jumpGlareImage: Image? = sys.getImgIfExists("img/effects/glowing_star.png")
     val gibs: List<ShipGib.Instance>
 
     val shieldImage: Image = sys.getImg(type.shieldImage)
@@ -277,6 +278,16 @@ class Ship(
     // How far through charging the FTL drive, 1=fully charged.
     // These only apply to the player, enemies use a fixed timer.
     var ftlChargeProgress: Float = 0f
+
+    /**
+     * How far the retail jump animation has progressed, or null when the
+     * ship isn't jumping. This is presentation-only; the beacon transition is
+     * owned by InGameState or the co-op server.
+     */
+    var jumpAnimationProgress: Float? = null
+
+    /** Whether [jumpAnimationProgress] is running backwards as the ship arrives. */
+    var jumpAnimationArriving: Boolean = false
     var coopFtlReadyOverride: Boolean? = null
     var coopCanChargeFtlOverride: Boolean? = null
     var coopFleetMember = false
@@ -296,7 +307,7 @@ class Ship(
                     && !piloting!!.isHackActive
         }
 
-    val maxReactorPower: Int get() = 100
+    val maxReactorPower: Int get() = 25
 
 
     // The raw amount of reactor power purchased by the player
@@ -553,8 +564,7 @@ class Ship(
 
     /**
      * All the ship's cloaking systems, in the order they're listed in the
-     * blueprint. Ships have one at most, apart from the Chonkravais (see
-     * doc/game/race-ships.md), which can cloak with its second while its
+     * blueprint. A ship with several can cloak with its second while its
      * first is cooling down.
      */
     var cloakingSystems: List<Cloaking> = emptyList()
@@ -813,27 +823,6 @@ class Ship(
             }
         }
 
-        // The layout's wide doors: the doors along each made one (see
-        // Door.group). One that doesn't match its doors (they aren't
-        // all there, or don't all join the same two rooms) is left as they are.
-        if (customised == null) {
-            for (wide in type.wideDoors) {
-                val group = (0 until wide.size).map { i ->
-                    val at = if (wide.isVertical) ConstPoint(wide.pos.x, wide.pos.y + i) else ConstPoint(wide.pos.x + i, wide.pos.y)
-                    doors.firstOrNull { it.isVertical == wide.isVertical && it.position == at && !it.isAirlock }
-                }
-                val found = group.filterNotNull()
-                // (whichever way round each names them)
-                val joins = found.map { setOf(it.left, it.right) }
-                if (found.size != wide.size || joins.distinct().size != 1) {
-                    println("[WARN] Ignoring wide door at ${wide.pos.x},${wide.pos.y} on ${type.name}: its doors don't match")
-                    continue
-                }
-                for (door in found)
-                    door.group = found
-            }
-        }
-
         for (room in rooms) {
             val roomDoors =
                 doors.stream().filter { d -> d.left == room || d.right == room }.collect(Collectors.toList())
@@ -990,8 +979,8 @@ class Ship(
             // This empty-name weapon isn't actually set in the vanilla XML, but
             // that's fine since only mods have ships with invalid weapon names.
             var weapon = sys.blueprintManager.getOrNull(name)
-            // (a made-up debug loadout's weapon that isn't there, without the
-            // mod's triple weapons, say, leaves its slot empty)
+            // (a made-up debug loadout's weapon that isn't there leaves its
+            // slot empty)
             if (weapon == null && type.usesMadeUpDebugLoadout)
                 continue
             if (weapon == null) {
@@ -1070,8 +1059,7 @@ class Ship(
         }
 
         // In debug mode, the drones systems and the cargo hold are full of
-        // twin and triple drones (and with XFTL_RANDOMIZE, the weapons are
-        // random too)
+        // random drones (and with XFTL_RANDOMIZE, the weapons are random too)
         if (randomDebug) {
             randomizeDebugWeapons()
         } else if (debug) {
@@ -1090,8 +1078,11 @@ class Ship(
     }
 
     fun render(g: Graphics, interiorVisible: Boolean, selected: Room?) {
+        val jumpProgress = jumpAnimationProgress?.coerceIn(0f, 1f)
+
         // Draw the shield
-        renderShields()
+        if (jumpProgress == null)
+            renderShields()
 
         // Draw departing shots. We'll draw the rest of them later.
         for (proj in projectiles) {
@@ -1100,45 +1091,49 @@ class Ship(
             }
         }
 
-        for (system in systems)
-            system.drawBackground(g)
-
-        // If the ship is exploding, draw no further
-        if (isDead) {
-            if (isGone) {
-                //health++ // testing
-                //gibs.forEach { it.reset() }
-                return
-            }
-            for (gib in gibs.asReversed()) {
-                gib.draw(g, hullOffset)
-            }
+        if (jumpProgress != null) {
+            renderJumpAnimation(g, jumpProgress)
         } else {
-            // Animate between cloaked and uncloaked
-            val cloakFade = cloaking?.cloakFade ?: 0f
+            for (system in systems)
+                system.drawBackground(g)
 
-            val hullAlpha = when (cloakFade) {
-                0f -> 1f
-                else -> interiorAlpha * 0.75f
-            }
-            hullImage.draw(hullOffset.x, hullOffset.y, Colour(1f, 1f, 1f, hullAlpha))
+            // If the ship is exploding, draw no further
+            if (isDead) {
+                if (isGone) {
+                    //health++ // testing
+                    //gibs.forEach { it.reset() }
+                    return
+                }
+                for (gib in gibs.asReversed()) {
+                    gib.draw(g, hullOffset)
+                }
+            } else {
+                // Animate between cloaked and uncloaked
+                val cloakFade = cloaking?.cloakFade ?: 0f
 
-            if (cloakFade != 0f) {
-                requireNotNull(cloakImage) { "Ship '$name' cloaked, but it doesn't have a cloak image!" }
+                val hullAlpha = when (cloakFade) {
+                    0f -> 1f
+                    else -> interiorAlpha * 0.75f
+                }
+                hullImage.draw(hullOffset.x, hullOffset.y, Colour(1f, 1f, 1f, hullAlpha))
 
-                cloakImage.draw(
-                    hullOffset.x + cloakOffset.x, hullOffset.y + cloakOffset.y,
-                    Colour(1f, 1f, 1f, cloakFade)
-                )
-            }
+                if (cloakFade != 0f) {
+                    requireNotNull(cloakImage) { "Ship '$name' cloaked, but it doesn't have a cloak image!" }
 
-            if (interiorVisible) {
-                drawInterior(g, selected, interiorAlpha)
+                    cloakImage.draw(
+                        hullOffset.x + cloakOffset.x, hullOffset.y + cloakOffset.y,
+                        Colour(1f, 1f, 1f, cloakFade)
+                    )
+                }
+
+                if (interiorVisible) {
+                    drawInterior(g, selected, interiorAlpha)
+                }
             }
         }
 
         // Draw the debug hardpoint visuals
-        if (sys.debugFlags.showHardpoints.set) {
+        if (jumpProgress == null && sys.debugFlags.showHardpoints.set) {
             for ((index, hp) in hardpoints.withIndex()) {
                 val pos = hp.spec.position
                 g.colour = Colour.red
@@ -1179,6 +1174,59 @@ class Ship(
         // Draw the damage numbers that appear when your ship is hit
         for (num in damageNumbers) {
             num.draw()
+        }
+    }
+
+    /**
+     * Retail's jump visual: the hull shrinks and fades while a glare sweeps
+     * across it in the ship's direction of travel. Player ships travel right,
+     * and enemy ships (whose sprites point the other way in their windows) travel up.
+     */
+    private fun renderJumpAnimation(g: Graphics, progress: Float) {
+        val shipScale = jumpAnimationScale(progress)
+        val centreX = hullOffset.x + hullImage.width / 2f
+        val centreY = hullOffset.y + hullImage.height / 2f
+
+        g.pushTransform()
+        g.translate(centreX, centreY)
+        g.scale(shipScale, shipScale)
+        g.translate(-centreX, -centreY)
+        try {
+            hullImage.draw(
+                hullOffset.x.f, hullOffset.y.f,
+                Colour(1f, 1f, 1f, 1f - progress)
+            )
+
+            val sparkProgress = (progress / 0.75f).coerceAtMost(1f)
+            val sparkScale: Float
+            val sparkHalf: Float
+            if (sparkProgress < 0.5f) {
+                sparkScale = sparkProgress * 1200f + 64f
+                sparkHalf = sparkScale * 0.5f
+            } else {
+                val shrink = (sparkProgress - 0.5f) * 600f
+                sparkScale = 600f - shrink * 2f
+                sparkHalf = sparkScale * 0.5f
+            }
+            if (sparkScale <= 0f)
+                return
+
+            val sparkX: Float
+            val sparkY: Float
+            if (isPlayerShip) {
+                sparkX = -sparkHalf + hullImage.width * sparkProgress
+                sparkY = hullImage.height / 2f - sparkHalf
+            } else {
+                sparkX = hullImage.width / 2f - sparkHalf
+                sparkY = hullImage.height - sparkHalf - hullImage.height * sparkProgress
+            }
+            jumpGlareImage?.draw(
+                hullOffset.x + sparkX, hullOffset.y + sparkY,
+                sparkScale, sparkScale,
+                Colour.white
+            )
+        } finally {
+            g.popTransform()
         }
     }
 
@@ -1292,35 +1340,11 @@ class Ship(
      */
     @JvmOverloads
     fun renderTargeting(g: Graphics, targets: Weapons.TargetList, remoteColour: Colour? = null) {
-        // A combined weapon's shadow targets on this ship (see
-        // ShadowTargets): its crosshairs, faintly, unless it's cloaked, when
-        // those copies fire at the main target
-        for (target in targets) {
-            if (isCloakActive)
-                break
-            if (target !is SelectedTarget.RoomAim)
-                continue
-            for (shadow in target.shadowRooms) {
-                if (shadow.ship != this)
-                    continue
-                val number = target.weaponNumber + 1
-                val suffix = if (target.autofire) "_yellow" else ""
-                val img = when {
-                    number <= 4 -> targetingImage("img/misc/crosshairs_placed$number$suffix.png", remoteColour)
-                    else -> targetingImage("img/misc/crosshairs_placed$suffix.png", remoteColour)
-                }
-                val centre = shadow.pixelCentre
-                img.draw(centre.x - img.width / 2, centre.y - img.height / 2, SHADOW_CROSSHAIR_ALPHA)
-            }
-        }
-
         for (target in targets) {
             if (target.targetShip != this)
                 continue
 
-            // (a combined beam's long line is drawn over the window, see
-            // renderLongBeamTargeting)
-            if (target is SelectedTarget.BeamAim && !target.weapon.type.isCombined)
+            if (target is SelectedTarget.BeamAim)
                 renderTargetingBeam(g, target, remoteColour)
             if (target !is SelectedTarget.RoomAim)
                 continue
@@ -1364,7 +1388,7 @@ class Ship(
         }
 
         val aiming = targets.beamAiming
-        if (aiming?.targetShip == this && !aiming.weapon.type.isCombined)
+        if (aiming?.targetShip == this)
             renderTargetingBeam(g, aiming, remoteColour)
     }
 
@@ -1375,34 +1399,7 @@ class Ship(
      * (see drawInterior). Called before the ship's drawn.
      */
     fun updateInboundBeamAim(aiming: SelectedTarget.BeamAim?) {
-        inboundBeamAim = when {
-            aiming == null -> null
-            aiming.targetShip == this -> aiming
-
-            // A combined beam's long line, aimed in another window, may go
-            // on through this one: show the rooms it would hit here too
-            aiming.visible && aiming.weapon.type.isCombined && sys.isEnemyOf(sys.player, this) ->
-                ShadowTargets.beamAimIn(sys, aiming, this)
-
-            else -> null
-        }
-    }
-
-    /**
-     * Draw the player's combined beams aimed at this ship (see
-     * [WeaponSizes]), being aimed or placed: their long lines go on through
-     * the other enemy windows, so this is drawn over the window, rather than
-     * inside it with [renderTargeting], where it'd be cut off at its edge.
-     */
-    @JvmOverloads
-    fun renderLongBeamTargeting(g: Graphics, targets: Weapons.TargetList, remoteColour: Colour? = null) {
-        for (target in targets) {
-            if (target is SelectedTarget.BeamAim && target.targetShip == this && target.weapon.type.isCombined)
-                renderTargetingBeam(g, target, remoteColour)
-        }
-        val aiming = targets.beamAiming
-        if (aiming != null && aiming.targetShip == this && aiming.weapon.type.isCombined)
-            renderTargetingBeam(g, aiming, remoteColour)
+        inboundBeamAim = aiming?.takeIf { it.targetShip == this }
     }
 
     /**
@@ -1453,7 +1450,6 @@ class Ship(
         g.rotate(0f, 0f, Math.toDegrees(beam.angle.toDouble()).toFloat())
 
         // Draw the stretched-out middle image, as long as the beam (a
-        // combined beam's is longer, see WeaponSizes)
         val length = beam.length
         img.draw(
             0f, -img.height / 2f, length.f, img.height.f / 2f,
@@ -2129,7 +2125,38 @@ class Ship(
         }
     }
 
+    fun startJumpArrival() {
+        jumpAnimationProgress = 1f
+        jumpAnimationArriving = true
+    }
+
+    /**
+     * Advance the arrival animation. Unlike the jump-out animation this is
+     * purely visual, so it keeps running while a dialogue window pauses the
+     * rest of the game.
+     */
+    fun updateJumpArrival(dt: Float) {
+        if (!jumpAnimationArriving)
+            return
+        val progress = jumpAnimationProgress
+        if (progress == null || isDead) {
+            jumpAnimationProgress = null
+            jumpAnimationArriving = false
+            return
+        }
+        val nextProgress = progress - dt / JUMP_ANIMATION_DURATION
+        if (nextProgress <= 0f) {
+            jumpAnimationProgress = null
+            jumpAnimationArriving = false
+        } else {
+            jumpAnimationProgress = nextProgress
+        }
+    }
+
     fun resetAfterJump() {
+        jumpAnimationProgress = null
+        jumpAnimationArriving = false
+
         // Recharge the shields
         for (system in shieldSystems) {
             system.activeShields = system.selectedShieldBars
@@ -2512,40 +2539,18 @@ class Ship(
             hardpoint.weapon = null
         }
 
-        // One of each kind of weapon (beam, bomb, laser or ion, and missile
-        // or crystal) as a triple one, and another of each as a double one
-        // (see WeaponSizes), each kind's two together: that's eight, to fill
-        // the slots. (The combined ones aren't in the pool themselves, as
-        // they have no rarity.)
-        val manager = sys.blueprintManager
-        val kinds = listOf(BeamBlueprint::class.java, BombBlueprint::class.java,
-            LaserBlueprint::class.java, MissileBlueprint::class.java)
-        val picks = ArrayList<AbstractWeaponBlueprint>()
-        for (kind in kinds) {
-            for (size in listOf(3, 2)) {
-                val single = pool.filter { kind.isInstance(it) && WeaponSizes.combined(manager, it, size) != null }
-                    .randomOrNull() ?: continue
-                pool.remove(single)
-                picks += WeaponSizes.combined(manager, single, size)!!
-            }
-        }
-
-        // Any other weapon picked may be its single, double or triple version
-        fun anySize(weapon: AbstractWeaponBlueprint): AbstractWeaponBlueprint =
-            (listOf(weapon) + WeaponSizes.SIZES.mapNotNull { WeaponSizes.combined(manager, weapon, it) }).random()
-
         // Every slot's filled, whether or not there's the power for them all
         for (system in weaponSystems) {
             for (index in system.hardpointIndices) {
                 if (index >= hardpoints.size)
                     break
-                val weapon = picks.removeFirstOrNull() ?: pool.removeFirstOrNull()?.let(::anySize) ?: break
+                val weapon = pool.removeFirstOrNull() ?: break
                 hardpoints[index].weapon = weapon.buildInstance(this)
             }
         }
 
         for (index in cargoBlueprints.indices) {
-            cargoBlueprints[index] = picks.removeFirstOrNull() ?: pool.removeFirstOrNull()?.let(::anySize) ?: break
+            cargoBlueprints[index] = pool.removeFirstOrNull() ?: break
         }
 
         if (drones)
@@ -2554,23 +2559,21 @@ class Ship(
 
     /**
      * For debug mode: fill every drone slot, and the whole cargo hold, with
-     * random twin and triple drones (see DroneSizes), whether or not there's
-     * the power for them all, each of a different drone while there are
-     * enough of them (only those sold, with a rarity).
+     * random drones, whether or not there's the power for them all, each of
+     * a different drone while there are enough of them (only those sold,
+     * with a rarity).
      */
     private fun fillDebugDrones() {
-        val manager = sys.blueprintManager
-        val singles = manager.blueprints.values
+        val singles = sys.blueprintManager.blueprints.values
             .filterIsInstance<DroneBlueprint>()
-            .filter { (it.rarity ?: 0) > 0 && !it.isCombined && it.name !in RANDOMIZE_EXCLUDED }
-            .filter { single -> DroneSizes.SIZES.all { DroneSizes.combined(manager, single, it) != null } }
+            .filter { (it.rarity ?: 0) > 0 && it.name !in RANDOMIZE_EXCLUDED }
         if (singles.isEmpty())
             return
         val pool = ArrayList<DroneBlueprint>()
         fun next(): DroneBlueprint {
             if (pool.isEmpty())
                 pool += singles.shuffled()
-            return DroneSizes.combined(manager, pool.removeFirst(), DroneSizes.SIZES.random())!!
+            return pool.removeFirst()
         }
 
         for (system in droneSystems) {
@@ -3401,6 +3404,19 @@ class Ship(
         crew.any { it is LivingCrew && it.ownerShip == otherShip && it.health > 0f }
 
     companion object {
+        /** Retail's jump-out animation lasts two seconds. */
+        const val JUMP_ANIMATION_DURATION = 2f
+
+        /**
+         * Retail shrinks the ship to a quarter of its size over the first
+         * quarter of the jump animation, and keeps it there while it fades.
+         * Since the arrival animation is the same one backwards, this also
+         * grows it back at the end of that.
+         */
+        fun jumpAnimationScale(progress: Float): Float {
+            return if (progress < 0.25f) 1f - progress * 3f else 0.25f
+        }
+
         /** How long the shield bubble flashes for after a hit, and how bright. */
         const val SHIELD_FLASH_TIME = 0.35f
         const val SHIELD_FLASH_ALPHA = 0.6f
@@ -3419,9 +3435,6 @@ class Ship(
          * doc/game/hull.md).
          */
         const val HULL_BAR_CELLS = 16
-
-        // How strongly a combined weapon's shadow targets' crosshairs show
-        const val SHADOW_CROSSHAIR_ALPHA = 0.45f
 
         // The square in the top left corner of the unnumbered yellow
         // crosshairs image with its 'A' (for autofire) in it

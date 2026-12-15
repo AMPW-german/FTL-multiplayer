@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla energy_bomber_pirate.xml
-    (copyright (c) 2012 by Subset Games). 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). 4 rows longer at row 2.
 -->
 <FTL>
 <img x="-35" y="-86" w="213" h="580"/>
@@ -10,11 +10,11 @@
 </offsets>
 <weaponMounts>
 	<mount x="33" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="177" y="390" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="177" y="320" rotate="false" mirror="false" slide="right" gib="4"/>
 	<mount x="76" y="45" rotate="false" mirror="true" slide="up" gib="1"/>
 	<mount x="145" y="56" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="34" y="261" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="174" y="261" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="34" y="226" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="174" y="226" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>

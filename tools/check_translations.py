@@ -42,7 +42,7 @@ MOD_DATA = ROOT / "mods" / "chonkestrel" / "data"
 LANGUAGES = ["fr", "de", "es", "it", "ru"]
 
 # The mod's English text files (see tools/mod_text.py)
-MOD_ENGLISH = ["text_events.xml.append", "text_blueprints.xml.append", "text_achievements.xml.append",
+MOD_ENGLISH = ["text_events.xml.append", "text_blueprints.xml.append",
                "text_misc.xml.append", "text_sectorname.xml.append"]
 
 # XFTL's strings shown before there's an ftl.dat (the datafile selection and

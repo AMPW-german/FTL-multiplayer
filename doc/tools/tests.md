@@ -17,7 +17,7 @@ saved as the game does them, and the `noCrewAI` debug flag keeps every
 ship's crew AI from moving them, so a test can stage a fight. The other 42 load the real game data (`ftl.dat`,
 through `VanillaDatafile.createWithDefaultPath()`): the mod's tests (31),
 with the Chonkestrel mod applied, to check its own data, and
-`CombinedWeaponTest` and `BXMLTest`.
+`BXMLTest`.
 
 Of the 60 classes, 6 come from XFTL's original author (2023, 8 tests:
 `BXMLTest`, `TestFriendlyCrewAI`, `CCDTest`, `EventsTest`, `BeamTest`,
@@ -53,7 +53,6 @@ they're built, and what they give.
 | `game/FightPlanTest` | 5 | The plan of a fight: which shapes (normal, long, wide) fit, only allowed fights, big ships only with the chance, wide ships in fights of three, and through the game |
 | `shipgen/HybridSectorShipTest` | 4 | In a hybrid sector, the pair's hybrids are most of the ships, rolled in order, with always some others, and vanilla ships getting rarer through act 2 |
 | `game/FleetRewardsTest` | 2 | A fight's plain rewards wait for the end, and a special event is shown once |
-| `shipgen/CloakingScalingTest` | 2 | Enemy cloaking grows through the game, unless a ship holds it back |
 | `ai/EnemyShieldsTest` | 1 | Enemy ships start with their shields up |
 | `ai/ShipAIPowerTest` | 3 | Enemy ships have the reactor for all their systems; short of it, the AI powers its weapons before everything but the shields; a destroyed ship doesn't eat asteroids back to life |
 
@@ -69,7 +68,6 @@ scaling.
 | `sector/SectorActsTest` | 8 | The two acts: the midpoint, act 2 twice as big, its sectors and progress, the finish event, the event filters, no repeated sector in a row |
 | `sector/SectorCountTest` | 5 | All 16 sectors are on the map, its columns are linked, the difficulty is spread out, the rewards grow every sector, and vanilla's length is unchanged |
 | `sector/SectorSizeTest` | 2 | Sectors are bigger for big ships, with vanilla's columns scaled |
-| `sector/EventScaleTest` | 2 | Events marked `xftlScale="size"` scale with the ship, and others don't |
 | `sector/EventsTest` | 1 | An event can add a crew member with a given name |
 | `sector/QuestPlacementTest` | 3 | A quest marked `xftlAhead` goes a few jumps on towards the exit, as near it as it can be, and never behind the player; with nowhere ahead, it waits for the next sector. One marked `xftlHidden` isn't marked on the map, and is saved |
 
@@ -80,19 +78,16 @@ sectors, events and changes to vanilla's blueprints.
 
 | Class | Tests | What it checks |
 |---|--:|---|
-| `mods/KestrelModTest` | 8 | The Chonkestrel: its files, layout, starting loadout (Burst Lasers ahead of the Artemises) and size; the bigger ships and hybrids; more crew names; the campaign's sectors |
+| `mods/KestrelModTest` | 8 | The bigger enemy ships and hybrids; more crew names; the campaign's sectors |
 | `mods/HybridSectorsTest` | 7 | One hybrid sector for each pair of races, only in act 2 and hostile, with each pair's hybrids to fight, their own events, and each race's pool; each start event marks its CONCORD relay, and every way of taking it gives a code |
 | `mods/NebulaQuestsTest` | 1 | Each nebula sector's start event marks its quest, whose first beacon leads to the second, whose reward is an augment found nowhere else |
 | `mods/StoryTest` | 5 | The story's events load, with more further in; the omens and the chorus; the reveal; the new sectors |
-| `mods/CivilianSectorsTest` | 2 | The act 2 civilian sectors: at most one of each, their stores' weapon sizes, one quest each and no vanilla ones, marked for the debug map; the quests' rewards are few enough to fit on the screen, and a combined weapon reward always is one |
+| `mods/CivilianSectorsTest` | 2 | The act 2 civilian sectors: at most one of each, one quest each and no vanilla ones, marked for the debug map; the quests' rewards are few enough to fit on the screen |
 | `mods/StartEventsTest` | 3 | Every sector has its own start event, which only describes it, and the hazardous sectors take more fuel |
-| `mods/CloakingUpgradeTest` | 2 | Cloaking goes to six bars, each past three adding less |
-| `mods/SystemLevelsTest` | 2 | Hacking, mind control, the medbay, clonebay, oxygen and teleporter go to six bars, and the battery to four, each bar past vanilla's adding less |
 | `mods/FuelTest` | 1 | The fuel stations scale with the ship |
 | `mods/ModTextTest` | 4 | The mod's data has no text written into it (see `tools/extract_mod_text.py`), every key it refers to has English, its own keys aren't vanilla's, and every language loads with every text |
 | `mods/StoreSystemsTest` | 1 | Piloting, oxygen and doors aren't sold, and the engines cost 60 |
 | `mods/RaceAugmentsTest` | 1 | The race augments are sold everywhere, rarely, and mostly in their race's sectors (hybrid sectors too) |
-| `mods/ShipAchievementsTest` | 2 | The ship achievements: six for each of the twenty ships, in the hangar's order, the same three first, a race's A and B with the same goals as separate achievements (the Federation's and the Stealth ships' with three each of their own); each for a ship the mod has, with a known goal, its target in its description, and its icon; every goal kind used |
 
 ### Debugging and tools
 
@@ -113,7 +108,7 @@ and the UI kit.
 
 | Class | Tests | What it checks |
 |---|--:|---|
-| `game/BackupBatteryTest` | 3 | Several batteries add up, without going past the biggest reactor, and the debug reactor leaves them room |
+| `game/BackupBatteryTest` | 3 | Several batteries add up, including past the reactor limit, and work with the debug reactor |
 | `systems/EngineEvasionTest` | 3 | Evasion as in vanilla, big ships needing two engines, fractional levels |
 | `game/SystemSlotTest` | 2 | A second slot for a system is used, and empty rooms are preferred |
 | `SystemLimitTest` | 2 | The number of systems a ship can have, by default and raised |
@@ -124,12 +119,10 @@ and the UI kit.
 
 ### Weapons
 
-18 tests: the double and triple (combined) weapons, firing, and ships
-with several weapons systems.
+9 tests: firing, and ships with several weapons systems.
 
 | Class | Tests | What it checks |
 |---|--:|---|
-| `weapon/CombinedWeaponTest` | 9 | The combined versions are made, only of vanilla weapons with rarities (not Advanced Edition's), each with its own image, drawn side by side; each copy fires at its own target; a combined beam's length doesn't depend on how many ships there are; doubles turn up through the game; a mirage's disguises keep the size |
 | `weapon/MultipleWeaponsSystemsTest` | 3 | The hardpoints are split between weapons systems, which power their own, and weapons don't move between them |
 | `weapon/AutofireTest` | 2 | Autofire keeps firing, and without it a weapon fires once |
 | `weapon/WeaponSlotTest` | 1 | Weapons can skip slots |
@@ -157,12 +150,10 @@ at once.
 |---|--:|---|
 | `augments/AugmentEffectsTest` | 18 | What each augment does: Titanium System Casing (the system takes no damage, the hull does), Rock Plating (the other way round), Reverse Ion Field (on the super shield too), Crystal Vengeance (a shard at the enemy), FTL Recharge Booster (25% faster), FTL Jammer (the enemy's escape twice as slow), Mantis Pheromones (the crew walk 25% faster), Slug Repair Gel (breaches seal themselves), Engi Med-bot Dispersal (only while the medbay's powered), Stealth Weapons, Drone Recovery Arm, Repair Arm (15% less scrap, two hull), Adv. FTL Navigation and Distraction Buoys; the chance ones with a value of 1, so they always work; and weapons stunning the crew (the Stun Bomb's, and a stun chance); Radiation Shielding (radiation hurts no one aboard), Phantom Projector (more evasion against an enemy for the first 12 seconds of the fight with it) |
 | `drones/RepairDroneTest` | 2 | The system repair drone goes to fires and hull breaches in rooms without a damaged system, and fixes them |
-| `drones/IonIntruderTest` | 2 | The Ion Intruder boards, ionises the enemy's system with one strong discharge and not again until it's worn off, raising its wings once each; its twins and triples are Ion Intruders too |
-| `drones/ZoltanBoardingTest` | 2 | Boarding drones and Ion Intruders aren't launched while every enemy ship has a super shield up (no parts spent), and then go only to the ships without one, a triple's copies shared out between them |
+| `drones/IonIntruderTest` | 2 | The Ion Intruder boards, ionises the enemy's system with one strong discharge and not again until it's worn off, raising its wings once each; it is saved |
+| `drones/ZoltanBoardingTest` | 2 | Boarding drones and Ion Intruders aren't launched while every enemy ship has a super shield up (no parts spent), and then go only to the ships without one |
 | `drones/DoorBashingTest` | 4 | Behind an enemy's locked doors, a boarding drone and an Ion Intruder stop at the door and shoot it until it breaks, then go on to the system; the later enemies always have locked doors (level 3 at the end), unless they've no room for them |
-| `drones/BoardingDroneSabotageTest` | 2 | A boarding drone (and each copy of a triple one) breaks a system by shooting at it, never punching |
-| `drones/CombinedDroneTest` | 12 | The twin and triple drones (see doc/game/drone-sizes.md): made from every vanilla drone but the hacking one, with their prices, power and icons; a launch sends a copy for each drone part (as many as there are parts for), turning off turns them all off, and a lost copy turns the slot off (as a single drone's loss does), and is sent again on its own once it's turned back on after the cooldown; the copies are spread round the orbit; a bank of overchargers looks after a row each, charging in turn; the copies are saved; a combined reward is always a twin or triple, and the bosses' are the right sizes |
-| `drones/BulwarkTest` | 7 | An enemy's twin or triple anti-personnel drone is a bulwark: one drone, for the parts it's worth, in the corner of its ship's biggest empty room (not a system's), holding the cells it stands on (boarders sent in go elsewhere), with four or nine times the health and two or three times the damage, and staying put; with no square free for it, it goes as a single drone; the player's is a squad; it's saved; fire hurts a bulwark, but not a single drone |
+| `drones/BoardingDroneSabotageTest` | 2 | A boarding drone breaks a system by shooting at it, never punching |
 | `drones/ShieldDroneTest` | 7 | The shield drone adds a super shield point every charge, one row per drone, not recharging the Zoltan rows, nothing unpowered; drones deploy out of combat, and a defence drone in an asteroid field |
 | `augments/ZoltanShieldTest` | 6 | Zoltan shields stack (up to a cap), losing one lowers the maximum, and selling them all removes the super shield; stores sell them more often later on; boarding two shielded ships in a fight gives one |
 | `game/OverCapacityTest` | 1 | Every augment the ship has no room for waits in the over capacity box until the jump, and is kept in a saved game |
@@ -204,7 +195,7 @@ at once.
 
 | Class | Tests | What it checks |
 |---|--:|---|
-| `game/StoreProfileTest` | 2 | The more dangerous the sector, the fewer stores, with less in them but rarer, more double and triple weapons |
+| `game/StoreProfileTest` | 2 | The more dangerous the sector, the fewer stores, with less in them but rarer |
 | `game/StoreSizeTest` | 2 | The sections are full, and only the systems the ship can buy are sold |
 | `game/StoreRoomTest` | 1 | A drone's only sold with a drone slot or cargo free for it, whatever weapon slots are free |
 

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla fed_scout.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_FED_MANTIS, 6 rows longer at row 4.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_FED_MANTIS, 4 rows longer at row 4.
 -->
 <FTL>
-<img x="-36" y="-55" w="362" h="546"/>
+<img x="-36" y="-55" w="362" h="476"/>
 <offsets>
 	<cloak x="20" y="20"/>
 </offsets>
@@ -13,7 +13,7 @@
 	<mount x="277" y="140" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="175" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="246" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="40" y="300" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="40" y="265" rotate="false" mirror="true" slide="left" gib="3"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -35,14 +35,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>0</x>
-		<y>273</y>
+		<y>238</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>181</x>
-		<y>273</y>
+		<y>238</y>
 	</gib4>
 </explosion>
 </FTL>

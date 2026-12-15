@@ -75,13 +75,6 @@
 			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="shields" xftlCount="2" hidden="true">
-		<text id="event_XFTL_CRYSTAL_GUARDIAN_c4_choice"/>
-		<event>
-			<text id="event_XFTL_CRYSTAL_GUARDIAN_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 </event>
 <ship name="XFTL_CRYSTAL_GUARDIAN_SHIP" auto_blueprint="SHIPS_CRYSTAL">
 	<destroyed>

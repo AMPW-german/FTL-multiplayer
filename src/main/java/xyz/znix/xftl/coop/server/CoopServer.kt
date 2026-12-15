@@ -1224,7 +1224,8 @@ class CoopServer(
         game.campaignBallot = null
         game.campaignBallotRetreat = false
         game.campaignChoices = emptyList()
-        game.encounterId++
+        if (!activeRuntime.navigationJumpVisualActive)
+            game.encounterId++
         game.revision++
         if (kind == CampaignBallotKind.NAVIGATION)
             activeRuntime.setHold(SimulationHold.CAMPAIGN, false)
@@ -1861,19 +1862,31 @@ class CoopServer(
                     return@submit
                 val dronePartsBefore = activeRuntime.dronePartCounts()
                 val advanced = activeRuntime.advance(elapsed)
+                val navigationJumpCompleted = activeRuntime.consumeNavigationJumpCompleted()
+                val jumpArrivalCompleted = activeRuntime.consumeJumpArrivalCompleted()
+                if (navigationJumpCompleted) {
+                    game.encounterId++
+                    game.revision++
+                    broadcastStoreInventory(game, activeRuntime)
+                    broadcastFleetResources(game, activeRuntime)
+                    broadcastLobby(game)
+                }
                 val musicChanged = activeRuntime.consumeMusicTrackChanged()
                 activeRuntime.drainJumpedShipIds().forEach { shipId ->
                     val message = CoopMessage.ShipJumpedAway(game.encounterId, shipId)
                     game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
                 }
+                val snapshotRequired = musicChanged || navigationJumpCompleted || jumpArrivalCompleted
                 if (advanced > 0) {
                     if (activeRuntime.dronePartCounts() != dronePartsBefore)
                         broadcastFleetResources(game, activeRuntime)
-                    if (activeRuntime.tick % 4L == 0L || musicChanged)
+                    if (activeRuntime.tick % 4L == 0L || snapshotRequired)
                         broadcastBattleSnapshot(game)
-                } else if (musicChanged) {
+                } else if (snapshotRequired) {
                     broadcastBattleSnapshot(game)
                 }
+                if (navigationJumpCompleted)
+                    persistCheckpointIfStable(game, activeRuntime)
                 advanceCampaign(game, activeRuntime, advanced > 0)
                 } finally {
                     game.tickQueued.set(false)
@@ -1885,6 +1898,12 @@ class CoopServer(
     }
 
     private fun advanceCampaign(game: Lobby, activeRuntime: HeadlessBattleRuntime, simulationAdvanced: Boolean) {
+        if (game.campaignBallotRetreat && !activeRuntime.hasHostileBattle()) {
+            game.campaignBallot = null
+            game.campaignBallotRetreat = false
+            game.campaignChoices = emptyList()
+            game.revision++
+        }
         broadcastCampaignEvent(game, activeRuntime)
         if (activeRuntime.hasActiveHeadlessEvent()) {
             if (!activeRuntime.isPersonalHeadlessEventActive()) {
@@ -1998,6 +2017,8 @@ class CoopServer(
                     cargoBlueprintIds = ship.cargoBlueprintIds,
                     droneBlueprintIds = ship.droneBlueprintIds,
                     overflowItemBlueprintIds = ship.overflowItemBlueprintIds,
+                    jumpAnimationProgress = ship.jumpAnimationProgress,
+                    jumpAnimationArriving = ship.jumpAnimationArriving,
                 )
             },
             state.campaignMap,

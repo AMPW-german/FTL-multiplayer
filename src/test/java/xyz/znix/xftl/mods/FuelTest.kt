@@ -1,7 +1,6 @@
 package xyz.znix.xftl.mods
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.BlueprintManager
 import xyz.znix.xftl.Datafile
@@ -14,9 +13,8 @@ import xyz.znix.xftl.sector.EventManager
 import java.io.File
 
 /**
- * With the Chonkestrel mod, the events that sell fuel sell as many jumps'
- * worth to a bigger ship (twice as much fuel, for twice the scrap, for the
- * Chonkestrel), and say so.
+ * With the Chonkestrel mod, the events that sell fuel sell vanilla's
+ * amounts, for vanilla's prices.
  */
 class FuelTest {
     private val modded = Datafile(VanillaDatafile.createWithDefaultPath(), listOf(SlipstreamDirectoryMod(MOD_DIR.toPath())))
@@ -31,10 +29,9 @@ class FuelTest {
             val sales = event.choices.map { it.event }.filterIsInstance<Event>()
                 .filter { (it.itemsModify[Resource.FUEL]?.first ?: 0) > 0 }
             assertEquals(name, amounts, sales.map { it.itemsModify.getValue(Resource.FUEL).first })
-            assertTrue(name, sales.all { it.scaleItemsBySize })
         }
-        assertEquals("Buy 12 fuel for 24 scrap.", translator["event_REFUEL_STATION_c1_choice"])
-        assertEquals("Buy 10 fuel for 40 scrap.", translator["event_FUEL_SELLER_DISTRESS_c2_choice"])
+        assertEquals("Buy 6 fuel for 12 scrap.", translator["event_REFUEL_STATION_c1_choice"])
+        assertEquals("Buy 5 fuel for 20 scrap.", translator["event_FUEL_SELLER_DISTRESS_c2_choice"])
     }
 
     companion object {

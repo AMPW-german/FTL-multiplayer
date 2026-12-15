@@ -13,7 +13,6 @@ The mod's events are grouped by where they're from:
 - campaign: events.xml.append and events_boss.xml.append (the Blockade
   Line, act 2's sectors, the hybrid sectors, the bosses, allies), except
   Wild Space's;
-- size 2: newEvents.xml.append, for big ships only;
 - Wild Space: XFTL_WILD_*, only with Wild Space turned up.
 """
 
@@ -36,24 +35,20 @@ VANILLA_FILES = [
     "dlcEventsOverwrite.xml",
 ]
 
-GROUPS = ["vanilla", "sectors", "campaign", "size2", "wild"]
+GROUPS = ["vanilla", "sectors", "campaign", "wild"]
 NEW = GROUPS[1:]
 HEADERS = {
     "vanilla": "Vanilla", "sectors": "New, vanilla sectors", "campaign": "New, campaign",
-    "size2": "New, size 2", "wild": "Wild Space",
+    "wild": "Wild Space",
 }
 
-# The blue options' levels past vanilla's (see doc/game/events.md)
-BIG_REQS = ("xftl_ship_size", "xftl_combined_weapon", "xftl_combined_drone")
+# The blue options past vanilla's (see doc/game/events.md)
 RACES = ("human", "engi", "mantis", "rock", "slug", "energy", "crystal", "anaerobic")
 
 
-def is_big(req, lvl, count):
-    """Whether a blue option asks for what XFTL adds for big ships: a big
-    ship, a twin or triple weapon or drone, two or three of a system, a
-    system past level 3, several of a race or a stacked augment."""
-    if req in BIG_REQS or count or lvl > 3:
-        return True
+def is_big(req, lvl):
+    """Whether a blue option asks for what XFTL adds: several of a race or
+    a stacked augment."""
     return lvl >= 2 and (req in RACES or req.isupper())
 
 
@@ -70,8 +65,6 @@ def parse(text):
 def mod_group(file, name):
     if name and name.startswith("XFTL_WILD_"):
         return "wild"
-    if file == "newEvents.xml.append":
-        return "size2"
     if file in ("events.xml.append", "events_boss.xml.append"):
         return "campaign"
     return "sectors"
@@ -115,7 +108,7 @@ class Stats:
                     req = sub.get("req")
                     if req and not req.startswith("xftl_counter:"):
                         c["blue"] += 1
-                        if is_big(req, int(sub.get("lvl") or 1), sub.get("xftlCount")):
+                        if is_big(req, int(sub.get("lvl") or 1)):
                             c["big_blue"] += 1
                 elif sub.tag == "text":
                     c["texts"] += 1
@@ -158,7 +151,7 @@ class Stats:
 # --- Per sector --------------------------------------------------------------
 
 # The columns: the sectors' numbers (as the map names them: 8 is the
-# Blockade Line, 16 the last stand), the act, and the player ship's size
+# Blockade Line, 16 the last stand), and the act
 COLUMNS = [("Sectors 1-5", range(1, 6), 1), ("Sectors 6-8", range(6, 9), 1), ("Act 2", range(9, 16), 2)]
 # XFTL's maps have twice vanilla's beacons (Sector.BEACON_COUNT_SCALE), so
 # an event that can come more than once comes twice as often
@@ -245,45 +238,37 @@ def per_sector_table(stats, sectors):
             if (act and int(act) != column_act) or not numbers:
                 cells.append("—")
                 continue
-            sizes = []
-            for size in (1, 2):
-                total = new = 0.0
-                for n in numbers:
-                    for ev in events:
-                        if int(ev.get("xftlWild") or 0) > 0 or size < int(ev.get("xftlMinShipSize") or 1):
-                            continue
-                        if ev.get("xftlAct") and int(ev.get("xftlAct")) != column_act:
-                            continue
-                        r = sector_ranges(ev.get("xftlSectors"))
-                        if r is not None and n not in r:
-                            continue
-                        lo, hi = int(ev.get("min")), int(ev.get("max"))
-                        count = (lo + hi) / 2 * (BEACON_COUNT_SCALE if hi > 1 else 1)
-                        total += count
-                        new += count * share(ev.get("name"))
-                sizes.append((total / len(numbers), new / len(numbers)))
-            (t1, n1), (t2, n2) = sizes
-            cells.append(f"{round(n1)} / {round(t1)} · {round(n2)} / {round(t2)}")
+            total = new = 0.0
+            for n in numbers:
+                for ev in events:
+                    if int(ev.get("xftlWild") or 0) > 0:
+                        continue
+                    if ev.get("xftlAct") and int(ev.get("xftlAct")) != column_act:
+                        continue
+                    r = sector_ranges(ev.get("xftlSectors"))
+                    if r is not None and n not in r:
+                        continue
+                    lo, hi = int(ev.get("min")), int(ev.get("max"))
+                    count = (lo + hi) / 2 * (BEACON_COUNT_SCALE if hi > 1 else 1)
+                    total += count
+                    new += count * share(ev.get("name"))
+            cells.append(f"{round(new / len(numbers))} / {round(total / len(numbers))}")
         rows.append(f"| {name} | " + " | ".join(cells) + " |")
 
     # The hybrid sectors: all alike, so their average
     hybrids = [v for k, v in sectors.items() if k.startswith("XFTL_HYBRID_")]
     if hybrids:
         cells = ["—", "—"]
-        sizes = []
-        for size in (1, 2):
-            total = new = 0.0
-            for attrs, events in hybrids:
-                for ev in events:
-                    if int(ev.get("xftlWild") or 0) > 0 or size < int(ev.get("xftlMinShipSize") or 1):
-                        continue
-                    lo, hi = int(ev.get("min")), int(ev.get("max"))
-                    count = (lo + hi) / 2 * (BEACON_COUNT_SCALE if hi > 1 else 1)
-                    total += count
-                    new += count * share(ev.get("name"))
-            sizes.append((total / len(hybrids), new / len(hybrids)))
-        (t1, n1), (t2, n2) = sizes
-        cells.append(f"{round(n1)} / {round(t1)} · {round(n2)} / {round(t2)}")
+        total = new = 0.0
+        for attrs, events in hybrids:
+            for ev in events:
+                if int(ev.get("xftlWild") or 0) > 0:
+                    continue
+                lo, hi = int(ev.get("min")), int(ev.get("max"))
+                count = (lo + hi) / 2 * (BEACON_COUNT_SCALE if hi > 1 else 1)
+                total += count
+                new += count * share(ev.get("name"))
+        cells.append(f"{round(new / len(hybrids))} / {round(total / len(hybrids))}")
         rows.append(f"| XFTL_HYBRID_* ({len(hybrids)}) | " + " | ".join(cells) + " |")
 
     head = "| Sector | " + " | ".join(c[0] for c in COLUMNS) + " |\n|---|" + "---|" * len(COLUMNS)
@@ -328,7 +313,7 @@ def main():
     rows = [
         ("Beacon events", "beacon"), ("Named events", "named"), ("Event lists", "lists"),
         ("Text lists (alternative texts)", "textlists"), ("Ship specs", "ships"),
-        ("Choices", "choices"), ("Blue options", "blue"), ("…for big ships", "big_blue"),
+        ("Choices", "choices"), ("Blue options", "blue"), ("…XFTL-only", "big_blue"),
         ("Quest steps marked", "quests"), ("Texts", "texts"),
     ]
     vanilla_beacons = beacons["vanilla"]

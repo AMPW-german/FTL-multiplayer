@@ -16,7 +16,6 @@ for it, in a section for the file it came from:
   and so on): text_events.xml.append;
 - blueprints (blueprints.xml.append, dlcBlueprints.xml.append):
   text_blueprints.xml.append;
-- achievements (achievements.xml.append): text_achievements.xml.append.
 
 So events can go on being written with their text in them, and this moves
 it out afterwards. Text already in the text files stays as it is (it can be
@@ -34,8 +33,6 @@ The keys are named as vanilla's are, by where they are:
   `event_<EVENT>_<element>_text`;
 - a blueprint's fields: `ship_<NAME>_class`, `aug_<NAME>_title`,
   `weapon_<NAME>_desc`... (see mod_text.BLUEPRINT_FIELDS);
-- an achievement's: `<ID>_name` and `<ID>_desc`.
-
 If the event's (or list's, ship's or blueprint's) name isn't the mod's own
 (XFTL_...), the key gets `xftl_` in front, so it can't be one of vanilla's
 (see mod_text.owned_key). If a key's already taken by another text, the new
@@ -53,8 +50,7 @@ import mod_text
 from mod_text import DATA, owned_key, text_entry
 
 # The vanilla file each kind of data file's English goes in
-TARGETS = {"event": mod_text.TEXT_EVENTS, "blueprint": mod_text.TEXT_BLUEPRINTS,
-           "achievement": mod_text.TEXT_ACHIEVEMENTS}
+TARGETS = {"event": mod_text.TEXT_EVENTS, "blueprint": mod_text.TEXT_BLUEPRINTS}
 
 # The wrapper the data files are parsed in, as they're fragments with several
 # elements at the top level, and Slipstream's namespaces
@@ -192,10 +188,6 @@ class Extractor:
                     if child.tag in mod_text.BLUEPRINT_FIELDS[node.tag]:
                         key = "%s_%s_%s" % (mod_text.BLUEPRINT_KEYS[node.tag], name, child.tag)
                         self.add(child, owned_key(name, key), "blueprint")
-            elif node.tag == "achievement":
-                for child in node.children:
-                    if child.tag in ("name", "desc"):
-                        self.add(child, owned_key(name, "%s_%s" % (name, child.tag)), "achievement")
             self.check_placed(node)
         return self.found
 

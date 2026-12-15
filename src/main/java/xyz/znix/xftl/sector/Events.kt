@@ -80,22 +80,6 @@ class Event(
     val boarderCount: IntRange
 
     /**
-     * Which of the event's effects are multiplied by the size of the player's
-     * ship, an XFTL extension: `xftlScale="size"` on `<item_modify>`,
-     * `<autoReward>` (its fuel, missiles, drone parts and scrap, but not its
-     * items) or `<boarders>`. `<damage>` has its own, see [EventHullDamage].
-     *
-     * This lets events be written once for ships of every size: a big ship
-     * needs more scrap to upgrade its systems, has more hull to repair, and
-     * so on.
-     */
-    val scaleItemsBySize: Boolean
-    // The [itemsModify] resources that are scaled: an event can have several
-    // <item_modify>s, one scaled and one not (fuel for the ship's size, but
-    // a fixed number of missiles, say)
-    private val scaledItems: Set<Resource>
-
-    /**
      * The [itemsModify] resources that go up through the game, an XFTL
      * extension (`xftlScale="sector"` on `<item_modify>`): a price that's
      * [sectorPriceFactor] times as much in each sector (a turncoat's, see
@@ -103,8 +87,6 @@ class Event(
      * choice's text can show the price with "\1" (see DialogueWindow).
      */
     private val sectorScaledItems: Set<Resource>
-    val scaleRewardBySize: Boolean
-    val scaleBoardersBySize: Boolean
 
     val statuses: List<EventStatus>
     val removedStuff: List<String>
@@ -195,18 +177,12 @@ class Event(
         addedCrew = ArrayList()
         removedCrew = ArrayList()
 
-        fun Element?.scaledBySize(): Boolean = this?.getAttributeValue("xftlScale") == "size"
         fun Element?.scaledBySector(): Boolean = this?.getAttributeValue("xftlScale") == "sector"
-        scaleItemsBySize = elem.getChildren("item_modify").any { it.scaledBySize() }
-        scaleRewardBySize = elem.getChild("autoReward").scaledBySize()
-        scaleBoardersBySize = elem.getChild("boarders").scaledBySize()
 
-        // Every <item_modify>, not just the first: the mod's events have two
-        // where one's scaled by the ship's size and the other isn't
+        // Every <item_modify>, not just the first
         val modElems = elem.getChildren("item_modify")
         itemsModifySteal = modElems.any { it.getAttributeValue("steal")?.toBoolean() ?: false }
         val items = HashMap<Resource, IntRange>()
-        val scaledTypes = HashSet<Resource>()
         val sectorTypes = HashSet<Resource>()
         for (modElem in modElems) {
             for (child in modElem.children) {
@@ -215,14 +191,11 @@ class Event(
                 val min = child.getAttributeValue("min").toInt()
                 val max = child.getAttributeValue("max").toInt()
                 items[type] = min..max
-                if (modElem.scaledBySize())
-                    scaledTypes += type
                 if (modElem.scaledBySector())
                     sectorTypes += type
             }
         }
         itemsModify = items
-        scaledItems = scaledTypes
         sectorScaledItems = sectorTypes
 
         val crewElem = elem.getChild("crewMember")
@@ -305,16 +278,7 @@ class Event(
         for (e in listOf("weapon", "drone", "augment").flatMap(elem::getChildren)) {
             val name = e.requireAttributeValue("name")
             check(e.children.size == 0)
-            // A random weapon or drone with xftlCombined="true" is always a
-            // double or triple one (see LootPool.getCombinedWeapon), an XFTL
-            // extension
-            val combined = e.getAttributeValue("xftlCombined")?.toBoolean() ?: false
-            check(!combined || (e.name in listOf("weapon", "drone") && name == "RANDOM")) {
-                "xftlCombined is only for a random weapon or drone, in event $debugId"
-            }
             blueprintRewards += when {
-                combined && e.name == "drone" -> COMBINED_DRONE_REWARD
-                combined -> COMBINED_WEAPON_REWARD
                 name == "RANDOM" -> "xftl_rand_${e.name.lowercase()}"
                 else -> name
             }
@@ -330,8 +294,7 @@ class Event(
             val isFire = effect == "fire" || effect == "all"
             val isBreach = effect == "breach" || effect == "all"
 
-            val scaled = damageElem.getAttributeValue("xftlScale") == "size"
-            hullDamage.add(EventHullDamage(amount, system, isFire, isBreach, scaled))
+            hullDamage.add(EventHullDamage(amount, system, isFire, isBreach))
         }
 
         systemUpgrades = ArrayList()
@@ -454,11 +417,10 @@ class Event(
         val player = resourceShip ?: game.player
 
         // The plain resources (fuel, missiles, etc)
-        val size = player.type.shipSize
         // (the sector's number, 1 to 16, not its vanilla difficulty, 0 to 7)
         val sector = game.gameMap.nominalSectorNumber(game.currentBeacon.sector.info.columnNumber)
         val resourcesGained = ResourceSet(itemsModify.mapValues { (type, range) ->
-            val amount = range.random(rand) * if (type in scaledItems) size else 1
+            val amount = range.random(rand)
             if (type in sectorScaledItems) (amount * sectorPriceFactor(sector)).roundToInt() else amount
         })
 
@@ -469,14 +431,6 @@ class Event(
                 "xftl_rand_weapon" -> resourcesGained.addItem(
                     game.lootPool.getWeapon(rand),
                     LootDropGenerator.weaponGenerator(),
-                )
-                COMBINED_WEAPON_REWARD -> resourcesGained.addItem(
-                    game.lootPool.getCombinedWeapon(rand),
-                    LootDropGenerator.combinedWeaponGenerator(),
-                )
-                COMBINED_DRONE_REWARD -> resourcesGained.addItem(
-                    game.lootPool.getCombinedDrone(rand),
-                    LootDropGenerator.combinedDroneGenerator(),
                 )
                 "xftl_rand_drone" -> resourcesGained.addItem(
                     game.lootPool.getDrone(rand),
@@ -551,7 +505,7 @@ class Event(
 
         // Spawn boarders
         if (boarderRace != null) {
-            var count = boarderCount.random() * (if (scaleBoardersBySize) size else 1)
+            var count = boarderCount.random()
             // At most a couple of them in the first sectors, as the start of
             // the game (see GameMap.effectiveSectorNumber)
             val map = game.gameMap
@@ -567,9 +521,7 @@ class Event(
         // For hull damage, we don't need to resolve it - the rooms and systems
         // that are damaged aren't displayed, we only have to evaluate that
         // when the damage is actually applied.
-        resourcesGained.damage += hullDamage.map {
-            if (it.scaleBySize) EventHullDamage(it.amount * size, it.system, it.effectFire, it.effectBreach) else it
-        }
+        resourcesGained.damage += hullDamage
 
         // System upgrades aren't randomised, so we can just copy them over as-is.
         resourcesGained.upgrades += systemUpgrades
@@ -583,15 +535,10 @@ class Event(
             // GameMap.SectorInfo.rewardSectorNumber)
             val sector = game.currentBeacon.sector.rewardSectorNumber + 1
             val rewards = LootDropGenerator.generateRewards(game, rand, autoRewards.second, autoRewards.first, sector)
-            if (scaleRewardBySize) {
-                for (res in Resource.values()) {
-                    rewards[res] = (rewards[res] ?: 0) * size
-                }
-            }
             resourcesGained += rewards
         }
 
-        bossRewards?.addTo(resourcesGained, game, rand, size)
+        bossRewards?.addTo(resourcesGained, game, rand)
 
         // The Scrap Recovery Arm adds 10% to any scrap gained (each one, as
         // they stack). It's added here, so the reward shown is what's given.
@@ -660,12 +607,6 @@ class Event(
                 else -> false
             }
         }
-
-        // The reward name for a random weapon with xftlCombined="true"
-        private const val COMBINED_WEAPON_REWARD = "xftl_rand_combined_weapon"
-
-        // And for a random drone with xftlCombined="true"
-        private const val COMBINED_DRONE_REWARD = "xftl_rand_combined_drone"
 
         // How much hull the Repair Arm repairs each time scrap's collected
         const val REPAIR_ARM_HULL = 2
@@ -761,12 +702,6 @@ class EventHullDamage(
 
     val effectFire: Boolean,
     val effectBreach: Boolean,
-
-    /**
-     * If true, the amount is multiplied by the size of the player's ship when
-     * the event is resolved (`xftlScale="size"`, an XFTL extension).
-     */
-    val scaleBySize: Boolean = false
 )
 
 class EventSystemUpgrade(val amount: Int, val system: String)
@@ -843,13 +778,6 @@ class Choice(val text: IEventText, lazyEvent: Lazy<IEvent>, elem: Element, val d
      * Note this is usually used with (or replaced by) [maxGroup].
      */
     val maxLevel: Int? = elem.getAttributeValue("max_lvl")?.toInt()
-
-    /**
-     * How many systems of [req]'s kind the player's ship needs, an XFTL
-     * extension (`xftlCount`), for big ships with two or three: such as
-     * `req="sensors" xftlCount="2"`. See [xyz.znix.xftl.game.BlueOptions].
-     */
-    val xftlCount: Int? = elem.getAttributeValue("xftlCount")?.toInt()
 
     /**
      * This defines a group of choices, only one of which can be displayed.

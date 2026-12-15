@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla crystal_scout.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_CRYSTAL_SLUG, 7 columns wider at column 3.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_CRYSTAL_SLUG, 4 columns wider at column 3.
 -->
 <FTL>
-<img x="-66" y="-95" w="516" h="499"/>
+<img x="-66" y="-95" w="411" h="499"/>
 <offsets>
 	<cloak x="19" y="17"/>
 </offsets>
 <weaponMounts>
 	<mount x="63" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="126" y="80" rotate="false" mirror="false" slide="right" gib="1"/>
-	<mount x="421" y="170" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="316" y="170" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="52" y="276" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="252" y="156" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="334" y="156" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="217" y="156" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="264" y="156" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -28,7 +28,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>258</x>
+		<x>205</x>
 		<y>126</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>258</x>
+		<x>205</x>
 		<y>249</y>
 	</gib4>
 </explosion>

@@ -31,8 +31,7 @@ class RepairDrone(type: DroneBlueprint) : AbstractIndoorsDrone(type) {
         if (needsWork(pawn!!.room) && !hasHostiles(pawn!!.room))
             return
 
-        // (one the other copies of a combined drone aren't mending, first)
-        for (room in ship.rooms.sortedBy { claimedBySibling(it) }) {
+        for (room in ship.rooms) {
             if (!needsWork(room) || hasHostiles(room) || room == pawn!!.room)
                 continue
 

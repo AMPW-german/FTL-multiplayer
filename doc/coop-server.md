@@ -23,8 +23,11 @@ disk-only again. Each restored campaign reclaims seats independently. When
 captains end a campaign, a matching `.ended` marker prevents its last
 checkpoint from being restored.
 
-The optional `--edition` is `standard` or `ae` (default `ae`). A legacy
-`--fingerprint` argument is accepted only if it matches the calculated value.
+The optional `--edition` is `standard` or `ae` (default `ae`). `--final` is a
+development shortcut: new campaigns start in the sector before the last stand,
+which is topped up to at least six stores, and each fleet hull starts with
+100,000 scrap, one Vulcan, and two Flak I guns instead of its usual weapons.
+A legacy `--fingerprint` argument is accepted only if it matches the calculated value.
 Clients must use protocol version 44 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 256 KiB.

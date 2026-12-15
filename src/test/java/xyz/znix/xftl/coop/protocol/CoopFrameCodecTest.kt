@@ -171,6 +171,8 @@ class CoopFrameCodecTest {
                         ftlChargeProgress = 0.45f,
                         ftlReady = false,
                         canChargeFtl = true,
+                        jumpAnimationProgress = 0.35f,
+                        jumpAnimationArriving = true,
                         projectiles = listOf(
                             SnapshotProjectile(
                                 21,
@@ -196,14 +198,14 @@ class CoopFrameCodecTest {
                         drones = listOf(
                             SnapshotDrone(
                                 22, 1, "DRONE_COMBAT_1", 11f, 12f, 13f, 14f, 0.8f,
-                                true, true, false, true, 0.4f, 0.6f, 0.2f, 1,
+                                true, true, false, true, 0.4f, 0.6f, 0.2f,
                                 SnapshotDronePathKind.COMBAT, 40f, 41f, 42f, 0.1f, 43f, 44f, 0.5f,
                             ),
                         ),
                         interiorDrones = listOf(
                             SnapshotInteriorDrone(
                                 23, 1, "DRONE_BATTLE_1", "battle", 0, 125f, false,
-                                24f, 25f, 0, 1, 1, true, true, 2, 0, 90f,
+                                24f, 25f, 0, 1, 1, true, true, 90f,
                                 crewAnimation(),
                             ),
                         ),

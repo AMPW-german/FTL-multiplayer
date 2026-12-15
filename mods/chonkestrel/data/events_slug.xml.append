@@ -145,13 +145,6 @@
 		<text id="event_XFTL_SLUG_MAP_SELLER_c2_choice"/>
 		<event/>
 	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_SLUG_MAP_SELLER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_SLUG_MAP_SELLER_c3_text"/>
-			<autoReward level="MED">stuff</autoReward>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_SLUG_MAP_SELLER_OUTCOME">
 	<event>
@@ -187,13 +180,6 @@
 		<event>
 			<text id="event_XFTL_SLUG_RAIDER_c2_text"/>
 			<ship load="PIRATE" hostile="true"/>
-		</event>
-	</choice>
-	<choice req="mind" lvl="4" hidden="true">
-		<text id="event_XFTL_SLUG_RAIDER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_SLUG_RAIDER_c3_text"/>
-			<autoReward level="LOW">scrap_only</autoReward>
 		</event>
 	</choice>
 	<choice req="xftl_counter:XFTL_SLUG_POLICY" hidden="true">

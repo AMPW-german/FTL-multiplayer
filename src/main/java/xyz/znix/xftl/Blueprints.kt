@@ -17,19 +17,9 @@ class BlueprintManager {
     val blueprints: Map<String, IBlueprint>
     val itemBlueprints: Map<String, ItemBlueprint>
 
-    // The weapons' blueprint elements, to make the combined weapons from
-    // (see WeaponSizes), and which of them are only in Advanced Edition
-    private val weaponElements = HashMap<String, Element>()
-
-    // The drones' blueprint elements, to make the combined drones from (see
-    // DroneSizes)
-    private val droneElements = HashMap<String, Element>()
-    private val advancedEditionWeapons = HashSet<String>()
     // Whether the file being loaded is one of Advanced Edition's that
     // replaces blueprints (see loadFile)
     private var loadingOverwrite = false
-
-    private var loadingAdvancedEdition = false
 
     private constructor(enableAE: Boolean, loader: (BlueprintManager) -> Unit) {
         blueprints = HashMap()
@@ -58,9 +48,6 @@ class BlueprintManager {
         for (name in toRemove) {
             blueprints.remove(name)
         }
-
-        addCombinedWeapons()
-        addCombinedDrones()
 
         // Remove any blueprints from lists that don't actually exist
         for (bp in blueprints.values) {
@@ -102,7 +89,7 @@ class BlueprintManager {
         get() = blueprints.values.filterIsInstance<LazyShipBlueprint>()
             .filter { it.name.startsWith("PLAYER_SHIP_") }
             .sortedBy { it.name }
-            .firstOrNull { it.isDefaultShip }?.name ?: "PLAYER_SHIP_HARD"
+            .firstOrNull { it.isDefaultShip && it.shipSize == 1 }?.name ?: "PLAYER_SHIP_HARD"
 
     /**
      * The bigger versions of each ship (see [ShipShape]), by the name of the
@@ -134,46 +121,10 @@ class BlueprintManager {
     private fun loadFile(df: Datafile, name: String) {
         val file = df["data/$name"]
         val parseXML = df.parseXML(file)
-        loadingAdvancedEdition = name.startsWith("dlc")
         // Advanced Edition's *Overwrite.xml files replace blueprints on purpose
         loadingOverwrite = name.contains("Overwrite")
         loadDocument(df, parseXML.rootElement)
-        loadingAdvancedEdition = false
         loadingOverwrite = false
-    }
-
-    /**
-     * Add the combined weapons (see [WeaponSizes]): two and three of each
-     * vanilla weapon that can be, in one slot.
-     */
-    private fun addCombinedWeapons() {
-        val mutableBlueprints = blueprints as HashMap<String, IBlueprint>
-        for ((name, elem) in weaponElements) {
-            if (blueprints[name] !is AbstractWeaponBlueprint)
-                continue
-            if (!WeaponSizes.canCombine(elem, name in advancedEditionWeapons))
-                continue
-            for (size in WeaponSizes.SIZES) {
-                val combined = WeaponSizes.combinedElement(elem, size)
-                mutableBlueprints[combined.getAttributeValue("name")] = buildWeaponBlueprint(combined)
-            }
-        }
-    }
-
-    /**
-     * Add the combined drones (see [DroneSizes]): two and three of each
-     * drone that can be, launched from one slot.
-     */
-    private fun addCombinedDrones() {
-        val mutableBlueprints = blueprints as HashMap<String, IBlueprint>
-        for ((name, elem) in droneElements) {
-            if (blueprints[name] !is DroneBlueprint || !DroneSizes.canCombine(elem))
-                continue
-            for (size in DroneSizes.SIZES) {
-                val combined = DroneSizes.combinedElement(elem, size)
-                mutableBlueprints[combined.getAttributeValue("name")] = buildDroneBlueprint(combined)
-            }
-        }
     }
 
     private fun loadDocument(df: Datafile, rootElement: Element) {
@@ -213,18 +164,6 @@ class BlueprintManager {
             } ?: continue
 
             val bpName = elem.requireAttributeValue("name")
-
-            // Remember the weapons' elements, for the combined weapons, and
-            // which are new in Advanced Edition (rather than changed by it)
-            if (elem.name == "weaponBlueprint" && !bpName.startsWith(AE_PREFIX) && bpName !in weaponElements) {
-                weaponElements[bpName] = elem
-                if (loadingAdvancedEdition)
-                    advancedEditionWeapons += bpName
-            }
-            // (Advanced Edition's drones are combined too: the design
-            // covers every vanilla drone, see DroneSizes)
-            if (elem.name == "droneBlueprint" && !bpName.startsWith(AE_PREFIX) && bpName !in droneElements)
-                droneElements[bpName] = elem
 
             if (mutableBlueprints.containsKey(bpName) && !loadingOverwrite) {
                 println("Warning: duplicate blueprint name '$bpName'")
@@ -429,10 +368,9 @@ class LazyShipBlueprint(
     // See ShipBlueprint.shipSize
     val shipSize: Int = elem.getChildTextTrim("shipSize")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
 
-    // See ShipBlueprint.shape, variantOf and vanillaShip
+    // See ShipBlueprint.shape and variantOf
     val shape: ShipShape = ShipShape.parse(elem.getChildTextTrim("xftlShape"), shipSize, name)
     val variantOf: List<String> = parseVariantOf(elem)
-    val vanillaShip: String? = elem.getChildTextTrim("xftlVanillaShip")?.takeIf { it.isNotEmpty() }
 }
 
 /**

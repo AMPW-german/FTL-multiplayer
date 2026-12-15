@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla mantis_bomber.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_MANTIS_ROCK, 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_MANTIS_ROCK, 4 rows longer at row 2.
 -->
 <FTL>
-<img x="-137" y="-90" w="414" h="580"/>
+<img x="-137" y="-90" w="414" h="521"/>
 <offsets>
 	<cloak x="18" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="155" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="259" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="112" y="390" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="301" y="390" rotate="false" mirror="false" slide="right" gib="4"/>
-	<mount x="148" y="265" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="266" y="265" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="112" y="320" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="301" y="320" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="148" y="230" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="266" y="230" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -36,14 +36,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>77</x>
-		<y>290</y>
+		<y>260</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>207</x>
-		<y>290</y>
+		<y>260</y>
 	</gib4>
 </explosion>
 </FTL>

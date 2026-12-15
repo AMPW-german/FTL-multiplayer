@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 53
+const val COOP_PROTOCOL_VERSION = 56
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -269,8 +269,6 @@ data class SnapshotInteriorDrone(
     val targetY: Int,
     val running: Boolean,
     val intruder: Boolean,
-    val scale: Int,
-    val copyIndex: Int,
     val movementSpeed: Float = 80f,
     val animation: SnapshotCrewAnimation,
 )
@@ -329,7 +327,6 @@ data class SnapshotDrone(
     val chargeProgress: Float,
     val animationProgress: Float,
     val aimAngle: Float,
-    val copyIndex: Int,
     val pathKind: SnapshotDronePathKind = SnapshotDronePathKind.NONE,
     val pathX: Float = 0f,
     val pathY: Float = 0f,
@@ -485,6 +482,8 @@ data class SnapshotShip(
     val cargoBlueprintIds: List<String> = emptyList(),
     val droneBlueprintIds: List<String> = emptyList(),
     val overflowItemBlueprintIds: List<String> = emptyList(),
+    val jumpAnimationProgress: Float? = null,
+    val jumpAnimationArriving: Boolean = false,
 )
 data class SeatResources(
     val seatId: Int,
@@ -993,6 +992,12 @@ object CoopFrameCodec {
                         out.writeFloat(ship.ftlChargeProgress)
                         out.writeBoolean(ship.ftlReady)
                         out.writeBoolean(ship.canChargeFtl)
+                        require(ship.jumpAnimationProgress == null ||
+                            ship.jumpAnimationProgress.isFinite() && ship.jumpAnimationProgress in 0f..1f)
+                        require(!ship.jumpAnimationArriving || ship.jumpAnimationProgress != null)
+                        out.writeBoolean(ship.jumpAnimationProgress != null)
+                        ship.jumpAnimationProgress?.let(out::writeFloat)
+                        out.writeBoolean(ship.jumpAnimationArriving)
                         out.writeBoolean(ship.escapeTimer != null)
                         ship.escapeTimer?.let(out::writeFloat)
                         out.writeInt(ship.sensorPower)
@@ -1187,7 +1192,6 @@ object CoopFrameCodec {
                             out.writeFloat(drone.chargeProgress)
                             out.writeFloat(drone.animationProgress)
                             out.writeFloat(drone.aimAngle)
-                            out.writeInt(drone.copyIndex)
                             out.writeByte(drone.pathKind.ordinal)
                             out.writeFloat(drone.pathX)
                             out.writeFloat(drone.pathY)
@@ -1213,8 +1217,6 @@ object CoopFrameCodec {
                             out.writeInt(drone.targetY)
                             out.writeBoolean(drone.running)
                             out.writeBoolean(drone.intruder)
-                            out.writeInt(drone.scale)
-                            out.writeInt(drone.copyIndex)
                             out.writeFloat(drone.movementSpeed)
                             out.writeCrewAnimation(drone.animation)
                         }
@@ -1808,6 +1810,12 @@ object CoopFrameCodec {
                     val ftlChargeProgress = input.readFloat()
                     val ftlReady = input.readBoolean()
                     val canChargeFtl = input.readBoolean()
+                    val jumpAnimationProgress = if (input.readBoolean()) input.readFloat() else null
+                    if (jumpAnimationProgress?.let { !it.isFinite() || it !in 0f..1f } == true)
+                        throw IOException("Invalid jump animation progress")
+                    val jumpAnimationArriving = input.readBoolean()
+                    if (jumpAnimationArriving && jumpAnimationProgress == null)
+                        throw IOException("Jump arrival without animation progress")
                     val escapeTimer = if (input.readBoolean()) input.readFloat() else null
                     val sensorPower = input.readInt()
                     val lifeformScanned = input.readBoolean()
@@ -2054,7 +2062,6 @@ object CoopFrameCodec {
                             input.readFloat(),
                             input.readFloat(),
                             input.readFloat(),
-                            input.readInt(),
                             SnapshotDronePathKind.entries.getOrNull(input.readUnsignedByte())
                                 ?: throw IOException("Unknown drone path kind"),
                             input.readFloat(),
@@ -2085,8 +2092,6 @@ object CoopFrameCodec {
                             input.readInt(),
                             input.readBoolean(),
                             input.readBoolean(),
-                            input.readInt(),
-                            input.readInt(),
                             input.readFloat(),
                             input.readCrewAnimation(),
                         )
@@ -2187,6 +2192,8 @@ object CoopFrameCodec {
                         cargoBlueprintIds = cargoBlueprintIds,
                         droneBlueprintIds = droneBlueprintIds,
                         overflowItemBlueprintIds = overflowItemBlueprintIds,
+                        jumpAnimationProgress = jumpAnimationProgress,
+                        jumpAnimationArriving = jumpAnimationArriving,
                     )
                 }
                 val campaignMap = if (input.readBoolean()) {

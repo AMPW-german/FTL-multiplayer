@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rebel_squat.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_REBEL_ZOLTAN, 6 rows longer at row 5.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_REBEL_ZOLTAN, 4 rows longer at row 5.
 -->
 <FTL>
-<img x="-80" y="-44" w="362" h="580"/>
+<img x="-80" y="-114" w="362" h="580"/>
 <offsets>
 	<cloak x="20" y="17"/>
 </offsets>
 <weaponMounts>
-	<mount x="274" y="39" rotate="false" mirror="true" slide="left" gib="2"/>
-	<mount x="87" y="39" rotate="false" mirror="false" slide="right" gib="1"/>
-	<mount x="57" y="18" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="305" y="18" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="91" y="400" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="224" y="400" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="274" y="109" rotate="false" mirror="true" slide="left" gib="2"/>
+	<mount x="87" y="109" rotate="false" mirror="false" slide="right" gib="1"/>
+	<mount x="57" y="59" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="305" y="59" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="91" y="365" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="224" y="365" rotate="false" mirror="false" slide="right" gib="4"/>
 </weaponMounts>
 <explosion>
 	<gib1>

@@ -6,8 +6,7 @@ changes about the vanilla ones. For the story they're part of, see
 for the new kinds of nebula, see [nebulas.md](nebulas.md).
 
 The sectors are defined in `sector_data.xml.append`, their names in
-`text_sectorname.xml.append`, and their events in `events.xml.append` (and
-`newEvents.xml.append` for the events only for big ships).
+`text_sectorname.xml.append`, and their events in `events.xml.append`.
 
 ## Overview
 
@@ -64,10 +63,7 @@ Act 2 is twice as big as act 1 on the sector map (`GameMap.columnSizeRange`):
 act 1's columns have two to four sectors each, as in vanilla, and act 2's
 four to eight (opening up from two sectors just after the blockade, to
 four). That's about 17 sectors in act 1 and 36 in act 2, so there's more
-choice of route once the Chonkestrel is through the blockade.
-
-Each sector also gets the events for big ships (`XFTL_BIG_*`) when the player
-flies a size 2 ship like the Chonkestrel.
+choice of route once the player is through the blockade.
 
 ## The Blockade Line
 
@@ -81,9 +77,7 @@ in its column (`xftlMidpoint`).
   held by the blockade's command ship, the RSV Vigilance, a size 3 boss
   (see [bosses.md](bosses.md)), through `xftlFinishEvent`: the same ship,
   whichever of them the player comes to. The player has to beat it to
-  leave: fight it, ambush it under cloak, or, in a big
-  ship, answer that it was built to break blockades (and pick up some
-  supplies, and start with its Zoltan shields down). The Rebel fleet advances 1.15
+  leave: fight it, or ambush it under cloak. The Rebel fleet advances 1.15
   times as fast here (`xftlFleetSpeed`).
 - **The reveal:** beating the Vigilance or killing its crew leads to its log (`XFTL_BLOCKADE_REVEAL`), and then Dr. Revic's message
   in the data the player carries: CONCORD has taken over the Rebel fleet, and
@@ -127,8 +121,7 @@ Crystal, Engi, then Zoltan.
   clinic, a relay, refugees, a market, a graveyard, a census...), empty
   beacons (`_NOTHING`), and a pool for each of its two races
   (`XFTL_HYBRIDSEC_<race>`, 2-3 each, four events a race about what
-  CONCORD did to it), plus stores, the events for big ships, and one of
-  CONCORD's. The races' vanilla events are rare: their sectors' first
+  CONCORD did to it), plus stores, and one of CONCORD's. The races' vanilla events are rare: their sectors' first
   hostile and neutral events, and their new events (`XFTL_MORE_*`), 0-1
   each, about one beacon in twenty-five. The events' joined ships are from
   `XFTL_HYBRID_SECTOR_SHIPS`, so they're mostly the pair's hybrids; the
@@ -144,8 +137,7 @@ Crystal, Engi, then Zoltan.
   Mainframe.
 - **Its salvage:** a hybrid is two ships welded into one, so its wreck
   has half as much scrap again as its event gives, and one time in five a
-  twin or triple weapon (`BigShipRewards`, for every hybrid, wherever it's
-  fought).
+  weapon (`BigShipRewards`, for every hybrid, wherever it's fought).
 - **Its music and stores:** both races' music, and the crew of both for
   hire.
 - **How often:** together, about as often as the sectors they replaced, as
@@ -202,9 +194,6 @@ help, and few fights.
   option with a level 2 medbay; the crew can catch it otherwise), the last
   flight academy, and a courier job (a quest to deliver a data chip to
   another beacon).
-- **For big ships:** the militia hail the player as their fleet's flagship,
-  and offer crew, repairs or a weapon.
-- Repairs and supplies here scale with the ship's size (`xftlScale="size"`).
 
 ## The Anvil Yards
 
@@ -222,8 +211,6 @@ it. The sector with the best rewards.
   test range (a blue option with level 3 weapons), the evacuation convoy
   under attack, the drone lab's experimental drone (a blue option with Engi
   crew), and the canteen full of shipwrights.
-- **For big ships:** an unfinished sister ship to strip for its systems,
-  armour or reactor.
 
 ## The Quiet
 
@@ -238,7 +225,6 @@ hide here. With the Free Colonies, the friendliest sector in the game.
   options with Lanius or Slug crew), a drydock run by hand (cheaper repairs,
   but a full overhaul takes long enough for the fleet to catch up), and
   CONCORD's ships trying to get in (a high reward for stopping them).
-- **For big ships:** the usual civilian events.
 
 ## The Maw
 
@@ -368,7 +354,7 @@ as nearly every beacon's in one:
 | Sector | The quest | Its reward |
 |---|---|---|
 | Radiation Fields | An empty research station (a blue option with a Rockman), then its lab at the supernova's core, which pirates are stripping | Radiation Shielding: radiation doesn't hurt anyone aboard |
-| Mirage Expanse | Three ghost signals, one real (blue options with level 2 sensors or a Slug; a guess may be a pirate's bait, whose logs have the real one), then a Slug spy ship's derelict | Phantom Projector: for the first 12 seconds of each fight, the enemies' shots miss more (30 more evasion), and a twin or triple weapon |
+| Mirage Expanse | Three ghost signals, one real (blue options with level 2 sensors or a Slug; a guess may be a pirate's bait, whose logs have the real one), then a Slug spy ship's derelict | Phantom Projector: for the first 12 seconds of each fight, the enemies' shots miss more (30 more evasion) |
 | Dark Reach | A dreadnought's debris trail (a blue option with a Lanius), then the dreadnought, whose turrets hole the hull of a ship that boards it (not the Lanius' way in) | Deep-Field Sensors: the sensors work in nebulas, and a crew member with every skill at level 2 |
 
 - **The Radiation Fields** (radiation): a supernova seeded every nebula with
@@ -394,8 +380,6 @@ as nearly every beacon's in one:
 - **More events:** each faction's sectors get a list of new events
   (`XFTL_MORE_*`, in the `events_*.xml.append` files), at most one per sector
   in act 1, and two to four per sector in act 2.
-- **Events for big ships:** civilian, hostile and nebula lists
-  (`XFTL_BIG_*`), at most one per sector in act 1, and four to six in act 2.
 - **Nebulas:** the Nebula sectors get radiation and dark nebulas (and mirages
   in act 2), and the Slug sectors get mirages.
 - **Hazards:** asteroid fields, suns and pulsars are stronger in act 2, and

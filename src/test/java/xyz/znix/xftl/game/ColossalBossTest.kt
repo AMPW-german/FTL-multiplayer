@@ -50,19 +50,18 @@ class ColossalBossTest {
     }
 
     @Test
-    fun testItsDronesAreTwinsAndTriples() {
+    fun testItsDronesAreAsBlueprinted() {
         val kit = createKit()
         val drones = kit.boss.droneSystems.single()
 
-        // The Vigilance's a tier II boss: one triple, and the rest twins,
-        // with the power and drone parts for them
-        val sizes = drones.drones.mapNotNull { it?.type?.combinedCount }
-        assertEquals(listOf(3, 2), sizes)
+        // The boss has its blueprint's ordinary drones, with the power and
+        // drone parts for them
+        assertEquals(2, drones.drones.count { it != null })
         val power = drones.drones.sumOf { it?.type?.power ?: 0 }
         assertTrue("${drones.energyLevels} < $power", drones.energyLevels >= power)
-        // (enough for each copy twice, counting those it's launched already)
+        // (enough for each drone twice, counting those it's launched already)
         val launched = drones.drones.sumOf { it?.liveCopies?.size ?: 0 }
-        assertTrue("${kit.boss.dronesCount} + $launched", kit.boss.dronesCount + launched >= 2 * 5)
+        assertTrue("${kit.boss.dronesCount} + $launched", kit.boss.dronesCount + launched >= 2 * 2)
     }
 
     @Test

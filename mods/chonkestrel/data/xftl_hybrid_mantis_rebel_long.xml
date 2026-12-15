@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla mantis_fighter.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_MANTIS_REBEL, 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_MANTIS_REBEL, 4 rows longer at row 2.
 -->
 <FTL>
 <img x="-51" y="-105" w="366" h="580"/>
@@ -13,7 +13,7 @@
 	<mount x="319" y="120" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="162" y="80" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="220" y="80" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="54" y="280" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="54" y="245" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>

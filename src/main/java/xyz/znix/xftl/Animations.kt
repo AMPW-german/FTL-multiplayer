@@ -140,11 +140,6 @@ class Animations {
         // and then resolve it at the end.
         val boostAnim = xml.getChildTextTrim("boost")
 
-        // A combined weapon's own image (made by tools/weapon_sizes.py, an
-        // XFTL extension) says where each of its barrels' shots come out,
-        // relative to the fire point
-        val barrels = xml.getChildTextTrim("xftlBarrels")?.split(",")?.map { it.trim().toInt() }
-
         return WeaponAnimationSpec(
             anim.sheet,
             anim.x,
@@ -156,8 +151,7 @@ class Animations {
             firePoint,
             chargeImage,
             chargeOffset,
-            boostAnim,
-            barrels
+            boostAnim
         )
     }
 
@@ -184,14 +178,7 @@ class Animations {
          */
         val chargeOffset: Int,
 
-        private val boostAnimName: String?,
-
-        /**
-         * For a combined weapon's own image (see WeaponSizes), where each of
-         * its barrels' shots come out, across from the fire point (the first
-         * is 0); null for any other weapon's.
-         */
-        val barrels: List<Int>? = null
+        private val boostAnimName: String?
     ) {
         /**
          * For charge weapons and weapons that improve over time, this has the
@@ -277,7 +264,7 @@ class Animations {
             // as the Federation's artillery's (weapons/blank.png, a single
             // clear pixel, for a 400x100 sheet): a frame outside the image
             // would show whatever's next to it in the texture atlas (the
-            // missing image's warning sign, on the Chonksprey's nose), so it
+            // missing image's warning sign), so it
             // only shows what's in the image.
             val effectiveFrameWidth = frameWidth.coerceAtMost(sheetImage.width)
             val left = (x * frameWidth).coerceAtMost(sheetImage.width - effectiveFrameWidth)
@@ -291,8 +278,7 @@ class Animations {
         // (the Federation's artillery's, artillery_fed, isn't skipped: its
         // sheet's a single clear pixel, as its gun's drawn in its ship's
         // hull, and getSprite keeps its frames inside it. Skipping it gave
-        // its weapon the missing image, a warning sign on the Chonksprey's
-        // nose, where its guns are mounted.)
+        // its weapon the missing image's warning sign.)
         val TMP_BROKEN_IMAGES = setOf("explosion_big1", "room_touch2x2", "room_touch2x1")
 
         // How long it takes a weapon animation to play from the charged frame to the end.

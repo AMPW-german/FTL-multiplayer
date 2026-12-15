@@ -169,10 +169,7 @@ abstract class AbstractProjectile(
 
     protected abstract fun renderPreTranslated(g: Graphics)
 
-    /**
-     * How many times bigger than its image this is drawn: more than once for
-     * a combined weapon's shots (see WeaponSizes.projectileScale).
-     */
+    /** How many times bigger than its image this is drawn. */
     open val drawScale: Float get() = 1f
 
     /**
@@ -435,8 +432,7 @@ abstract class AbstractProjectile(
 abstract class AbstractWeaponProjectile(val type: AbstractWeaponBlueprint, val target: Room) :
     AbstractProjectile(target.ship) {
 
-    // A combined weapon's shots are bigger (see WeaponSizes)
-    override val drawScale: Float get() = WeaponSizes.projectileScale(type.combinedCount)
+    override val drawScale: Float get() = 1f
 
 
     /**

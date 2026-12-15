@@ -128,34 +128,22 @@ class AutoplayDirector(
     private val fightingShips = LinkedHashSet<xyz.znix.xftl.Ship>()
     private val log = ArrayList<String>()
 
-    // For the summary: the enemies' weapons, by the shape of ship (how many,
-    // and how many double and triple ones), and the stores' contents, by
-    // the sort of sector they're in (see StoreProfile and doc/game/weapon-sizes.md)
-    private class WeaponCount(var ships: Int = 0, var weapons: Int = 0, var doubles: Int = 0, var triples: Int = 0,
-                              var shipsWithCombined: Int = 0)
+    // For the summary: the enemies' weapons, by the shape of ship, and the
+    // stores' contents, by the sort of sector they're in (see StoreProfile)
+    private class WeaponCount(var ships: Int = 0, var weapons: Int = 0)
     private val enemyWeapons = LinkedHashMap<String, WeaponCount>()
     private val storeWeapons = LinkedHashMap<String, WeaponCount>()
     private val storesBySector = LinkedHashMap<String, Int>()
     private val shipsCounted: MutableSet<xyz.znix.xftl.Ship> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
 
-    // A ship's weapons, for the log: "Burst Laser II (x2), Artemis"
     private fun weaponsOf(ship: xyz.znix.xftl.Ship): String =
-        ship.hardpoints.mapNotNull { it.weapon?.type }.joinToString { weaponName(it) }
-
-    private fun weaponName(weapon: AbstractWeaponBlueprint): String {
-        val base = weapon.combinedOf.firstOrNull() ?: weapon.name
-        return if (weapon.isCombined) "$base (x${weapon.combinedCount})" else base
-    }
+        ship.hardpoints.mapNotNull { it.weapon?.type }.joinToString { it.name }
 
     // Count a ship's weapons into counts, under key
     private fun countWeapons(counts: LinkedHashMap<String, WeaponCount>, key: String, weapons: List<AbstractWeaponBlueprint>) {
         val count = counts.getOrPut(key) { WeaponCount() }
         count.ships++
         count.weapons += weapons.size
-        count.doubles += weapons.count { it.combinedCount == 2 }
-        count.triples += weapons.count { it.combinedCount >= 3 }
-        if (weapons.any { it.isCombined })
-            count.shipsWithCombined++
     }
 
     fun updateError(ex: Exception) {
@@ -391,8 +379,7 @@ class AutoplayDirector(
                     player.rerollDebugWeapons()
                     note("  Player's weapons: ${weaponsOf(player)}")
                 }
-                // Each enemy's weapons, to see how many are double or triple
-                // (see doc/game/weapon-sizes.md)
+                // Each enemy's weapons, by the shape of ship
                 for (enemy in enemies) {
                     if (!shipsCounted.add(enemy))
                         continue
@@ -778,7 +765,7 @@ class AutoplayDirector(
 
     /**
      * Out of a fight, with crew hurt or boarders aboard, power the medbays
-     * up first (the Chonkestrel starts with its medbay off), taking the
+     * up first, taking the
      * power from the weapons, or else the drones, hacking, mind control,
      * teleporter or cloaking, if it has to (the battle driver powers the
      * weapons again in the next fight). The crew's AI sends the hurt to
@@ -969,7 +956,7 @@ class AutoplayDirector(
         val profile = StoreProfile.of(game.currentBeacon.sector.info).name.lowercase()
         val weapons = store.weapons.filterNotNull()
         note("Store ($profile sector): sections ${store.sections.joinToString { it.name.lowercase() }}; " +
-                "weapons: ${weapons.joinToString { weaponName(it) }.ifEmpty { "none" }}; " +
+                "weapons: ${weapons.joinToString { it.name }.ifEmpty { "none" }}; " +
                 "drones ${store.drones.count { it != null }}, augments ${store.augments.count { it != null }}, " +
                 "crew ${store.crew.filterNotNull().joinToString { c -> c.race.name + c.skills.values.joinToString("", "[", "]") { v -> if (v >= 1f) "2" else if (v >= 0.5f) "1" else "0" } }}; " +
                 "fuel ${store.availableResources[Resource.FUEL]}, missiles ${store.availableResources[Resource.MISSILES]}, " +
@@ -1004,8 +991,7 @@ class AutoplayDirector(
         val fitted = ArrayList<String>()
         for ((index, item) in player.cargoBlueprints.withIndex()) {
             item ?: continue
-            if (item is AbstractWeaponBlueprint && item.name !in Ship.RANDOMIZE_EXCLUDED &&
-                item.combinedOf.none { it in Ship.RANDOMIZE_EXCLUDED }
+            if (item is AbstractWeaponBlueprint && item.name !in Ship.RANDOMIZE_EXCLUDED
             ) {
                 val slot = weaponSlotFor(player, item)
                 if (slot != null) {
@@ -1028,7 +1014,6 @@ class AutoplayDirector(
             // the power (see upgrade), to fit later
             val hasSlot = when (item) {
                 is AbstractWeaponBlueprint -> item.name !in Ship.RANDOMIZE_EXCLUDED &&
-                        item.combinedOf.none { it in Ship.RANDOMIZE_EXCLUDED } &&
                         player.hardpoints.indices.any { player.weaponsFor(it) != null && player.hardpoints[it].weapon == null }
                 is DroneBlueprint -> player.droneSystems.any { null in it.drones }
                 else -> false
@@ -1043,7 +1028,7 @@ class AutoplayDirector(
         // enemy, such as the healing bombs
         for (hardpoint in player.hardpoints) {
             val type = hardpoint.weapon?.type ?: continue
-            if (type.name !in Ship.RANDOMIZE_EXCLUDED && type.combinedOf.none { it in Ship.RANDOMIZE_EXCLUDED })
+            if (type.name !in Ship.RANDOMIZE_EXCLUDED)
                 continue
             hardpoint.weapon?.let { player.weaponsFor(it)?.setWeaponPower(it, false) }
             hardpoint.weapon = null
@@ -1229,7 +1214,7 @@ class AutoplayDirector(
             else -> minOf(weapon.shots, 2)
         }
         val weapons = store.weapons.withIndex()
-            .filter { (_, w) -> w != null && w.name !in Ship.RANDOMIZE_EXCLUDED && w.combinedOf.none { it in Ship.RANDOMIZE_EXCLUDED } }
+            .filter { (_, w) -> w != null && w.name !in Ship.RANDOMIZE_EXCLUDED }
             .sortedByDescending { (_, w) -> weaponScore(w!!) * 1000 + w.cost }
         for ((index, weapon) in weapons) {
             weapon!!
@@ -1434,8 +1419,7 @@ class AutoplayDirector(
             appendLine("Stores in each sector: " + storesBySector.entries.joinToString { "${it.key.substringBefore(" x")} ${it.value}" })
             fun weaponLine(title: String, counts: Map<String, WeaponCount>) {
                 appendLine("$title: " + counts.entries.joinToString("; ") { (key, c) ->
-                    "$key: ${c.ships} (${c.shipsWithCombined} with combined), ${c.weapons} weapons, " +
-                            "${c.doubles} double, ${c.triples} triple"
+                    "$key: ${c.ships} ships, ${c.weapons} weapons"
                 }.ifEmpty { "none" })
             }
             weaponLine("Enemy weapons, by shape", enemyWeapons)

@@ -36,12 +36,11 @@ same name (a mod can only append to a file vanilla has):
 - `text_blueprints.xml.append`: the Chonkestrel's and the augments'
   names and descriptions, and the generated ships' classes and names, in a
   block for each script that makes them;
-- `text_achievements.xml.append`: the ship achievements;
 - `text_sectorname.xml.append`: the sectors' names;
 - `text_misc.xml.append`: the rest (the Mainframe on the map, the relay
   codes' line).
 
-The translations of all five go in the one `text-<lang>.xml.append`,
+The translations of all four go in the one `text-<lang>.xml.append`,
 appended to vanilla's `text-<lang>.xml`.
 
 The strings shown before the game has found `ftl.dat`

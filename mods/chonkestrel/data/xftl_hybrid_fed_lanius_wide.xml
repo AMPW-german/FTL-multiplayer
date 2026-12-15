@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla fed_scout.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_FED_LANIUS, 6 columns wider at column 5.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_FED_LANIUS, 4 columns wider at column 5.
 -->
 <FTL>
-<img x="-70" y="-55" w="641" h="314"/>
+<img x="-70" y="-55" w="571" h="314"/>
 <offsets>
 	<cloak x="20" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="213" y="140" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="556" y="140" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="486" y="140" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="244" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="525" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="315" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="385" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="455" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="291" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="338" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -28,7 +28,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>320</x>
+		<x>285</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>320</x>
+		<x>285</x>
 		<y>157</y>
 	</gib4>
 </explosion>

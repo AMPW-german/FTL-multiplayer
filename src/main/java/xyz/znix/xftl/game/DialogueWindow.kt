@@ -687,9 +687,8 @@ class DialogueWindow private constructor(
     }
 
     /**
-     * How tall a weapon, drone or augment's row is: as tall as its image (a
-     * twin or triple weapon's copies, side by side, take up more), or a
-     * line of text.
+     * How tall a weapon, drone or augment's row is: as tall as its image, or
+     * a line of text.
      */
     private fun blueprintRowHeight(bp: Blueprint): Int = when (bp) {
         is AbstractWeaponBlueprint -> max(TEXT_ROW_HEIGHT, weaponSpan(bp))
@@ -698,12 +697,10 @@ class DialogueWindow private constructor(
         else -> error("Can't draw non-weapon/drone/augment blueprint: $bp")
     }
 
-    // How tall a weapon's launcher is, lying on its side, with its copies
-    // (which are spread either side of the first, see WeaponSizes)
+    // How tall a weapon's launcher is, lying on its side
     private fun weaponSpan(bp: AbstractWeaponBlueprint): Int {
         val launcher = bp.getLauncher(game)
-        val offsets = bp.copyOffsets(launcher)
-        return launcher.getChargedImage(game).width + offsets.maxOf { it.x } - offsets.minOf { it.x }
+        return launcher.getChargedImage(game).width
     }
 
     // The baseline of a line of text in the middle of a row [height] tall
@@ -716,7 +713,6 @@ class DialogueWindow private constructor(
         val nameY = rowTextY(top, height)
         when (bp) {
             is AbstractWeaponBlueprint -> {
-                // (the first copy in the middle of the row, the rest either side)
                 val chargedImage = bp.getLauncher(game).getChargedImage(game)
                 bp.drawLauncherUI(game, g, boxX + 10f, top + (height - chargedImage.width) / 2f)
 
@@ -725,8 +721,8 @@ class DialogueWindow private constructor(
             }
 
             is DroneBlueprint -> {
-                // (centred on its own width, so a twin's or triple's wider
-                // icon stays inside the box, left of its name)
+                // (centred on its own width, so the icon stays inside the box,
+                // left of its name)
                 bp.drawIconUI(game, ConstPoint(boxX + 10 + bp.iconSize.x / 2, top + height / 2))
 
                 val name = game.translator[bp.title!!]
@@ -829,7 +825,7 @@ class DialogueWindow private constructor(
         }
         return ships.any { ship ->
             BlueOptions.meets(
-                ship, game.blueprintManager, req, choice.minLevel, choice.maxLevel, choice.xftlCount
+                ship, game.blueprintManager, req, choice.minLevel, choice.maxLevel
             )
         }
     }
@@ -1436,12 +1432,6 @@ class DialogueWindow private constructor(
             window.loadEvent(EvaluatedEvent(startingEvent, game, null, seed, resourceShip = window.personalResourceShip))
             return window
         }
-
-        /**
-         * The req name for the size of the player's ship, an XFTL extension
-         * (see [BlueOptions]).
-         */
-        const val SHIP_SIZE_REQ = BlueOptions.SHIP_SIZE
 
         // Not translated, as it's only for debugging
         private const val DEBUG_SKIP_TEXT = "(DEBUG) Skip Event"

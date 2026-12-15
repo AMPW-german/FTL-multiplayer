@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla fed_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_FED_MANTIS, 7 columns wider at column 1.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_FED_MANTIS, 4 columns wider at column 1.
 -->
 <FTL>
-<img x="-67" y="-38" w="659" h="331"/>
+<img x="-67" y="-38" w="554" h="331"/>
 <offsets>
 	<cloak x="18" y="20"/>
 </offsets>
 <weaponMounts>
-	<mount x="392" y="65" rotate="false" mirror="true" slide="left" gib="2"/>
-	<mount x="512" y="65" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="287" y="65" rotate="false" mirror="true" slide="left" gib="2"/>
+	<mount x="407" y="65" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="82" y="129" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="577" y="129" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="163" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="224" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="285" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="472" y="129" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="137" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="172" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="207" y="120" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -23,13 +23,13 @@
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>11</x>
-		<y>82</y>
+		<y>18</y>
 	</gib1>
 	<gib2>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>329</x>
+		<x>277</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>329</x>
+		<x>277</x>
 		<y>165</y>
 	</gib4>
 </explosion>

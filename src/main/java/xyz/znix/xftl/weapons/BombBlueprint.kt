@@ -33,10 +33,6 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         private var target: Room? = null
         private var hasFired = false
 
-        // For a combined bomb launcher (see WeaponSizes), the rooms its other
-        // copies' bombs go to, at the same time as the main one's
-        private val copyTargets = ArrayList<Room>()
-
         override val isFiring: Boolean get() = target != null
 
         override val coopFiringProgress: Float
@@ -93,8 +89,6 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
             if (!hasFired && fireAnimationFrame >= animation.fireFrame) {
                 doBombFire(target)
-                for (copyTarget in copyTargets)
-                    doBombFire(copyTarget)
                 hasFired = true
             }
 
@@ -105,7 +99,6 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
         private fun stopFiring() {
             target = null
-            copyTargets.clear()
             hasFired = false
             firingAnimationTimer = 0f
         }
@@ -121,15 +114,8 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         }
 
         override fun fire(targetSource: () -> Room) {
-            fireCombined { targetSource() }
-        }
-
-        override fun fireCombined(targetFor: (copy: Int) -> Room) {
             fire()
-            this.target = targetFor(0)
-            copyTargets.clear()
-            for (copy in 1 until type.combinedCount)
-                copyTargets += targetFor(copy)
+            this.target = targetSource()
 
             type.launchSounds?.get()?.play()
         }
@@ -149,10 +135,6 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
             if (target != null) {
                 SaveUtil.addRoomRef(elem, "target", refs, target!!)
             }
-            for ((i, copyTarget) in copyTargets.withIndex()) {
-                if (refs.contains(copyTarget.ship))
-                    SaveUtil.addRoomRef(elem, "copyTarget$i", refs, copyTarget)
-            }
         }
 
         override fun loadFromXML(elem: Element, refs: RefLoader) {
@@ -163,11 +145,6 @@ class BombBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
             if (elem.getChild("target") != null) {
                 SaveUtil.getRoomRef(elem, "target", refs) { target = it }
-            }
-            var i = 0
-            while (elem.getChild("copyTarget$i") != null) {
-                SaveUtil.getRoomRef(elem, "copyTarget$i", refs) { copyTargets += it }
-                i++
             }
         }
     }

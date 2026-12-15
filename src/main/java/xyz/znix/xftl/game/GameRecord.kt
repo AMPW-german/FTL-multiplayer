@@ -10,8 +10,6 @@ import xyz.znix.xftl.crew.Skill
 import xyz.znix.xftl.savegame.SaveUtil
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
-import xyz.znix.xftl.weapons.DroneSizes
-import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.random.Random
 
 /**
@@ -232,9 +230,8 @@ data class GameRecord(
          * names (see CrewNameManager), from [names], which gives the names for
          * a preset. The further it got (so the higher it scores),
          * the more it has, as a real game would: more crew, more skilled,
-         * more and better weapons and drones (more of them twins and
-         * triples), more augments (the mod's own among them), and higher
-         * system levels, up to the Chonkestrel's limits.
+         * more and better weapons and drones, more augments (the mod's own
+         * among them), and higher system levels, up to the stock ships' limits.
          */
         @JvmStatic
         fun random(blueprints: BlueprintManager, names: (String) -> CrewNameManager, rand: Random): GameRecord {
@@ -250,22 +247,11 @@ data class GameRecord(
             val races = all.filterIsInstance<CrewBlueprint>().filter { (it.rarity ?: 0) > 0 }
                 .ifEmpty { all.filterIsInstance<CrewBlueprint>() }
 
-            // A weapon or drone: a single one, or its twin or triple (if the
-            // game has them), more often the further it got
-            fun <T : Blueprint> item(pool: List<T>, nameFor: (String, Int) -> String): String {
-                val name = pool.random(rand).name
-                val size = when {
-                    rand.nextFloat() >= progress -> 1
-                    rand.nextFloat() < progress * 0.6f -> 3
-                    else -> 2
-                }
-                val combined = nameFor(name, size)
-                return if (size > 1 && blueprints.getOrNull(combined) != null) combined else name
-            }
+            fun <T : Blueprint> item(pool: List<T>): String = pool.random(rand).name
             val weapons = all.filterIsInstance<AbstractWeaponBlueprint>()
-                .filter { (it.rarity ?: 0) > 0 && !it.isCombined }
+                .filter { (it.rarity ?: 0) > 0 }
             val drones = all.filterIsInstance<DroneBlueprint>()
-                .filter { (it.rarity ?: 0) > 0 && !it.isCombined }
+                .filter { (it.rarity ?: 0) > 0 }
             // Any augment with a name, the mod's own (found nowhere but
             // their quests and bosses) among them
             val augments = all.filterIsInstance<AugmentBlueprint>().filter { it.title != null }
@@ -288,7 +274,7 @@ data class GameRecord(
                 score = score(stats, sector, win, difficulty),
                 outcome = outcome,
                 difficulty = difficulty,
-                shipName = "Chonkestrel",
+                shipName = "Kestrel",
                 startTime = stats.startTime,
                 durationSeconds = stats.playedSeconds.toInt(),
                 sector = sector,
@@ -297,7 +283,7 @@ data class GameRecord(
                 shipsCrewKilled = stats.shipsCrewKilled,
                 scrap = stats.scrapCollected,
                 crewLost = stats.crewLost,
-                crew = List(scaled(4, 18)) {
+                crew = List(scaled(2, 8)) {
                     val race = races.random(rand)
                     val colour = rand.nextInt(0, race.numberOfColours.coerceAtLeast(1))
                     // (a human's sex goes with their look, as LivingCrewInfo.isFemale has it)
@@ -308,19 +294,17 @@ data class GameRecord(
                     CrewRecord(nameManager.getForGender(male, rand), race.name, colour, Skill.entries.map { scaled(0, 5) })
                 },
                 systems = randomSystems(progress, rand),
-                weapons = if (weapons.isEmpty()) emptyList() else List(scaled(2, 8)) { item(weapons, WeaponSizes::nameFor) },
-                drones = if (drones.isEmpty()) emptyList() else List(scaled(0, 6)) { item(drones, DroneSizes::nameFor) },
-                augments = augments.shuffled(rand).take(scaled(0, 6)).map { it.name },
+                weapons = if (weapons.isEmpty()) emptyList() else List(scaled(1, 4)) { item(weapons) },
+                drones = if (drones.isEmpty()) emptyList() else List(scaled(0, 3)) { item(drones) },
+                augments = augments.shuffled(rand).take(scaled(0, 3)).map { it.name },
                 namePreset = namePreset,
             )
         }
 
         /**
-         * The systems of a made-up game (see [random]), as the Chonkestrel
-         * might have them [progress] of the way through the game: the
-         * further on, the more of them (several shields, weapons, drones,
-         * engines and sensors systems, and the rarer systems), and the
-         * higher their levels.
+         * The systems of a made-up game (see [random]), as a stock ship might
+         * have them [progress] of the way through the game: the further on,
+         * the more optional systems it has, and the higher their levels.
          */
         private fun randomSystems(progress: Float, rand: Random): List<SystemRecord> {
             fun count(least: Int, most: Int): Int =
@@ -330,18 +314,18 @@ data class GameRecord(
 
             val systems = ArrayList<SystemRecord>()
             fun add(name: String, copies: Int, most: Int) = repeat(copies) { systems += SystemRecord(name, level(most)) }
-            add("shields", count(1, 2), 8)
-            add("engines", count(1, 2), 8)
+            add("shields", 1, 8)
+            add("engines", 1, 8)
             add("oxygen", 1, 3)
-            add("weapons", count(1, 3), 8)
-            add("drones", count(0, 2), 8)
+            add("weapons", 1, 8)
+            add("drones", count(0, 1), 8)
             add("medbay", 1, 3)
             add("pilot", 1, 3)
-            add("sensors", count(1, 2), 3)
+            add("sensors", 1, 3)
             add("doors", 1, 3)
             // The rarer systems, more of them the further it got
             for (name in listOf("teleporter", "cloaking", "hacking", "mind", "clonebay", "battery").shuffled(rand).take(count(0, 6)))
-                add(name, 1, if (name == "battery") 2 else 8)
+                add(name, 1, if (name == "battery") 2 else 3)
             return systems
         }
 
@@ -385,16 +369,8 @@ data class GameRecord(
             null
         }
 
-        /**
-         * The ship's name as the statistics screen shows it: its title in
-         * the hangar, without the "The" (the Chonkestrel, not The
-         * Chonkestrel). A record from before took its class instead, the
-         * Chonkestrel Cruiser, which is the Chonkestrel too.
-         */
-        private fun shipName(title: String): String = when (title) {
-            "Chonkestrel Cruiser" -> "Chonkestrel"
-            else -> title.removePrefix("The ")
-        }
+        /** The ship's name as the statistics screen shows it: its title without the "The". */
+        private fun shipName(title: String): String = title.removePrefix("The ")
 
         /** [games] and [record], the best [TOP_GAMES] of them by score, best first. */
         @JvmStatic

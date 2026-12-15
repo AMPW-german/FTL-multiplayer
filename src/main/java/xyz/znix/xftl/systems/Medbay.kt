@@ -65,17 +65,11 @@ class Medbay(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     override fun loadSystem(elem: Element, refs: RefLoader) = Unit
 
     companion object {
-        /**
-         * How fast the medbay heals at [level] (zero-indexed): vanilla's 1,
-         * 1.5 and 3 times, then, past its three bars (the Chonkestrel mod
-         * lets it go to six), less and less for each, as with the cloak
-         * (see Cloaking.durationFor).
-         */
+        /** How fast the medbay heals at [level] (zero-indexed). */
         fun speedForLevel(level: Int): Float = SPEEDS[level.coerceIn(0, SPEEDS.size - 1)]
 
-        private val SPEEDS = listOf(1f, 1.5f, 3f, 3.75f, 4.25f, 4.5f)
+        private val SPEEDS = listOf(1f, 1.5f, 3f)
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to six. */
         const val VANILLA_MAX_POWER = 3
 
         val INFO: SystemInfo = MedbayInfo

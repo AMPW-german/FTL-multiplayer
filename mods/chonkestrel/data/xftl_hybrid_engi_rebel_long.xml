@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla circle_scout.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_ENGI_REBEL, 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_ENGI_REBEL, 4 rows longer at row 2.
 -->
 <FTL>
 <img x="-86" y="-47" w="346" h="580"/>
@@ -12,15 +12,15 @@
 	<mount x="76" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="270" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="179" y="32" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="295" y="348" rotate="false" mirror="false" slide="right" gib="4"/>
-	<mount x="71" y="222" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="295" y="278" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="71" y="187" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>44</x>
+		<x>22</x>
 		<y>1</y>
 	</gib1>
 	<gib2>

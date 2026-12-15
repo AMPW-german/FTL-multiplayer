@@ -40,8 +40,6 @@ import xyz.znix.xftl.weapons.AbstractWeaponInstance
 import xyz.znix.xftl.weapons.BeamBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
-import xyz.znix.xftl.weapons.ShadowTargets
-import xyz.znix.xftl.weapons.WeaponSizes
 import java.util.*
 import kotlin.math.*
 
@@ -835,9 +833,6 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 val mousePos = ConstPoint(gc.input.mouseX, gc.input.mouseY)
                 val shipPos = mousePos - game.getEnemyPosition(room.ship)
                 val beam = SelectedTarget.BeamAim(weapon, id, room.ship, shipPos)
-                // A combined beam goes on through the other enemy ships'
-                // windows, or is longer in this one (see WeaponSizes)
-                beam.length = WeaponSizes.beamLength(beam.length, weapon.type.combinedCount)
                 beam.autofire = aimingWithAutofire
                 beamTargeting = beam
                 beamTargetingStartPos.set(mousePos)
@@ -1768,13 +1763,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         return Pair(topOfStack, topOfPowered)
     }
 
-    // The ship's reactor power, including any from backup batteries, which
-    // can't take it past the biggest reactor
+    // The ship's reactor power, including any extra power from backup batteries
     private val reactorTotalPower: Int
-        get() {
-            val withBatteries = ship.purchasedReactorPower + ship.batterySystems.sumOf { it.contributedPower }
-            return withBatteries.coerceAtMost(maxOf(ship.maxReactorPower, ship.purchasedReactorPower))
-        }
+        get() = ship.purchasedReactorPower + ship.batterySystems.sumOf { it.contributedPower }
 
     // The most power bars the reactor's stack has room for: as much as it
     // can be upgraded to, or has now (such as in debug mode)
@@ -2633,8 +2624,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
      * The units under the mouse at [mouseX], [mouseY]: the crew and drones
      * aboard the player's ship and the ships it's facing (the player's own,
      * their boarders and the enemy's), in a room the player can see into.
-     * A bulwark's caught anywhere over the cells it stands on. There can be
-     * more than one: in a fight, the player's crew and an enemy share a cell.
+     * There can be more than one: in a fight, the player's crew and an enemy
+     * share a cell.
      */
     private fun findHoveredUnits(mouseX: Int, mouseY: Int, playerShipPosition: IPoint): List<AbstractCrew> {
         val candidates = if (coopShipInteriorInputEnabled) ArrayList<AbstractCrew>(ship.crew) else ArrayList<AbstractCrew>()
@@ -2648,7 +2639,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             if (!unit.room.playerHasVision || unit.currentAction == AbstractCrew.Action.DYING)
                 return@filter false
             val pos = crewScreenPos(unit, playerShipPosition)
-            val size = ROOM_SIZE * unit.cellsWide
+            val size = ROOM_SIZE
             mouseX in pos.x until pos.x + size && mouseY in pos.y until pos.y + size
         }
     }
@@ -3037,7 +3028,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun openJumpMap() {
-        if (!ship.isFtlReady || !ship.canChargeFTL)
+        if (!ship.isFtlReady || !ship.canChargeFTL || game.isPlayerJumping || ship.jumpAnimationProgress != null)
             return
 
         showJumpMap()
@@ -3149,30 +3140,33 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     private fun enterSector(sectorInfo: GameMap.SectorInfo) {
-        // The jump to the next sector takes fuel, as any jump does (as much
-        // as one from the sector it leaves, see Ship.fuelPerJump)
-        game.player.fuelCount = (game.player.fuelCount - game.player.fuelPerJump).coerceAtLeast(0)
+        val started = game.startPlayerJump {
+            val sector = game.gameMap.generateSector(sectorInfo, game)
+            game.sectorEntered(sector)
+            game.currentBeacon = sector.startBeacon
+            storeAlreadyOpened = false
 
-        val sector = game.gameMap.generateSector(sectorInfo, game)
-        game.sectorEntered(sector)
-        game.currentBeacon = sector.startBeacon
-        storeAlreadyOpened = false
+            // The Distraction Buoys say they've been deployed, as in vanilla, at
+            // the end of the sector's start event (or on their own, if it has
+            // none to show)
+            if (game.player.hasAugment(AugmentBlueprint.DISTRACTION_BUOYS)) {
+                val message = game.translator["distraction"]
+                val start = currentWindow as? DialogueWindow
+                if (start != null)
+                    start.appendText(message)
+                else
+                    showSyntheticDialogue(DialogueWindow.SyntheticEvent(message))
+            }
 
-        // The Distraction Buoys say they've been deployed, as in vanilla, at
-        // the end of the sector's start event (or on their own, if it has
-        // none to show)
-        if (game.player.hasAugment(AugmentBlueprint.DISTRACTION_BUOYS)) {
-            val message = game.translator["distraction"]
-            val start = currentWindow as? DialogueWindow
-            if (start != null)
-                start.appendText(message)
-            else
-                showSyntheticDialogue(DialogueWindow.SyntheticEvent(message))
+            // In case we were at a store
+            // TODO move this into an on-jump handler function
+            updateButtons()
         }
-
-        // In case we were at a store
-        // TODO move this into an on-jump handler function
-        updateButtons()
+        if (started) {
+            // The jump to the next sector takes fuel, as any jump does (as much
+            // as one from the sector it leaves, see Ship.fuelPerJump)
+            game.player.fuelCount = (game.player.fuelCount - game.player.fuelPerJump).coerceAtLeast(0)
+        }
     }
 
     fun openAllDoors() {
@@ -3724,8 +3718,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 lineY += 15
             }
 
-            // A weapon that needs more than four power (a combined one, see
-            // WeaponSizes) has its power bars in two columns of up to four,
+            // A weapon that needs more than four power has its power bars in
+            // two columns of up to four,
             // half as wide, so they still fit: the left one's filled first
             val twoColumns = requiredPower > 4
             val barWidth = if (twoColumns) 7 else 16

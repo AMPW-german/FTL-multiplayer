@@ -8,9 +8,6 @@
 
     <text name="xftl_edit_ship">EDIT SHIP</text>
     <text name="xftl_clear_edit_ship">DISCARD CHANGES</text>
-    <text name="xftl_hangar_type">TYPE</text>
-    <text name="xftl_hangar_normal">NORMAL</text>
-    <text name="xftl_hangar_chonky">CHONKY</text>
 
     <text name="xftl_select_datafile_title">Find your copy of FTL</text>
     <text name="xftl_select_datafile_desc">
@@ -142,17 +139,8 @@
     <text name="xftl_reward_drones">\1 drone parts</text>
     <text name="xftl_reward_nothing">nothing</text>
     <text name="xftl_max_piercing">Max Piercing: \1</text>
-    <text name="xftl_weapon_combined">\1 in one: fires at up to \1 enemy ships at once</text>
-    <text name="xftl_weapon_combined_beam">\1 in one: one long beam, through up to \1 enemy ships</text>
-    <text name="xftl_weapon_title_x2">Twin \1</text>
-    <text name="xftl_weapon_title_x3">Triple \1</text>
-    <text name="xftl_weapon_short_x2">\1 (x2)</text>
-    <text name="xftl_weapon_short_x3">\1 (x3)</text>
     <text name="xftl_level_manned">Manned</text>
-    <text name="xftl_artillery_5">17 Second Cooldown, 2 Ships</text>
-    <text name="xftl_artillery_6">14 Second Cooldown, 3 Ships</text>
     <text name="xftl_crew_killed">CREW KILLED</text>
-    <text name="xftl_mind_duration">Lasts \1 seconds</text>
     <text name="xftl_fleet_surrender">Their captain speaks for the whole group: if you accept, the other ships will stand down too.</text>
     <text name="xftl_fleet_reward_single">With the enemy ship dealt with, you salvage what's left of it.</text>
 

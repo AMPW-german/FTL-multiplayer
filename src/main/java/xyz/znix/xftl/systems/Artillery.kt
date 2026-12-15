@@ -38,7 +38,7 @@ class Artillery(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     override val description: GameText? get() = weapon.type.desc
 
     private val barImages: List<Image> by onInit { game ->
-        // (vanilla's four, and the mod's five and six, see COOLDOWN_FACTORS)
+        // (one per level, see COOLDOWN_FACTORS)
         (1..COOLDOWN_FACTORS.size).map { game.getImg("img/systemUI/button_artillery_$it.png") }
     }
 
@@ -291,21 +291,14 @@ class Artillery(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         /**
          * How long the charge takes at each number of bars, from one, as a
-         * share of the weapon's: vanilla's 1.25 to 0.5 (a quarter less a
-         * bar), then the mod's five and six bars, which the player's can be
-         * upgraded to, taking less off each (17 and 14 seconds rather than
-         * 20, for the Federation's).
+         * share of the weapon's: vanilla's 1.25 to 0.5 (a quarter less a bar).
          */
-        val COOLDOWN_FACTORS = listOf(1.25f, 1f, 0.75f, 0.5f, 0.42f, 0.36f)
+        val COOLDOWN_FACTORS = listOf(1.25f, 1f, 0.75f, 0.5f)
 
         fun cooldownFactor(power: Int): Float = COOLDOWN_FACTORS[(power - 1).coerceIn(0, COOLDOWN_FACTORS.size - 1)]
 
-        /**
-         * How many of the enemy ships each volley's at, at each number of
-         * bars, from one: one, as vanilla's, up to four bars, then two at the
-         * mod's five, and three at six (only the player's go past four).
-         */
-        val SHIPS_PER_VOLLEY = listOf(1, 1, 1, 1, 2, 3)
+        /** How many of the enemy ships each volley's at, at each number of bars, from one. */
+        val SHIPS_PER_VOLLEY = listOf(1, 1, 1, 1)
 
         fun shipsPerVolley(power: Int): Int = SHIPS_PER_VOLLEY[(power - 1).coerceIn(0, SHIPS_PER_VOLLEY.size - 1)]
 
@@ -325,11 +318,6 @@ private object ArtilleryInfo : SystemInfo("artillery") {
             1 -> translator["artillery_2"]
             2 -> translator["artillery_3"]
             3 -> translator["artillery_4"]
-            // (the mod's two more levels, see COOLDOWN_FACTORS: as
-            // vanilla's, for a 40-second weapon, and at two and three ships,
-            // see SHIPS_PER_VOLLEY)
-            4 -> translator["xftl_artillery_5"]
-            5 -> translator["xftl_artillery_6"]
             else -> "INVALID LEVEL ${level + 1}"
         }
     }

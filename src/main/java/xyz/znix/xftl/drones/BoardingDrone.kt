@@ -24,7 +24,7 @@ class BoardingDrone(type: DroneBlueprint) : AbstractIndoorsDrone(type) {
      * rather than breaking systems and fighting the crew, it goes from system
      * to system ionising them, and leaves the crew alone.
      */
-    val isIon: Boolean get() = type.baseName == ION_INTRUDER
+    val isIon: Boolean get() = type.name == ION_INTRUDER
 
     override val occupancySlotType get() = AbstractCrew.SlotType.INTRUDER
 
@@ -52,18 +52,12 @@ class BoardingDrone(type: DroneBlueprint) : AbstractIndoorsDrone(type) {
     val boardingShip: Ship? get() = boardedRoom?.ship
 
     private fun launchDroneProjectile() {
-        // There may be several enemy ships, so spread the drones out. A
-        // combined drone's copies go one to each ship (the main one first),
-        // and to rooms of their own on the same ship (see drone-sizes.md).
-        // Never to a ship with a super shield up, which would destroy them
-        // (see Drones, which doesn't launch any if every ship has one).
-        val siblingRooms = siblingCopies.mapNotNull { (it as? BoardingDrone)?.boardedRoom }
+        // There may be several enemy ships, so spread the drones out. Never
+        // to a ship with a super shield up, which would destroy them (see
+        // Drones, which doesn't launch any if every ship has one).
         val ships = boardableShips(ownerShip).ifEmpty { ownerShip.sys.getOpponentShips(ownerShip) }
-        val enemyShip = ships.minBy { ship ->
-            siblingRooms.count { it.ship == ship } * ships.size * 10 +
-                    ship.externalDrones.count { it.ownerShip == ownerShip }
-        }
-        val target = enemyShip.rooms.filter { it !in siblingRooms }.ifEmpty { enemyShip.rooms }.random()
+        val enemyShip = ships.minBy { ship -> ship.externalDrones.count { it.ownerShip == ownerShip } }
+        val target = enemyShip.rooms.random()
         projectile = FlyingDrone(target)
 
         // Start in the centre of the drones room, per vanilla

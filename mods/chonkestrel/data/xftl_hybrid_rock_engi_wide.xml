@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rock_scout.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_ROCK_ENGI, 7 columns wider at column 2.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_ROCK_ENGI, 4 columns wider at column 2.
 -->
 <FTL>
-<img x="-43" y="-43" w="546" h="278"/>
+<img x="-43" y="-43" w="441" h="278"/>
 <offsets>
 	<cloak x="19" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="48" y="85" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="458" y="85" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="353" y="85" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="92" y="38" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="412" y="38" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="194" y="33" rotate="false" mirror="true" slide="up" gib="1"/>
-	<mount x="276" y="33" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="307" y="38" rotate="false" mirror="false" slide="up" gib="2"/>
+	<mount x="159" y="33" rotate="false" mirror="true" slide="up" gib="1"/>
+	<mount x="206" y="33" rotate="false" mirror="true" slide="up" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -28,7 +28,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>273</x>
+		<x>220</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -42,7 +42,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>273</x>
+		<x>220</x>
 		<y>139</y>
 	</gib4>
 </explosion>

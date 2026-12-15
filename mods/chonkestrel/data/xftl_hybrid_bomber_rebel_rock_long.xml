@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla rebel_squat.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_REBEL_ROCK, 6 rows longer at row 5.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_REBEL_ROCK, 4 rows longer at row 5.
 -->
 <FTL>
-<img x="-80" y="-120" w="362" h="580"/>
+<img x="-80" y="-120" w="362" h="551"/>
 <offsets>
 	<cloak x="20" y="17"/>
 </offsets>
@@ -13,8 +13,8 @@
 	<mount x="87" y="115" rotate="false" mirror="false" slide="right" gib="1"/>
 	<mount x="57" y="65" rotate="false" mirror="true" slide="up" gib="1"/>
 	<mount x="305" y="65" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="63" y="400" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="235" y="400" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="63" y="365" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="235" y="365" rotate="false" mirror="false" slide="right" gib="4"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -35,15 +35,15 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>28</x>
-		<y>290</y>
+		<x>23</x>
+		<y>275</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>181</x>
-		<y>290</y>
+		<y>275</y>
 	</gib4>
 </explosion>
 </FTL>

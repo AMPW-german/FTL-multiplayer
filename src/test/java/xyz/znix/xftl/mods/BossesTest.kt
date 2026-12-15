@@ -67,17 +67,13 @@ class BossesTest {
     }
 
     @Test
-    fun theirWeaponsAreAllTwinsAndTriples() {
-        // More triples the stronger the boss, and each weapons system (two
-        // mounts each, the rest the last's, see Ship.assignWeaponHardpoints)
-        // can power all of its weapons
-        val triples = listOf(2, 4, 8, 12)
-        for ((index, entry) in BOSSES.entries.withIndex()) {
-            val (sector, boss) = entry
+    fun theirWeaponsAreAllSingleWeapons() {
+        // Each weapons system (two mounts each, the rest the last's, see
+        // Ship.assignWeaponHardpoints) can power all of its weapons
+        for ((sector, boss) in BOSSES) {
             val blueprint = (events.getShip(boss.spec).autoBlueprint as LazyShipBlueprint).real
             val weapons = blueprint.initialWeapons.map { blueprints[it!!] as AbstractWeaponBlueprint }
-            assertTrue(sector, weapons.all { it.combinedCount in 2..3 })
-            assertEquals(sector, triples[index], weapons.count { it.combinedCount == 3 })
+            assertTrue(sector, weapons.none { it.name.startsWith("XFTL_X") })
 
             val systems = blueprint.systems.count { it.systemName == "weapons" }
             val perSystem = weapons.size / systems

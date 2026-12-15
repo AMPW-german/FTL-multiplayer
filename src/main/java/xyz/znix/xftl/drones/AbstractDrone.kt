@@ -30,13 +30,6 @@ abstract class AbstractDrone(val type: DroneBlueprint) {
     lateinit var ownerShip: Ship
         private set
 
-    /**
-     * Which of its slot's copies this is (see Drones.DroneInfo.copies): 0
-     * for a normal drone, and 0 to 2 for a combined one's (see
-     * doc/game/drone-sizes.md).
-     */
-    var copyIndex: Int = 0
-
     protected var initialised: Boolean = false
         private set
 
@@ -55,14 +48,6 @@ abstract class AbstractDrone(val type: DroneBlueprint) {
 
     private val droneInfo: Drones.DroneInfo?
         get() = ownerShip.droneSystems.flatMap { it.drones }.firstOrNull { it?.holds(this) == true }
-
-    /**
-     * The other copies of a combined drone (see Drones.DroneInfo.copies)
-     * that are out with this one, which it shares the work with (see
-     * doc/game/drone-sizes.md); none for a normal drone.
-     */
-    val siblingCopies: List<AbstractDrone>
-        get() = droneInfo?.liveCopies?.filter { it !== this } ?: emptyList()
 
     open val isStunned: Boolean get() = droneSystem.isHackActive
 
@@ -98,10 +83,9 @@ abstract class AbstractDrone(val type: DroneBlueprint) {
      * This should be called when a drone is destroyed by something,
      * for example a repair drone destroyed by boarders.
      *
-     * Its slot's turned off, as a single drone's is with its drone gone,
-     * so a combined drone's other copies are too (see [Drones.droneLost]):
-     * turning it on again, once the cooldown's over, sends the lost one out
-     * again.
+     * Its slot's turned off with its drone gone (see [Drones.droneLost]):
+     * turning it on again, once the cooldown's
+     * over, sends it out again.
      */
     open fun destroy() {
         // Do this before calling removeInstance, otherwise we won't
@@ -188,8 +172,6 @@ abstract class AbstractDrone(val type: DroneBlueprint) {
         val system = ownerShip.dronesSystemFor(this)
         val slot = system?.drones?.indexOfFirst { it?.holds(this) == true } ?: -1
         SaveUtil.addAttrInt(elem, "slot", if (slot == -1) null else slot)
-        if (copyIndex != 0)
-            SaveUtil.addAttrInt(elem, "copy", copyIndex)
         val systemIndex = system?.let { ownerShip.droneSystems.indexOf(it) }
         SaveUtil.addAttrInt(elem, "droneSystem", systemIndex?.takeIf { it > 0 })
     }
@@ -208,7 +190,6 @@ abstract class AbstractDrone(val type: DroneBlueprint) {
 
         // This runs after all the other initialisation
         val slot = SaveUtil.getAttrIntOrNull(elem, "slot")
-        copyIndex = SaveUtil.getOptionalAttrInt(elem, "copy") ?: 0
         // (missing in saves from before ships could have several)
         val systemIndex = SaveUtil.getOptionalAttrInt(elem, "droneSystem") ?: 0
         SaveUtil.getAttrRef(elem, "owner", refs, Ship::class.java) {
@@ -222,7 +203,7 @@ abstract class AbstractDrone(val type: DroneBlueprint) {
 
             // A couple of simple checks to make sure we're not ending up in the wrong slot.
             require(info.type == type)
-            info.place(this, copyIndex)
+            info.place(this)
         }
     }
 

@@ -19,7 +19,6 @@ import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.systems.Engines
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
-import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.random.Random
 
 /**
@@ -28,11 +27,10 @@ import kotlin.random.Random
  * game's worth of them, with a screenshot of each, as the hazards build up
  * from a nebula to all four at once (see [FIGHTS]). There's a different big
  * ship in each fight: every race's Type A, then the Type Bs (see [SHIPS]).
- * The first is a Chonkestrel that's had its first upgrades, against two
+ * The first is a Kestrel that's had its first upgrades, against two
  * vanilla ships, and with each fight the player's ship has more crew,
  * systems and weapons, and its enemies get bigger and more of them, until
- * it fights three hybrid ships, all of them (and it) armed with double and
- * triple weapons (see doc/game/weapon-sizes.md). The enemies' rooms and crew
+ * it fights three hybrid ships. The enemies' rooms and crew
  * are shown, even in a nebula. Every enemy has the Zoltan Shield Bypass, and
  * those with teleporters board the player's ship.
  *
@@ -78,9 +76,8 @@ object Trailer {
     private const val LANIUS = "anaerobic"
 
     /**
-     * How many weapon and drone slots each of the Chonkestrel's weapons and
-     * drones systems has, which the loadouts' weapons and drones are listed
-     * for (see [setWeapons] and [grow]).
+     * How many weapon and drone slots the loadouts' weapons and drones are
+     * listed for (see [setWeapons] and [grow]).
      */
     private const val WEAPON_SLOTS_PER_SYSTEM = 4
     private const val DRONE_SLOTS_PER_SYSTEM = 3
@@ -97,27 +94,24 @@ object Trailer {
 
     /**
      * One fight: where it is (a sector, how far through the game, and any
-     * hazards), who it's against (and the biggest combined weapons they're
-     * given, 1 for none), and what the player's ship gets for it.
+     * hazards), who it's against, and what the player's ship gets for it.
      */
     private class Fight(
         val sector: String,
         val sectorClass: GameMap.SectorClass,
         val progress: Float,
         val enemies: List<Enemy>,
-        val enemyWeaponSize: Int = 1,
         val hazards: List<Beacon.EnvironmentType> = emptyList(),
         val player: Loadout? = null,
     )
 
     /**
      * What the player's ship gets for a fight, on top of what the fights
-     * before gave it (as the Chonkestrel, which they're listed for, would
-     * have had it): more crew (by race), more systems (one of each listed
+     * before gave it: more crew (by race), more systems (one of each listed
      * that isn't installed yet, where there's a place for it), each system's
      * level (by name, or "all", but for the cloaking, which grows a level at
-     * a time, see [CLOAK]), its weapons (by slot: a blueprint and its size,
-     * four to a weapons system, see [setWeapons]), drones (three to a drones
+     * a time, see [CLOAK]), its weapons (by slot, four to a weapons system,
+     * see [setWeapons]), drones (three to a drones
      * system), Zoltan shields (how many it has by then) and other augments.
      */
     private class Loadout(
@@ -134,7 +128,7 @@ object Trailer {
     private const val MAX = 99
 
     // The cloaking, which the player's ship gets in the third fight, and
-    // upgrades every other fight to its sixth and last level (see
+    // upgrades every other fight to its third and last level (see
     // Cloaking.durationFor). It's only shown, never used in the fights.
     private const val CLOAK = "cloaking"
 
@@ -154,10 +148,10 @@ object Trailer {
     private val LONG = ShipShape.LONG
     private val WIDE = ShipShape.WIDE
 
-    // The player's weapons, as it gets more and bigger ones
-    private val TRIPLES_EVERYWHERE = listOf(
-        "LASER_HEAVY_1" to 3, "MISSILES_2_PLAYER" to 3, "BEAM_1" to 3, "BOMB_1" to 3,
-        "LASER_BURST_2" to 3, "ION_1" to 3, "MISSILES_1" to 3, "BOMB_ION" to 3,
+    // The player's weapons, as it gets more of them
+    private val FULL_WEAPON_LOADOUT = listOf(
+        "LASER_HEAVY_1" to 1, "MISSILES_2_PLAYER" to 1, "BEAM_1" to 1, "BOMB_1" to 1,
+        "LASER_BURST_2" to 1, "ION_1" to 1, "MISSILES_1" to 1, "BOMB_ION" to 1,
     )
 
     /**
@@ -165,7 +159,7 @@ object Trailer {
      * own, through every pair of hazards (extreme), every three (catastrophic),
      * to all four at once (apocalyptic, see doc/game/extreme-hazards.md), with
      * every kind of nebula along the way, and the enemies from two vanilla
-     * ships to three hybrids armed with triple weapons. Each fight's ships
+     * ships to three hybrids. Each fight's ships
      * have to fit on the screen (see FightPlan): a wide one takes two
      * places, so it only comes with one other ship, and never a wide one.
      */
@@ -182,9 +176,7 @@ object Trailer {
                     "LASER_BURST_3" to 2, "MISSILES_2_PLAYER" to 1, "LASER_HEAVY_1" to 1, "BOMB_1" to 1,
                     "LASER_BURST_3" to 2, "MISSILES_2_PLAYER" to 1, "ION_1" to 1, "BEAM_1" to 1,
                 ),
-                // (a twin combat drone, one at each enemy ship, see
-                // doc/game/drone-sizes.md)
-                drones = listOf("XFTL_X2_COMBAT_1"),
+                drones = listOf("COMBAT_1"),
             )
         ),
         Fight(
@@ -222,7 +214,7 @@ object Trailer {
                     "LASER_BURST_3" to 2, "MISSILES_2_PLAYER" to 2, "BEAM_1" to 2, "LASER_HEAVY_1" to 1,
                     "LASER_BURST_2" to 2, "ION_1" to 2, "MISSILES_1" to 2, "BOMB_ION" to 2,
                 ),
-                drones = listOf("XFTL_X2_COMBAT_1", "XFTL_X2_DEFENSE_1"),
+                drones = listOf("COMBAT_1", "DEFENSE_1"),
             )
         ),
         Fight(
@@ -243,13 +235,10 @@ object Trailer {
                 crew = listOf("crystal"),
                 systems = listOf("drones"),
                 levels = mapOf(ALL to 6, "weapons" to 8, "shields" to 8, "drones" to 8),
-                // (a triple wing and a twin defence screen, then in the
-                // second drones system a twin raid and a bank of
-                // overchargers: each system's 8 power runs its drones, see
-                // DroneSizes; "" leaves a slot as it is)
+                // ("" leaves a slot as it is)
                 drones = listOf(
-                    "XFTL_X3_COMBAT_1", "XFTL_X2_DEFENSE_1", "",
-                    "XFTL_X2_BOARDER", "XFTL_X2_DRONE_SHIELD_PLAYER",
+                    "COMBAT_1", "DEFENSE_1", "",
+                    "BOARDER", "DRONE_SHIELD_PLAYER",
                 ),
             )
         ),
@@ -261,7 +250,7 @@ object Trailer {
                 crew = listOf("crystal"),
                 levels = mapOf(CLOAK to 3),
                 weapons = listOf(
-                    "LASER_HEAVY_1" to 3, "MISSILES_2_PLAYER" to 3, "BEAM_1" to 3, "BOMB_1" to 2,
+                    "LASER_HEAVY_1" to 1, "MISSILES_2_PLAYER" to 1, "BEAM_1" to 1, "BOMB_1" to 2,
                     "LASER_BURST_3" to 2, "ION_1" to 2, "LASER_HEAVY_1" to 2, "LASER_BURST_2" to 1,
                 ),
             )
@@ -275,7 +264,7 @@ object Trailer {
         Fight(
             "SLUG_SECTOR", GameMap.SectorClass.NEBULA, 0.53f,
             listOf(hybrid(WIDE), vanilla("MANTIS_SCOUT", LONG)), hazards = listOf(MIRAGE, PULSAR),
-            player = Loadout(crew = listOf("anaerobic"), systems = listOf("hacking"), levels = mapOf(CLOAK to 4))
+            player = Loadout(crew = listOf("anaerobic"), systems = listOf("hacking"), levels = mapOf(CLOAK to 3))
         ),
 
         // Catastrophic hazards: every three
@@ -288,38 +277,36 @@ object Trailer {
             "XFTL_HYBRID_SLUG_CRYSTAL", GameMap.SectorClass.HOSTILE, 0.67f,
             listOf(hybrid(WIDE), hybrid()), hazards = listOf(RADIATION, ASTEROID, SUN),
             player = Loadout(
-                levels = mapOf(CLOAK to 5),
+                levels = mapOf(CLOAK to 3),
                 weapons = listOf(
-                    "LASER_BURST_3" to 2, "MISSILES_2_PLAYER" to 3, "BEAM_1" to 3, "LASER_BURST_2" to 1,
-                    "BEAM_LONG" to 2, "ION_1" to 3, "LASER_HEAVY_1" to 3, "BOMB_ION" to 1,
+                    "LASER_BURST_3" to 2, "MISSILES_2_PLAYER" to 1, "BEAM_1" to 1, "LASER_BURST_2" to 1,
+                    "BEAM_LONG" to 2, "ION_1" to 1, "LASER_HEAVY_1" to 1, "BOMB_ION" to 1,
                 ),
             )
         ),
         Fight(
             "XFTL_DARK_REACH", GameMap.SectorClass.NEBULA, 0.73f,
-            listOf(hybrid(WIDE), hybrid(LONG)), enemyWeaponSize = 2, hazards = listOf(DARK, ASTEROID, PULSAR),
+            listOf(hybrid(WIDE), hybrid(LONG)), hazards = listOf(DARK, ASTEROID, PULSAR),
             player = Loadout(
                 drones = listOf(
-                    "XFTL_X2_COMBAT_2", "XFTL_X2_COMBAT_2", "XFTL_X2_COMBAT_BEAM",
-                    "XFTL_X2_COMBAT_2", "XFTL_X2_COMBAT_2", "XFTL_X2_COMBAT_BEAM",
+                    "COMBAT_2", "COMBAT_2", "COMBAT_BEAM",
+                    "COMBAT_2", "COMBAT_2", "COMBAT_BEAM",
                 ),
                 zoltanShields = 3,
             )
         ),
         Fight(
             "XFTL_ANVIL_YARDS", GameMap.SectorClass.HOSTILE, 0.8f,
-            listOf(hybrid(LONG), hybrid(LONG), hybrid()), enemyWeaponSize = 2, hazards = listOf(NEBULA, SUN, PULSAR),
+            listOf(hybrid(LONG), hybrid(LONG), hybrid()), hazards = listOf(NEBULA, SUN, PULSAR),
             player = Loadout(
-                levels = mapOf(CLOAK to 6),
+                levels = mapOf(CLOAK to 3),
                 weapons = listOf(
-                    "LASER_HEAVY_1" to 3, "MISSILES_2_PLAYER" to 3, "BEAM_1" to 3, "BOMB_1" to 3,
-                    "LASER_BURST_3" to 2, "ION_1" to 3, "MISSILES_1" to 3, "LASER_BURST_2" to 1,
+                    "LASER_HEAVY_1" to 1, "MISSILES_2_PLAYER" to 1, "BEAM_1" to 1, "BOMB_1" to 1,
+                    "LASER_BURST_3" to 2, "ION_1" to 1, "MISSILES_1" to 1, "LASER_BURST_2" to 1,
                 ),
-                // (a triple defence screen and a twin anti-combat volley,
-                // then a triple wing and a triple bank of overchargers)
                 drones = listOf(
-                    "XFTL_X3_DEFENSE_2", "XFTL_X2_ANTI_DRONE", "",
-                    "XFTL_X3_COMBAT_1", "XFTL_X3_DRONE_SHIELD_PLAYER", "",
+                    "DEFENSE_2", "ANTI_DRONE", "",
+                    "COMBAT_1", "DRONE_SHIELD_PLAYER", "",
                 ),
             )
         ),
@@ -327,41 +314,39 @@ object Trailer {
         // Apocalyptic hazards: all four, each with a different nebula
         Fight(
             "XFTL_GULLET", GameMap.SectorClass.HOSTILE, 0.87f,
-            listOf(hybrid(LONG), hybrid(LONG), hybrid(LONG)), enemyWeaponSize = 2,
+            listOf(hybrid(LONG), hybrid(LONG), hybrid(LONG)),
             hazards = listOf(ION_STORM, ASTEROID, SUN, PULSAR),
-            player = Loadout(weapons = TRIPLES_EVERYWHERE)
+            player = Loadout(weapons = FULL_WEAPON_LOADOUT)
         ),
         Fight(
             "XFTL_BELLY", GameMap.SectorClass.HOSTILE, 0.93f,
-            listOf(hybrid(WIDE), hybrid(LONG)), enemyWeaponSize = 3,
+            listOf(hybrid(WIDE), hybrid(LONG)),
             hazards = listOf(DARK, ASTEROID, SUN, PULSAR),
         ),
         Fight(
             "XFTL_MAW", GameMap.SectorClass.HOSTILE, 1f,
-            listOf(hybrid(LONG), hybrid(LONG), hybrid(LONG)), enemyWeaponSize = 3,
+            listOf(hybrid(LONG), hybrid(LONG), hybrid(LONG)),
             hazards = listOf(RADIATION, ASTEROID, SUN, PULSAR),
-            // (a triple raid of Ion Intruders and a twin repair crew, then
-            // a triple wing of beam drones and another of combat drones)
             player = Loadout(
                 drones = listOf(
-                    "XFTL_X3_BOARDER_ION", "XFTL_X2_REPAIR", "",
-                    "XFTL_X3_COMBAT_BEAM", "XFTL_X3_COMBAT_1", "",
+                    "BOARDER_ION", "REPAIR", "",
+                    "COMBAT_BEAM", "COMBAT_1", "",
                 ),
             ),
         ),
     )
 
     /**
-     * The player's ship in each fight, a different big ship each time:
+     * The player's ship in each fight, a different ordinary ship each time:
      * every race's Type A, in the hangar's order, then the Type Bs in the
      * same order, as far as they go.
      */
     private val SHIPS = listOf(
-        "PLAYER_SHIP_CHONKESTREL", "PLAYER_SHIP_XFTL_ENGI", "PLAYER_SHIP_XFTL_ZOLTAN", "PLAYER_SHIP_XFTL_MANTIS",
-        "PLAYER_SHIP_XFTL_SLUG", "PLAYER_SHIP_XFTL_ROCK", "PLAYER_SHIP_XFTL_FED", "PLAYER_SHIP_XFTL_STEALTH",
-        "PLAYER_SHIP_XFTL_LANIUS", "PLAYER_SHIP_XFTL_CRYSTAL",
-        "PLAYER_SHIP_CHONKESTREL_2", "PLAYER_SHIP_XFTL_ENGI_2", "PLAYER_SHIP_XFTL_ZOLTAN_2",
-        "PLAYER_SHIP_XFTL_MANTIS_2", "PLAYER_SHIP_XFTL_SLUG_2", "PLAYER_SHIP_XFTL_ROCK_2",
+        "PLAYER_SHIP_HARD", "PLAYER_SHIP_CIRCLE", "PLAYER_SHIP_ENERGY", "PLAYER_SHIP_MANTIS",
+        "PLAYER_SHIP_JELLY", "PLAYER_SHIP_ROCK", "PLAYER_SHIP_FED", "PLAYER_SHIP_STEALTH",
+        "PLAYER_SHIP_ANAEROBIC", "PLAYER_SHIP_CRYSTAL",
+        "PLAYER_SHIP_HARD_2", "PLAYER_SHIP_CIRCLE_2", "PLAYER_SHIP_ENERGY_2",
+        "PLAYER_SHIP_MANTIS_2", "PLAYER_SHIP_JELLY_2", "PLAYER_SHIP_ROCK_2",
     )
 
     init {
@@ -451,8 +436,6 @@ object Trailer {
 
         val bypass = game.blueprintManager.getOrNull(AugmentBlueprint.ZOLTAN_BYPASS) as? AugmentBlueprint
         for (enemy in game.getOpponentShips(player)) {
-            if (fight.enemyWeaponSize > 1)
-                arm(game, enemy, fight.enemyWeaponSize)
             // Every enemy can board through the player's Zoltan shields
             if (bypass != null && !enemy.hasAugment(bypass.name))
                 enemy.augments.add(bypass)
@@ -583,10 +566,9 @@ object Trailer {
 
         loadout.weapons?.let { setWeapons(game, player, it, log) }
 
-        // The drones, three to a drones system, as the Chonkestrel has them:
-        // a system with fewer slots takes the first few of its three, and
-        // the systems past the Chonkestrel's (and the slots "" leaves) keep
-        // the ship's own drones
+        // The drones, three to a drones system: a system with fewer slots
+        // takes the first few of its three, and the systems past the ones
+        // listed for (and the slots "" leaves) keep the ship's own drones
         for ((index, system) in player.droneSystems.withIndex()) {
             for (slot in system.drones.indices.take(DRONE_SLOTS_PER_SYSTEM)) {
                 val name = loadout.drones.getOrNull(index * DRONE_SLOTS_PER_SYSTEM + slot) ?: continue
@@ -609,7 +591,6 @@ object Trailer {
         }
 
         player.missilesCount = maxOf(player.missilesCount, 40)
-        // (enough for every copy of every drone, see DroneSizes)
         player.dronesCount = maxOf(player.dronesCount, 60)
 
         // Power the systems up (the weapons and drones are powered by the
@@ -626,9 +607,8 @@ object Trailer {
     }
 
     /**
-     * Put [weapons] in the [player]'s slots, each in the biggest size up to
-     * the one asked for that its weapons system has the power for. They're
-     * listed four to a weapons system, as the Chonkestrel has them: a system
+     * Put [weapons] in the [player]'s slots, where its weapons system has the
+     * power for them. They're listed four to a weapons system: a system
      * with fewer slots takes the first few of its four, and a system with
      * more slots, or past the ones listed for, takes the next ones round,
      * so every slot's filled. With [log], what doesn't fit is printed.
@@ -652,16 +632,14 @@ object Trailer {
             for ((slot, index) in system.uiSlots.withIndex()) {
                 if (index >= player.hardpoints.size)
                     break
-                val (name, size) = weapons[(systemIndex * WEAPON_SLOTS_PER_SYSTEM + slot) % weapons.size] ?: continue
+                val (name, _) = weapons[(systemIndex * WEAPON_SLOTS_PER_SYSTEM + slot) % weapons.size] ?: continue
                 val single = game.blueprintManager.getOrNull(name) as? AbstractWeaponBlueprint
                 if (single == null) {
                     if (log)
                         println("[video] No weapon $name")
                     continue
                 }
-                val weapon = (size downTo 1).asSequence()
-                    .mapNotNull { if (it == 1) single else WeaponSizes.combined(game.blueprintManager, single, it) }
-                    .firstOrNull { power + it.power <= system.energyLevels }
+                val weapon = single.takeIf { power + it.power <= system.energyLevels }
                 if (weapon == null) {
                     if (log)
                         println("[video] No power left for $name in slot ${index + 1}")
@@ -671,39 +649,6 @@ object Trailer {
                 player.hardpoints[index].weapon = weapon.buildInstance(player)
             }
         }
-    }
-
-    /**
-     * Swap each of an enemy [ship]'s weapons for its combined version, as
-     * big as [size] (or smaller, if its weapons system can't have the power
-     * for that), upgrading its weapons system and reactor for them.
-     */
-    internal fun arm(game: InGameState, ship: Ship, size: Int) {
-        for (system in ship.weaponSystems) {
-            val indices = system.hardpointIndices.filter { it < ship.hardpoints.size }
-            for (index in indices) {
-                val single = ship.hardpoints[index].weapon?.type ?: continue
-                if (single.isCombined)
-                    continue
-                val othersPower = indices.filter { it != index }.sumOf { ship.hardpoints[it].weapon?.type?.power ?: 0 }
-                val combined = (size downTo 2).asSequence()
-                    .mapNotNull { WeaponSizes.combined(game.blueprintManager, single, it) }
-                    .firstOrNull { othersPower + it.power <= system.blueprint.maxPower } ?: continue
-
-                for (other in indices) {
-                    val weapon = ship.hardpoints[other].weapon ?: continue
-                    if (weapon.isPowered)
-                        system.setWeaponPower(weapon, false)
-                }
-                val needed = othersPower + combined.power
-                if (needed > system.energyLevels) {
-                    ship.purchasedReactorPower += needed - system.energyLevels
-                    system.energyLevels = needed
-                }
-                ship.hardpoints[index].weapon = combined.buildInstance(ship)
-            }
-        }
-        ship.cargoUpdated()
     }
 
     // Charge the [ship]'s powered weapons most of the way (see START_CHARGE)
@@ -717,8 +662,6 @@ object Trailer {
         }
     }
 
-    private fun weaponsOf(ship: Ship): String = ship.hardpoints.mapNotNull { it.weapon?.type }.joinToString {
-        val base = it.combinedOf.firstOrNull() ?: it.name
-        if (it.isCombined) "$base (x${it.combinedCount})" else base
-    }
+    private fun weaponsOf(ship: Ship): String =
+        ship.hardpoints.mapNotNull { it.weapon?.type }.joinToString { it.name }
 }

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla crystal_bomber.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_CRYSTAL_ROCK, 6 rows longer at row 1.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_BOMBER_CRYSTAL_ROCK, 4 rows longer at row 1.
 -->
 <FTL>
-<img x="-68" y="-97" w="292" h="580"/>
+<img x="-68" y="-97" w="292" h="563"/>
 <offsets>
 	<cloak x="18" y="17"/>
 </offsets>
@@ -12,16 +12,16 @@
 	<mount x="58" y="130" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="208" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="125" y="80" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="260" y="370" rotate="false" mirror="false" slide="right" gib="4"/>
-	<mount x="58" y="237" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="249" y="237" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="260" y="300" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="58" y="202" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="249" y="202" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="100" max="170"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>27</x>
+		<x>20</x>
 		<y>0</y>
 	</gib1>
 	<gib2>
@@ -36,14 +36,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>4</x>
-		<y>290</y>
+		<y>281</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>146</x>
-		<y>290</y>
+		<y>281</y>
 	</gib4>
 </explosion>
 </FTL>

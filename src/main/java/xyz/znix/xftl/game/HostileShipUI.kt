@@ -299,19 +299,6 @@ class HostileShipUI @JvmOverloads constructor(
     }
 
     /**
-     * Draw the player's combined beams aimed at this window's ship (see
-     * [Ship.renderLongBeamTargeting]). Their long lines go on through the
-     * other enemy windows, so this is done once they've all been drawn, so
-     * they go over them, rather than being cut off at this one's edge.
-     */
-    fun renderLongBeamTargeting(g: Graphics) {
-        g.pushTransform()
-        g.translate(shipPos.x.f, shipPos.y.f)
-        game.renderLongBeamWeaponTargeting(g, enemy)
-        g.popTransform()
-    }
-
-    /**
      * Draw [width] pixels of the hull bar's [image] at ([x], [y]), for a bar
      * with room for [barCells] cells. The image's first half of cells are
      * short and the second half tall, with a bevelled corner on the first

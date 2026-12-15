@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla crystal_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_CRYSTAL_LANIUS, 7 columns wider at column 4.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_CRYSTAL_LANIUS, 4 columns wider at column 4.
 -->
 <FTL>
-<img x="-99" y="-97" w="688" h="477"/>
+<img x="-99" y="-97" w="583" h="477"/>
 <offsets>
 	<cloak x="18" y="17"/>
 </offsets>
 <weaponMounts>
 	<mount x="124" y="130" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="519" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="414" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="191" y="80" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="571" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="300" y="45" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="361" y="45" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="422" y="45" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="466" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="274" y="45" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="309" y="45" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="344" y="45" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>344</x>
+		<x>291</x>
 		<y>5</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>344</x>
+		<x>291</x>
 		<y>238</y>
 	</gib4>
 </explosion>

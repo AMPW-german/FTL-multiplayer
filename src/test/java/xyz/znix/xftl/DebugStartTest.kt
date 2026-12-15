@@ -111,15 +111,14 @@ class DebugStartTest {
         )
         val drones = kit.player.droneSystems.single()
 
-        // Every slot, and the whole cargo hold, has a twin or triple drone
-        // (see Ship.fillDebugDrones), each of a different one while there
-        // are enough
+        // Every slot, and the whole cargo hold, has a random drone (see
+        // Ship.fillDebugDrones), each of a different one while there are enough
         val types = drones.drones.map { it?.type }
-        assertTrue(types.all { it != null && it.combinedCount in 2..3 })
-        assertTrue(types.all { it!!.combinedOf.first().startsWith("TEST_RANDOM_DRONE_") })
-        assertEquals(types.size, types.map { it!!.combinedOf.first() }.toSet().size)
+        assertTrue(types.all { it != null })
+        assertTrue(types.all { it!!.name.startsWith("TEST_RANDOM_DRONE_") })
+        assertEquals(types.size, types.map { it!!.name }.toSet().size)
         val cargo = kit.player.cargoBlueprints
-        assertTrue(cargo.all { it is DroneBlueprint && it.isCombined })
+        assertTrue(cargo.all { it is DroneBlueprint })
     }
 
     @Test

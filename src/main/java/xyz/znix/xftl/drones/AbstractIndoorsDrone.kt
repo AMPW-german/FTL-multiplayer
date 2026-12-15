@@ -119,17 +119,6 @@ abstract class AbstractIndoorsDrone(type: DroneBlueprint) : AbstractDrone(type) 
     protected abstract fun updatePawn(dt: Float)
 
     /**
-     * Whether another copy of this combined drone (see [siblingCopies]) is
-     * in [room], or on its way there: the copies share the rooms out
-     * between them, each going somewhere the others aren't, if there's
-     * somewhere.
-     */
-    protected fun claimedBySibling(room: Room): Boolean = siblingCopies.any { other ->
-        val pawn = (other as? AbstractIndoorsDrone)?.pawn ?: return@any false
-        pawn.pathingTarget?.room == room || (pawn.pathingTarget == null && pawn.room == room)
-    }
-
-    /**
      * The room of the drones system this drone belongs to (the first, if
      * the ship has several and it's somehow in none of them).
      */

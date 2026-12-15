@@ -155,7 +155,7 @@ class FightPlan(val shapes: List<ShipShape>) {
  * (or for a wide one, three) of the ship it's a version of: as much again
  * as its event gave for each, and sometimes a weapon or an augment. And for
  * a hybrid, two ships welded into one: half as much scrap again, and now
- * and then a twin or triple weapon.
+ * and now and then a weapon.
  */
 object BigShipRewards {
     /**
@@ -167,8 +167,8 @@ object BigShipRewards {
     /** How much of its event's scrap a hybrid's wreck has again. */
     const val HYBRID_SCRAP = 0.5f
 
-    /** The chance of a hybrid's wreck having a twin or triple weapon. */
-    const val HYBRID_COMBINED_CHANCE = 0.2f
+    /** The chance of a hybrid's wreck having a weapon. */
+    const val HYBRID_WEAPON_CHANCE = 0.2f
 
     /**
      * The extra rewards for destroying (or killing the crew of) [ship],
@@ -186,10 +186,10 @@ object BigShipRewards {
         val salvage = DialogueWindow.SyntheticEvent(game.translator[text])
         if (ship.isHybrid) {
             salvage.resources.scrap += (event.resolveResources(game, random).scrap * HYBRID_SCRAP).toInt()
-            if (random.nextFloat() < HYBRID_COMBINED_CHANCE)
+            if (random.nextFloat() < HYBRID_WEAPON_CHANCE)
                 salvage.resources.addItem(
-                    game.lootPool.getCombinedWeapon(random),
-                    LootDropGenerator.combinedWeaponGenerator(),
+                    game.lootPool.getWeapon(random),
+                    LootDropGenerator.weaponGenerator(),
                 )
         }
         if (!ship.type.isVariant)

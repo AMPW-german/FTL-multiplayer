@@ -447,18 +447,10 @@ class Teleporter(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         val INFO: SystemInfo = TeleporterInfo
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to six. */
         const val VANILLA_MAX_POWER = 3
 
-        // The cooldown with four bars, five and six: less and less off it
-        // for each, as with the cloak (see Cloaking.durationFor)
-        private val EXTRA_COOLDOWNS = listOf(8, 7, 6)
-
-        /** How long the teleporter takes to recharge with [power] bars: 20, 15 or 10 seconds, then as EXTRA_COOLDOWNS. */
-        fun cooldownTime(power: Int): Int = when {
-            power <= VANILLA_MAX_POWER -> 5 * (5 - power)
-            else -> EXTRA_COOLDOWNS[minOf(power - VANILLA_MAX_POWER, EXTRA_COOLDOWNS.size) - 1]
-        }
+        /** How long the teleporter takes to recharge with [power] bars. */
+        fun cooldownTime(power: Int): Int = 5 * (5 - power)
     }
 }
 

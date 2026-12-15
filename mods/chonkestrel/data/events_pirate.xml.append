@@ -115,13 +115,6 @@
 			<ship load="XFTL_PIRATE_KIDNAPPERS" hostile="true"/>
 		</event>
 	</choice>
-	<choice req="teleporter" xftlCount="2" hidden="true">
-		<text id="event_XFTL_PIRATE_RANSOM_c4_choice"/>
-		<event>
-			<text id="event_XFTL_PIRATE_RANSOM_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-		</event>
-	</choice>
 	<choice>
 		<text id="event_XFTL_PIRATE_RANSOM_c3_choice"/>
 		<event/>
@@ -177,25 +170,7 @@
 			<text id="event_XFTL_PIRATE_TOLL_c3_text"/>
 		</event>
 	</choice>
-	<choice req="xftl_ship_size" lvl="2" hidden="true">
-		<text id="event_XFTL_PIRATE_TOLL_c4_choice"/>
-		<event load="XFTL_PIRATE_TOLL_STANDOFF"/>
-	</choice>
-</event>
-<!-- A big ship's stare: usually they let it pass, but now and then they
-     see a big target instead -->
-<eventList name="XFTL_PIRATE_TOLL_STANDOFF">
-	<event>
-		<text id="event_XFTL_PIRATE_TOLL_c4_text"/>
 	</event>
-	<event>
-		<text id="event_XFTL_PIRATE_TOLL_c4_text"/>
-	</event>
-	<event>
-		<text id="event_XFTL_PIRATE_TOLL_c4_fail_text"/>
-		<ship load="PIRATE" hostile="true"/>
-	</event>
-</eventList>
 
 <event name="XFTL_PIRATE_MUTINY">
 	<text id="event_XFTL_PIRATE_MUTINY_text"/>
@@ -209,14 +184,6 @@
 			<text id="event_XFTL_PIRATE_MUTINY_c2_text"/>
 			<ship load="PIRATE" hostile="true"/>
 			<status type="limit" target="enemy" system="weapons" amount="2"/>
-		</event>
-	</choice>
-	<choice req="mind" lvl="4" hidden="true">
-		<text id="event_XFTL_PIRATE_MUTINY_c4_choice"/>
-		<event>
-			<text id="event_XFTL_PIRATE_MUTINY_c4_text"/>
-			<autoReward level="MED">standard</autoReward>
-			<crewMember amount="1"/>
 		</event>
 	</choice>
 	<choice>
@@ -305,13 +272,6 @@
 		<event>
 			<text id="event_XFTL_PIRATE_SWINDLER_c2_text"/>
 			<ship load="PIRATE" hostile="true"/>
-		</event>
-	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_PIRATE_SWINDLER_c3_choice"/>
-		<event>
-			<text id="event_XFTL_PIRATE_SWINDLER_c3_text"/>
-			<xftlMercenary ship="PIRATE"/>
 		</event>
 	</choice>
 	<choice req="xftl_counter:XFTL_PIRATE_SWINDLED" hidden="true">

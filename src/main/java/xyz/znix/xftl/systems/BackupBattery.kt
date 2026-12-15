@@ -121,20 +121,8 @@ class BackupBattery(blueprint: SystemBlueprint) : SubSystem(blueprint) {
         // The power each level of a battery gives, while it's on
         const val POWER_PER_LEVEL: Int = 2
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to four. */
-        const val VANILLA_MAX_POWER = 2
-
-        /**
-         * The power a battery with [levels] bars gives: two a bar up to
-         * vanilla's two bars, then, as with the cloak (see
-         * Cloaking.durationFor), less for each bar past that: two more,
-         * then one, so four bars give seven.
-         */
-        fun powerFor(levels: Int): Int = when {
-            levels <= VANILLA_MAX_POWER -> levels * POWER_PER_LEVEL
-            levels == VANILLA_MAX_POWER + 1 -> 6
-            else -> 7
-        }
+        /** The power a battery with [levels] bars gives. */
+        fun powerFor(levels: Int): Int = levels * POWER_PER_LEVEL
     }
 }
 
@@ -170,9 +158,7 @@ object BatteryEnergySource : EnergySource {
                 }
             }
         }
-        // The batteries can't take the ship's power past the biggest reactor
-        val room = (ship.maxReactorPower - ship.purchasedReactorPower).coerceAtLeast(0)
-        power[BatteryEnergySource] = batteryPower.coerceAtMost(room)
+        power[BatteryEnergySource] = batteryPower
     }
 
     override fun getSystemPower(system: MainSystem): Int {

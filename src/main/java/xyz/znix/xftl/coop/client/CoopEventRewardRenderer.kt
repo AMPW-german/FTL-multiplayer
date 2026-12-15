@@ -209,8 +209,7 @@ class CoopEventRewardRenderer(private val scene: InGameState) {
 
     private fun weaponSpan(bp: AbstractWeaponBlueprint): Int {
         val launcher = bp.getLauncher(scene)
-        val offsets = bp.copyOffsets(launcher)
-        return launcher.getChargedImage(scene).width + offsets.maxOf { it.x } - offsets.minOf { it.x }
+        return launcher.getChargedImage(scene).width
     }
 
     private fun rowTextY(top: Int, height: Int): Float = top + (height - TEXT_ROW_HEIGHT) / 2 + 21f

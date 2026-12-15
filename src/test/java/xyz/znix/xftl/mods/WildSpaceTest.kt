@@ -33,7 +33,7 @@ class WildSpaceTest {
     // maps (so every faction's sectors turn up)
     private fun wildLists(wildSpace: WildSpace): Set<String> = (0 until 20).flatMap { seed ->
         val map = GameMap(modded, events, true, Random(seed))
-        map.sectors.flatten().flatMap { map.eventsFor(it, 1, wildSpace) }
+        map.sectors.flatten().flatMap { map.eventsFor(it, wildSpace) }
             .map { it.name }.filter { it.startsWith("XFTL_WILD_") }
     }.toSet()
 

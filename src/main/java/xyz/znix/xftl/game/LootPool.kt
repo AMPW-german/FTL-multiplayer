@@ -7,8 +7,6 @@ import xyz.znix.xftl.crew.CrewBlueprint
 import xyz.znix.xftl.sector.SectorType
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.DroneBlueprint
-import xyz.znix.xftl.weapons.DroneSizes
-import xyz.znix.xftl.weapons.WeaponSizes
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -43,77 +41,11 @@ class LootPool(private val bpManager: BlueprintManager, sector: SectorType?) {
         }
     }
 
-    fun getWeapon(rand: Random): AbstractWeaponBlueprint {
-        val weapon = getRandom(rand) { it is AbstractWeaponBlueprint } ?: error("No available weapons!")
-        return maybeDouble(weapon as AbstractWeaponBlueprint, rand)
-    }
+    fun getWeapon(rand: Random): AbstractWeaponBlueprint =
+        getRandom(rand) { it is AbstractWeaponBlueprint } as AbstractWeaponBlueprint? ?: error("No available weapons!")
 
-    /**
-     * Now and then, a double version of [weapon] in its place (see
-     * [WeaponSizes]): they aren't in the pool themselves, so they don't
-     * crowd out the single ones.
-     */
-    private fun maybeDouble(
-        weapon: AbstractWeaponBlueprint, rand: Random,
-        doubleChance: Float = WeaponSizes.LOOT_DOUBLE_CHANCE, tripleChance: Float = 0f
-    ): AbstractWeaponBlueprint {
-        if (tripleChance > 0f && rand.nextFloat() < tripleChance)
-            WeaponSizes.combined(bpManager, weapon, 3)?.let { return it }
-        if (rand.nextFloat() >= doubleChance)
-            return weapon
-        return WeaponSizes.combined(bpManager, weapon, 2) ?: weapon
-    }
-
-    /**
-     * A weapon that's certainly a double one, or (a [COMBINED_TRIPLE_CHANCE]
-     * of the time) a triple one, such as an event's reward with
-     * `xftlCombined="true"`. Not every weapon has a combined version, so it
-     * picks again until it finds one that does.
-     */
-    fun getCombinedWeapon(rand: Random): AbstractWeaponBlueprint {
-        val size = if (rand.nextFloat() < COMBINED_TRIPLE_CHANCE) 3 else 2
-        repeat(COMBINED_WEAPON_TRIES) {
-            val weapon = getRandom(rand) { it is AbstractWeaponBlueprint } as AbstractWeaponBlueprint?
-                ?: error("No available weapons!")
-            (WeaponSizes.combined(bpManager, weapon, size) ?: WeaponSizes.combined(bpManager, weapon, 2))
-                ?.let { return it }
-        }
-        return getWeapon(rand)
-    }
-
-    fun getDrone(rand: Random): DroneBlueprint {
-        val drone = getRandom(rand) { it is DroneBlueprint } ?: error("No available drones!")
-        return maybeDoubleDrone(drone as DroneBlueprint, rand)
-    }
-
-    /**
-     * Now and then, a double version of [drone] in its place, as with the
-     * weapons (see [maybeDouble] and DroneSizes).
-     */
-    private fun maybeDoubleDrone(
-        drone: DroneBlueprint, rand: Random,
-        doubleChance: Float = WeaponSizes.LOOT_DOUBLE_CHANCE, tripleChance: Float = 0f
-    ): DroneBlueprint {
-        if (tripleChance > 0f && rand.nextFloat() < tripleChance)
-            DroneSizes.combined(bpManager, drone, 3)?.let { return it }
-        if (rand.nextFloat() >= doubleChance)
-            return drone
-        return DroneSizes.combined(bpManager, drone, 2) ?: drone
-    }
-
-    /**
-     * A drone that's certainly a double one, or (a [COMBINED_TRIPLE_CHANCE]
-     * of the time) a triple one, as [getCombinedWeapon] is for the weapons.
-     */
-    fun getCombinedDrone(rand: Random): DroneBlueprint {
-        val size = if (rand.nextFloat() < COMBINED_TRIPLE_CHANCE) 3 else 2
-        repeat(COMBINED_WEAPON_TRIES) {
-            val drone = getRandom(rand) { it is DroneBlueprint } as DroneBlueprint? ?: error("No available drones!")
-            (DroneSizes.combined(bpManager, drone, size) ?: DroneSizes.combined(bpManager, drone, 2))
-                ?.let { return it }
-        }
-        return getDrone(rand)
-    }
+    fun getDrone(rand: Random): DroneBlueprint =
+        getRandom(rand) { it is DroneBlueprint } as DroneBlueprint? ?: error("No available drones!")
 
     fun getAugment(rand: Random) = getRandom(rand) { it is AugmentBlueprint } ?: error("No available augments!")
 
@@ -134,12 +66,11 @@ class LootPool(private val bpManager: BlueprintManager, sector: SectorType?) {
     /**
      * Up to [limit] different random blueprints of [type], for a store's
      * section, say. The commoner ones are likelier, or with [rareBias], the
-     * rarer ones. A weapon may be a double one ([doubleChance]) or a triple
-     * one ([tripleChance]) in place of the single one (see WeaponSizes).
+     * rarer ones.
      */
     fun <T> getManyRandom(
         type: Class<T>, rand: Random, limit: Int,
-        doubleChance: Float = WeaponSizes.LOOT_DOUBLE_CHANCE, tripleChance: Float = 0f, rareBias: Boolean = false,
+        rareBias: Boolean = false,
         // (only those it's true for, such as a store's augments the player can buy)
         allowed: (T) -> Boolean = { true },
     ): List<T> {
@@ -157,21 +88,7 @@ class LootPool(private val bpManager: BlueprintManager, sector: SectorType?) {
                 bp to Math.pow(rand.nextDouble(), 1.0 / weight)
             }.sortedByDescending { it.second }.map { it.first }
         }
-        val matching = ordered.filter(allowed).take(limit).map {
-            when (it) {
-                is AbstractWeaponBlueprint -> type.cast(maybeDouble(it, rand, doubleChance, tripleChance))
-                is DroneBlueprint -> type.cast(maybeDoubleDrone(it, rand, doubleChance, tripleChance))
-                else -> it
-            }
-        }
+        val matching = ordered.filter(allowed).take(limit)
         return matching.subList(0, min(matching.size, limit))
-    }
-
-    companion object {
-        /** How often a certainly combined weapon (see getCombinedWeapon) is a triple one. */
-        const val COMBINED_TRIPLE_CHANCE = 1f / 3
-
-        // How many weapons getCombinedWeapon tries for one with a combined version
-        private const val COMBINED_WEAPON_TRIES = 50
     }
 }

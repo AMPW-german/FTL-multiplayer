@@ -317,14 +317,12 @@ class Clonebay(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     companion object {
         val INFO: SystemInfo = ClonebayInfo
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to six. */
         const val VANILLA_MAX_POWER = 3
 
         // How long cloning takes, and how much it heals the crew each jump,
-        // for each bar: vanilla's three, then less and less for each bar
-        // past them, as with the cloak (see Cloaking.durationFor)
-        val CLONE_DURATIONS = listOf(12f, 9f, 7f, 6f, 5f, 4.5f)
-        val PASSIVE_HEALING = listOf(8, 16, 25, 30, 34, 37)
+        // for each bar.
+        val CLONE_DURATIONS = listOf(12f, 9f, 7f)
+        val PASSIVE_HEALING = listOf(8, 16, 25)
     }
 }
 

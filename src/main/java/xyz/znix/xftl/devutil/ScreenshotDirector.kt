@@ -296,7 +296,7 @@ class ScreenshotDirector(
         private const val STORE_SCRAP = 300
 
         // The ship the hangar's screenshot shows
-        private const val HANGAR_SHIP = "PLAYER_SHIP_XFTL_FED"
+        private const val HANGAR_SHIP = "PLAYER_SHIP_FED"
 
         /**
          * Start the screenshot generator, if XFTL_SCREENSHOTS is set. This is
@@ -366,8 +366,8 @@ class ScreenshotDirector(
         }
 
         /**
-         * The column the act 2 scenarios are set in, where the Chonkestrel
-         * fights its full three ships: just after the Blockade Line in a
+         * The column the act 2 scenarios are set in, where the player fights
+         * their full three ships: just after the Blockade Line in a
          * sixteen-sector game.
          */
         private val ACT_TWO_COLUMN: Int get() = GameMap.SECTOR_COUNT / 2 + 1
@@ -413,12 +413,11 @@ class ScreenshotDirector(
         }
 
         /**
-         * A beacon with a store, in a hostile sector near the end of the
-         * game, that sells at least [STORE_COMBINED_WEAPONS] double or triple
-         * weapons (see doc/game/stores.md), to show them off, and systems: it tries the
-         * beacons of such sectors in turn, until one has.
+         * A beacon with a store, in a hostile sector near the end of the game,
+         * that sells weapons and systems: it tries the beacons of such sectors
+         * in turn, until one has enough of both.
          */
-        private fun storeWithCombinedWeapons(game: InGameState): Beacon {
+        private fun storeWithWeapons(game: InGameState): Beacon {
             val map = game.gameMap
             val type = map.sectorType(ACT_TWO_SECTOR) ?: error("Missing the sector $ACT_TWO_SECTOR (is the mod enabled?)")
             var fallback: Beacon? = null
@@ -430,38 +429,34 @@ class ScreenshotDirector(
                         continue
                     beacon.hasStore = true
                     val store = beacon.getStore(game) ?: continue
-                    // (not counting the ones that are no use in a fight, see Ship.RANDOMIZE_EXCLUDED)
-                    val combined = store.weapons.count {
-                        it != null && it.isCombined && it.combinedOf.none { part -> part in Ship.RANDOMIZE_EXCLUDED }
-                    }
-                    if (combined >= STORE_COMBINED_WEAPONS && StoreData.Section.SYSTEMS in store.sections) {
-                        println("[screenshots] A store with $combined double or triple weapons and systems")
+                    val weapons = store.weapons.count { it != null && it.name !in Ship.RANDOMIZE_EXCLUDED }
+                    if (weapons >= STORE_WEAPONS && StoreData.Section.SYSTEMS in store.sections) {
+                        println("[screenshots] A store with $weapons weapons and systems")
                         return beacon
                     }
-                    if (fallback == null && combined > 0)
+                    if (fallback == null && weapons > 0)
                         fallback = beacon
                     beacon.hasStore = false
                 }
             }
-            println("[screenshots] No store with $STORE_COMBINED_WEAPONS double or triple weapons and systems, using another")
-            return fallback ?: error("No store with double or triple weapons")
+            println("[screenshots] No store with $STORE_WEAPONS weapons and systems, using another")
+            return fallback ?: error("No store with weapons")
         }
 
-        // How many double or triple weapons the store's screenshot wants,
-        // and how many sectors to look through for one
-        private const val STORE_COMBINED_WEAPONS = 3
+        // How many weapons the store's screenshot wants, and how many
+        // sectors to look through for one
+        private const val STORE_WEAPONS = 3
         private const val STORE_SECTOR_TRIES = 10
 
         /**
          * A fight for the site's screenshots, set up by [setUp], against
-         * [count] random strong ships, all of them (and the player) armed
-         * with double and triple weapons (as big as [enemyWeaponSize], see
-         * [Trailer.arm]), fought by the [VideoDirector.BattleDriver], with
+         * [count] random strong ships, fought by the [VideoDirector.BattleDriver],
+         * with
          * the enemies' crew shown even in a nebula. Everyone's weapons are
          * charged as it starts, so they're firing when it's taken.
          */
         private fun armedFight(
-            name: String, count: Int, enemyWeaponSize: Int, number: Int? = null,
+            name: String, count: Int, number: Int? = null,
             afterSpawning: (InGameState) -> Unit = {}, setUp: (InGameState) -> Unit
         ) =
             Scenario(name, settleSeconds = FIGHT_SECONDS, fight = true, number = number, prepare = { game ->
@@ -476,16 +471,12 @@ class ScreenshotDirector(
                 setUp(game)
                 fightRandomShips(game, count)
                 game.debugSpawnWingmen()
-                for (enemy in game.getOpponentShips(game.player))
-                    Trailer.arm(game, enemy, enemyWeaponSize)
                 afterSpawning(game)
             }
 
         /**
-         * The Chonkestrel's weapons in the site's fights: double and triple
-         * ones of every kind, as many as each weapons system can power at
-         * once, so they all fire (XFTL_RANDOMIZE's fill every slot, whether
-         * or not there's the power for them).
+         * The weapons in the site's fights, as many as each weapons system
+         * can power at once, so they all fire.
          */
         private val SITE_WEAPONS = listOf(
             "BEAM_LONG" to 2, "MISSILES_2_PLAYER" to 3, "LASER_HEAVY_1" to 3, "BEAM_1" to 1,
@@ -623,7 +614,7 @@ class ScreenshotDirector(
                 val second = if (ShipShape.WIDE in shapes) ShipShape.WIDE else ShipShape.LONG
                 val spec = VideoDirector.enemySpec(game, name, "A bigger version of $name")
                 game.debugFightShapes(spec, listOf(ShipShape.LONG, second))
-                armBiggerShips(game)
+                game.debugSpawnWingmen()
             }
         }
 
@@ -650,19 +641,19 @@ class ScreenshotDirector(
 
         /**
          * The player's ship in each of [bossScenarios]' scenes, a different
-         * big ship each time: the Type Cs, in the hangar's order (the trailer
+         * ordinary ship each time: the Type Cs, in the hangar's order (the trailer
          * shows the As and Bs, see [Trailer]), each boss's in [BOSSES]' order,
          * then the rewards'.
          */
         private val BOSS_PLAYER_SHIPS = listOf(
-            "PLAYER_SHIP_CHONKESTREL_3", "PLAYER_SHIP_XFTL_ENGI_3", "PLAYER_SHIP_XFTL_ZOLTAN_3", "PLAYER_SHIP_XFTL_MANTIS_3",
+            "PLAYER_SHIP_HARD_3", "PLAYER_SHIP_CIRCLE_3", "PLAYER_SHIP_ENERGY_3", "PLAYER_SHIP_MANTIS_3",
         )
-        private const val BOSS_REWARDS_PLAYER_SHIP = "PLAYER_SHIP_XFTL_SLUG_3"
+        private const val BOSS_REWARDS_PLAYER_SHIP = "PLAYER_SHIP_JELLY_3"
 
         /**
          * Screenshots of the four sector bosses (XFTL_SCREENSHOTS_SET=boss):
          * a fight with each, alone, at its sector's exit, each in a different
-         * big ship (see [BOSS_PLAYER_SHIPS]), new, with its debug loadout. The
+         * ordinary ship (see [BOSS_PLAYER_SHIPS]), new, with its debug loadout. The
          * enemy crew are shown, even in a nebula.
          */
         fun bossScenarios(): List<Scenario> = BOSSES.mapIndexed { index, (sector, specName, environments) ->
@@ -745,21 +736,9 @@ class ScreenshotDirector(
                     game.debugFightShapes(spec, listOf(ShipShape.NORMAL, ShipShape.NORMAL))
                     // (after the fight's set up, which clears the wingmen's specs)
                     game.debugWingmanSpecs = listOf(VideoDirector.enemySpec(game, second, "The hybrid $second"))
-                    armBiggerShips(game)
+                    game.debugSpawnWingmen()
                 }
             }
-
-        /**
-         * Arm the enemy ships in the bigger ships' screenshots (and their
-         * wingmen, spawned now for it) with triple weapons, or double ones
-         * where their weapons systems can't power triples (see
-         * [Trailer.arm]), to check how they look on them.
-         */
-        private fun armBiggerShips(game: InGameState) {
-            game.debugSpawnWingmen()
-            for (enemy in game.getOpponentShips(game.player))
-                Trailer.arm(game, enemy, 3)
-        }
 
         /**
          * How many fights [hybridScenarios] has: enough for every hybrid.
@@ -788,7 +767,7 @@ class ScreenshotDirector(
                     println("[screenshots] Fighting the long and wide $name")
                     val spec = VideoDirector.enemySpec(game, name, "A bigger version of the hybrid $name")
                     game.debugFightShapes(spec, listOf(ShipShape.LONG, ShipShape.WIDE))
-                    armBiggerShips(game)
+                    game.debugSpawnWingmen()
                 }
             }
 
@@ -810,13 +789,12 @@ class ScreenshotDirector(
 
             // The menus added since, numbered after the site's 18 (taken
             // here, while debug mode's on, as the store's turns it off):
-            // the hangar New Game goes on to, with one of the races' big
-            // ships, the Federation's Chonksprey, on the landing pad; every
-            // big ship's six achievements (all unlocked, in debug mode); and
-            // the best games, made up (XFTL_RANDOMIZE, see
+            // the hangar New Game goes on to, with the Federation cruiser on
+            // the landing pad; the achievements (all unlocked, in debug mode);
+            // and the best games, made up (XFTL_RANDOMIZE, see
             // SaveProfile.randomTopGames), with their crews, systems and weapons
-            Scenario("hangar-with-the-federations-big-ship", menu = { it.showHangar(HANGAR_SHIP) }, number = 19),
-            Scenario("achievements-of-all-twenty-big-ships", menu = MainMenuState::showAchievements, number = 20),
+            Scenario("hangar-with-the-federations-ship", menu = { it.showHangar(HANGAR_SHIP) }, number = 19),
+            Scenario("achievements", menu = MainMenuState::showAchievements, number = 20),
             Scenario("statistics-of-the-best-games", menu = MainMenuState::showStatistics, number = 21),
 
             // Sixteen sectors, and the new ones
@@ -835,12 +813,11 @@ class ScreenshotDirector(
             // Several hazards at once: two (an extreme hazard), fighting two
             // random ships in an asteroid field near a sun, and three (a
             // catastrophic one), fighting a random ship in an ion storm with
-            // asteroids and a pulsar. Everyone's armed with double and triple
-            // weapons (see doc/game/weapon-sizes.md), and fires them.
-            armedFight("twin-and-triple-weapons-near-a-sun-in-asteroids", 2, 2) { game ->
+            // asteroids and a pulsar.
+            armedFight("weapons-near-a-sun-in-asteroids", 2) { game ->
                 setEnvironments(game, listOf(Beacon.EnvironmentType.ASTEROID, Beacon.EnvironmentType.SUN))
             },
-            armedFight("ion-storm-with-asteroids-and-a-pulsar", 1, 3) { game ->
+            armedFight("ion-storm-with-asteroids-and-a-pulsar", 1) { game ->
                 setEnvironments(
                     game,
                     listOf(Beacon.EnvironmentType.ION_STORM, Beacon.EnvironmentType.ASTEROID, Beacon.EnvironmentType.PULSAR)
@@ -849,7 +826,7 @@ class ScreenshotDirector(
 
             // Fighting three random ships at once, in the second act, at an
             // extreme hazard (two at once): a mirage nebula near a sun
-            armedFight("three-enemies-in-a-mirage-near-a-sun", 3, 3) { game ->
+            armedFight("three-enemies-in-a-mirage-near-a-sun", 3) { game ->
                 enterSector(game, ACT_TWO_SECTOR, GameMap.SectorClass.HOSTILE)
                 setEnvironments(game, listOf(Beacon.EnvironmentType.MIRAGE, Beacon.EnvironmentType.SUN))
             },
@@ -859,7 +836,7 @@ class ScreenshotDirector(
             // other two. Numbered after the site's others, so they keep
             // theirs; the site shows it after the three enemies.
             armedFight(
-                "a-bribed-enemy-wingman-fighting-its-old-leader", 3, 2, number = 22,
+                "a-bribed-enemy-wingman-fighting-its-old-leader", 3, number = 22,
                 afterSpawning = { game -> game.wingmen.firstOrNull()?.let(game::debugTurncoat) }
             ) { game ->
                 enterSector(game, ACT_ONE_PIRATE_SECTOR, GameMap.SectorClass.HOSTILE)
@@ -878,9 +855,9 @@ class ScreenshotDirector(
                 game.shipUI.debugShowShipWindow(ShipWindow.Tab.UPGRADES)
             },
 
-            // A store with twice as many items, as the Chonkestrel starts out
-            // without debug mode, with enough scrap to buy things, near the
-            // end of the game, selling double and triple weapons
+            // A store with twice as many items, starting without debug mode,
+            // with enough scrap to buy things, near the
+            // end of the game, selling weapons
             Scenario("store") { game ->
                 val main = game.mainGame
                 XftlDebug.enabled = false
@@ -890,7 +867,7 @@ class ScreenshotDirector(
 
                 val newGame = main.currentState as InGameState
                 newGame.player.scrap = STORE_SCRAP
-                newGame.currentBeacon = storeWithCombinedWeapons(newGame)
+                newGame.currentBeacon = storeWithWeapons(newGame)
                 newGame.debugRemoveEnemy()
                 newGame.shipUI.debugCloseWindow()
                 newGame.shipUI.updateButtons()

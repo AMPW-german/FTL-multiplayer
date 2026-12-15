@@ -147,13 +147,6 @@
 			<autoReward level="MED">standard</autoReward>
 		</event>
 	</choice>
-	<choice req="teleporter" lvl="4" hidden="true">
-		<text id="event_XFTL_LANIUS_HULK_c3_choice"/>
-		<event>
-			<text id="event_XFTL_LANIUS_HULK_c3_text"/>
-			<weapon name="RANDOM"/>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_LANIUS_HULK_OUTCOME">
 	<event>

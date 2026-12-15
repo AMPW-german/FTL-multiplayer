@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla mantis_bomber_pirate.xml
-    (copyright (c) 2012 by Subset Games). 7 columns wider at column 4.
+    (copyright (c) 2012 by Subset Games). 4 columns wider at column 4.
 -->
 <FTL>
-<img x="-84" y="-110" w="659" h="453"/>
+<img x="-84" y="-110" w="554" h="453"/>
 <offsets>
 	<cloak x="18" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="110" y="250" rotate="false" mirror="true" slide="left" gib="3"/>
-	<mount x="550" y="250" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="445" y="250" rotate="false" mirror="false" slide="right" gib="4"/>
 	<mount x="155" y="90" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="504" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="268" y="38" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="329" y="38" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="390" y="38" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="399" y="90" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="242" y="38" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="277" y="38" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="312" y="38" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>329</x>
+		<x>277</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>329</x>
+		<x>277</x>
 		<y>226</y>
 	</gib4>
 </explosion>

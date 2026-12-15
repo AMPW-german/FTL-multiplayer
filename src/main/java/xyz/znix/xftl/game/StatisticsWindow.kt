@@ -362,12 +362,11 @@ class StatisticsWindow(
         else -> TEXT_ROW
     }
 
-    // How tall a weapon's launcher is, lying on its side, with its copies
-    // (as the event window lays it out)
+    // How tall a weapon's launcher is, lying on its side (as the event window
+    // lays it out)
     private fun weaponSpan(bp: AbstractWeaponBlueprint): Int {
         val launcher = bp.getLauncher(game)
-        val offsets = bp.copyOffsets(launcher)
-        return launcher.getChargedImage(game).width + offsets.maxOf { it.x } - offsets.minOf { it.x }
+        return launcher.getChargedImage(game).width
     }
 
     /**

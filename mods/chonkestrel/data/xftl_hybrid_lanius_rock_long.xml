@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla anaerobic_scout.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_LANIUS_ROCK, 6 rows longer at row 3.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_LANIUS_ROCK, 4 rows longer at row 3.
 -->
 <FTL>
-<img x="-105" y="-55" w="420" h="531"/>
+<img x="-105" y="-55" w="420" h="461"/>
 <offsets>
 	<cloak x="16" y="18"/>
 </offsets>
@@ -13,7 +13,7 @@
 	<mount x="264" y="30" rotate="false" mirror="false" slide="up" gib="2"/>
 	<mount x="89" y="65" rotate="false" mirror="true" slide="up" gib="1"/>
 	<mount x="324" y="65" rotate="false" mirror="false" slide="up" gib="2"/>
-	<mount x="97" y="265" rotate="false" mirror="true" slide="left" gib="3"/>
+	<mount x="97" y="230" rotate="false" mirror="true" slide="left" gib="3"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -35,14 +35,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>69</x>
-		<y>265</y>
+		<y>230</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>210</x>
-		<y>265</y>
+		<y>230</y>
 	</gib4>
 </explosion>
 </FTL>

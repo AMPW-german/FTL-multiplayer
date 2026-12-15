@@ -73,28 +73,6 @@ abstract class AbstractWeaponBlueprint(xml: Element) : Blueprint(xml) {
 
     val boost: ChainBoost?
 
-    /**
-     * The weapons this one's made of, if it's a combined weapon (an XFTL
-     * extension, see [WeaponSizes]), or empty for a normal one.
-     */
-    val combinedOf: List<String> =
-        xml.getChild("xftlCombined")?.getChildren("weapon")?.map { it.getAttributeValue("name") } ?: emptyList()
-
-    /**
-     * How many weapons this is in one: its size. Each one fires at a
-     * different enemy ship, see doc/game/weapon-sizes.md.
-     */
-    val combinedCount: Int get() = combinedOf.size.coerceAtLeast(1)
-
-    val isCombined: Boolean get() = combinedOf.size > 1
-
-    // A combined weapon is called "Twin" or "Triple" whatever it's made of
-    override val title: GameText? = super.title?.let { if (isCombined) combinedName(it, "title") else it }
-    override val short: GameText? = super.short?.let { if (isCombined) combinedName(it, "short") else it }
-
-    private fun combinedName(base: GameText, kind: String): GameText =
-        GameText.localisedWith("xftl_weapon_${kind}_x$combinedCount", base)
-
     init {
         val boostElem = xml.getChild("boost")
         if (boostElem == null) {
@@ -108,16 +86,7 @@ abstract class AbstractWeaponBlueprint(xml: Element) : Blueprint(xml) {
         }
     }
 
-    /**
-     * The name of a combined weapon's own image's animation (made by
-     * tools/weapon_sizes.py, see doc/game/weapon-sizes.md), if it's one.
-     */
-    val combinedArt: String? get() = if (isCombined) "xftl_x${combinedCount}_$launcher" else null
-
     fun getLauncher(game: InGameState): Animations.WeaponAnimationSpec {
-        // A combined weapon's own image, if there is one, or else its single
-        // weapon's, drawn once for each copy
-        combinedArt?.let { game.animations.weaponAnimations[it] }?.let { return it }
         game.animations.weaponAnimations[launcher]?.let { return it }
 
         // Missing animation?
@@ -135,31 +104,10 @@ abstract class AbstractWeaponBlueprint(xml: Element) : Blueprint(xml) {
     fun drawLauncherUI(game: InGameState, g: Graphics, x: Float, y: Float) {
         val anim = getLauncher(game)
         val spr = anim.getChargedImage(game)
-        drawLauncherUI(spr, g, x, y, copyOffsets(anim))
+        drawLauncherUI(spr, g, x, y)
     }
 
-    /**
-     * Where each copy of this weapon is drawn (see [WeaponSizes.copyOffsets]),
-     * for its launcher [animation]: just the once, if it's a combined
-     * weapon's own image (or a single weapon's).
-     */
-    fun copyOffsets(animation: Animations.WeaponAnimationSpec): List<ConstPoint> = when {
-        animation.barrels != null -> WeaponSizes.copyOffsets(1, 0)
-        else -> WeaponSizes.copyOffsets(combinedCount, animation.sheet.frameWidth)
-    }
-
-    /**
-     * Where each copy's shots come out, relative to the fire point, copy 0
-     * (the one in front) first: from its own barrel in a combined weapon's
-     * own image, or else from each copy drawn beside the others.
-     */
-    fun barrelOffsets(animation: Animations.WeaponAnimationSpec): List<ConstPoint> =
-        animation.barrels?.map { ConstPoint(it, 0) } ?: copyOffsets(animation).reversed()
-
-    fun drawLauncherUI(
-        chargedImage: Image, g: Graphics, x: Float, y: Float,
-        offsets: List<ConstPoint> = WeaponSizes.copyOffsets(combinedCount, chargedImage.width)
-    ) {
+    fun drawLauncherUI(chargedImage: Image, g: Graphics, x: Float, y: Float) {
         g.pushTransform()
 
         // Flip and rotate the sprite appropriately to make it loop like it's mounted above
@@ -172,10 +120,7 @@ abstract class AbstractWeaponBlueprint(xml: Element) : Blueprint(xml) {
         g.scale(1f, -1f)
         g.rotate(0f, 0f, 90f)
 
-        // A combined weapon's copies, all together (see WeaponSizes)
-        for (offset in offsets) {
-            chargedImage.draw(offset.x, offset.y)
-        }
+        chargedImage.draw(0, 0)
 
         g.popTransform()
     }

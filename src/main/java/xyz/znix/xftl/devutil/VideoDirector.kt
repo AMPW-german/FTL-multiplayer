@@ -19,8 +19,6 @@ import xyz.znix.xftl.weapons.BombBlueprint
 import xyz.znix.xftl.weapons.FlakBlueprint
 import xyz.znix.xftl.systems.SelectedTarget
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
-import xyz.znix.xftl.weapons.ShadowTargets
-import xyz.znix.xftl.weapons.WeaponSizes
 import java.io.File
 import kotlin.math.atan2
 import java.io.OutputStream
@@ -31,8 +29,7 @@ import java.time.format.DateTimeFormatter
  * The video recorder, for the project's site: it plays the release trailer
  * (see [Trailer]), a [timeline] of scripted fights, recording every frame
  * into a video with ffmpeg, then quits. Turn it on with XFTL_VIDEO (see
- * [XftlDebug]), which also starts a game with the default ship (the
- * Chonkestrel); the trailer gives it a new ship for each fight (see
+ * [XftlDebug]), which also starts a game with the default ship; the trailer gives it a new ship for each fight (see
  * [InGameState.debugReplacePlayerShip]). The video's named after the time it was recorded, such as
  * trailer-20261024-173718.mp4. The fights are fought by [BattleDriver],
  * which the screenshot generator uses too.
@@ -442,13 +439,7 @@ class VideoDirector(
 
                 val target = enemies[slot % enemies.size]
                 when (weapon) {
-                    is IRoomTargetingWeapon -> {
-                        // A combined weapon's other copies fire at the other
-                        // ships, as the player's shadow targets do (see
-                        // doc/game/weapon-sizes.md)
-                        val shadows = ShadowTargets.pick(game, pickRoom(target), weapon.type.combinedCount)
-                        weapon.fireCombined { copy -> shadows.getOrNull(copy - 1) ?: pickRoom(target) }
-                    }
+                    is IRoomTargetingWeapon -> weapon.fire { pickRoom(target) }
                     is BeamBlueprint.BeamInstance -> {
                         weapon.fire(beamAim(weapon, target))
                         weapon.type.launchSounds?.get()?.play()
@@ -501,10 +492,10 @@ class VideoDirector(
             var period = 0f
             for (weapon in weapons) {
                 val type = weapon.type
-                val shots = (if (type is FlakBlueprint) type.projectileCount else type.shots) * type.combinedCount
+                val shots = if (type is FlakBlueprint) type.projectileCount else type.shots
                 when {
                     type.missilesUsed > 0 || type is BombBlueprint -> through += type.damage * shots
-                    type is BeamBlueprint -> through += maxOf(0, type.damage - layers) * BEAM_ROOMS * type.combinedCount
+                    type is BeamBlueprint -> through += maxOf(0, type.damage - layers) * BEAM_ROOMS
                     else -> {
                         hits += shots
                         hitDamage += type.damage * shots
@@ -525,7 +516,7 @@ class VideoDirector(
 
         // The weapons a ship fights with (not those that only help the enemy)
         private fun armed(ship: Ship): List<AbstractWeaponInstance> = ship.hardpoints.mapNotNull { it.weapon }.filter {
-            it.type.name !in Ship.RANDOMIZE_EXCLUDED && it.type.combinedOf.none { name -> name in Ship.RANDOMIZE_EXCLUDED } &&
+            it.type.name !in Ship.RANDOMIZE_EXCLUDED &&
                     (it.type.missilesUsed == 0 || it.ship.missilesCount > 0 || !it.ship.isPlayerShip)
         }
 
@@ -657,8 +648,7 @@ class VideoDirector(
                 // Not the weapons that only help the enemy, such as the
                 // healing bombs (see Ship.RANDOMIZE_EXCLUDED), or missiles
                 // against weak ships
-                val useless = weapon.type.name in Ship.RANDOMIZE_EXCLUDED ||
-                        weapon.type.combinedOf.any { it in Ship.RANDOMIZE_EXCLUDED }
+                val useless = weapon.type.name in Ship.RANDOMIZE_EXCLUDED
                 if (useless || (weak && isMissile)) {
                     if (weapon.isPowered)
                         weapons.setWeaponPower(weapon, false)
@@ -694,7 +684,7 @@ class VideoDirector(
             val charged = volley.filter { it.second.isCharged }
             val shots = charged.sumOf { (_, weapon) ->
                 val type = weapon.type
-                val count = (if (type is FlakBlueprint) type.projectileCount else type.shots) * type.combinedCount
+                val count = if (type is FlakBlueprint) type.projectileCount else type.shots
                 if (type.missilesUsed > 0 || type is BombBlueprint) count * SHOTS_PAST_SHIELDS else count
             }
             val enough = charged.size == volley.size || target.activeShieldLayers == 0 ||
@@ -703,7 +693,7 @@ class VideoDirector(
                 for ((_, weapon) in charged) {
                     if (weapon is IRoomTargetingWeapon) {
                         val room = roomFor(weapon)
-                        weapon.fireCombined { room }
+                        weapon.fire { room }
                     }
                 }
             }
@@ -850,37 +840,9 @@ class VideoDirector(
         /**
          * A room to shoot at, mostly the ones with systems in.
          */
-        /**
-         * Where to sweep [weapon] across [target]: between two of its rooms,
-         * or for a combined beam (see doc/game/weapon-sizes.md), across the screen
-         * towards a room in the furthest of the other ships its copies go
-         * into, long enough to reach it, so it goes on through their
-         * windows, as the player can aim it. With no other ship, it's just
-         * longer, as for the player.
-         */
+        /** Where to sweep [weapon] across [target]: between two of its rooms. */
         private fun beamAim(weapon: BeamBlueprint.BeamInstance, target: Ship): SelectedTarget.BeamAim {
-            val start = pickRoom(target)
-            val size = weapon.type.combinedCount
-            // The ships the copies go into, as BeamInstance.fireCopies picks them
-            val others = game.hostileShipsLeftToRight.filter { it != target }.take(size - 1)
-            val furthest = others.maxByOrNull { game.getEnemyPosition(it).distToSq(game.getEnemyPosition(target)) }
-            if (furthest == null) {
-                val aim = weapon.buildAim(start, pickRoom(target), false)
-                if (size > 1) {
-                    aim.length = WeaponSizes.beamLength(aim.length, size)
-                    aim.updateHitRooms()
-                }
-                return aim
-            }
-
-            // The other ship's room, in the target's space
-            val end = pickRoom(furthest).pixelCentre + game.getEnemyPosition(furthest) - game.getEnemyPosition(target)
-            val aim = SelectedTarget.BeamAim(weapon, -1, target, start.pixelCentre)
-            aim.angle = atan2((end.y - start.pixelCentre.y).toFloat(), (end.x - start.pixelCentre.x).toFloat())
-            aim.length = maxOf(WeaponSizes.beamLength(aim.length, size),
-                start.pixelCentre.distTo(end) + BEAM_OVERSHOOT)
-            aim.updateHitRooms()
-            return aim
+            return weapon.buildAim(pickRoom(target), pickRoom(target), false)
         }
 
         private fun pickRoom(target: Ship): Room {
@@ -891,9 +853,6 @@ class VideoDirector(
 
     companion object {
         const val FPS = 30
-
-        /** How far past the room it's aimed at a combined beam's line goes, in the furthest ship. */
-        private const val BEAM_OVERSHOOT = 60
 
         /**
          * How long each enemy ship's reward screen stays up.

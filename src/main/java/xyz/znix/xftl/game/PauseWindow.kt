@@ -31,8 +31,8 @@ open class PauseWindow(val game: InGameState, val close: () -> Unit) : Window() 
     private val shipFamily: ShipFamily? = game.content.shipFamilies.byShipId[game.player.type.name]
     private val tracker: AchievementTracker = game.achievementTracker
 
-    // The ship's achievements: the six XFTL tracks for the mod's ships (see
-    // AchievementTracker), or a vanilla ship's family's three
+    // The ship's achievements: any XFTL-tracked ones (see
+    // AchievementTracker), or a vanilla ship family's three
     private val achievements: List<Achievement> = tracker.achievements.ifEmpty {
         shipFamily?.achievements?.map { game.content.achievements[it] } ?: emptyList()
     }
@@ -332,8 +332,8 @@ open class PauseWindow(val game: InGameState, val close: () -> Unit) : Window() 
         // (see makeRoomForTheButtons): about what's left in English
         private const val COLUMN_GAP = 12
 
-        // The achievement icons' places in the box (ach1 to ach6)
-        private const val ICONS = 6
+        // The achievement icons' places in the box (ach1 to ach3)
+        private const val ICONS = 3
 
         // How tall the achievements box's title bar is, as a button
         private const val TITLE_HEIGHT = 24

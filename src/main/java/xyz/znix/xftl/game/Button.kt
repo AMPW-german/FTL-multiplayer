@@ -190,7 +190,8 @@ object Buttons {
         private val jumpStatusFont = game.getFont("HL2", 1f)
 
         private val outOfFuel: Boolean get() = ship.fuelCount < ship.fuelPerJump && game.getEnemyOf(ship) != null
-        override val disabled: Boolean get() = !ship.isFtlReady || !ship.canChargeFTL || outOfFuel
+        override val disabled: Boolean get() =
+            !ship.isFtlReady || !ship.canChargeFTL || outOfFuel || ship.jumpAnimationProgress != null
 
         // The progress of the slide-in/slide-out jump unavailable pullout.
         private var pulloutPos: Float = 0f
@@ -732,8 +733,8 @@ abstract class SystemPowerButton(
         // 17px between the top of the power icon and the bottom of the button background
         // 79px between the bottom of the button background and it's top
         //  7px of padding between the top of the background and the top of it's image
-        // (A button for more bars than vanilla's images are for is taller, see
-        // tools/system_buttons.py, and reaches further up.)
+        // (A button for more bars than vanilla's images are for is taller, and
+        // reaches further up.)
         val imageY = powerPos.y + 17f - 79f - 7f - (base.height - VANILLA_IMAGE_HEIGHT)
 
         // Draw the outline image
@@ -751,7 +752,7 @@ abstract class SystemPowerButton(
         val height = if (time != null) {
             // If we're cloaked, figure out how much of the image we should show.
             // The level 1,2,3 images have 5,8,11 bars, and each level past
-            // that (see tools/system_buttons.py) two more.
+            // that two more.
             // The bars each represent a different amount of time, so combined
             // they represent the full cloak duration.
             val totalBars = 2 + extraHeight(powerHeight) / 4
@@ -782,7 +783,6 @@ abstract class SystemPowerButton(
 
         // Vanilla's buttons grow by 12 pixels a bar, up to its systems' three
         // bars; past that, ours grow by 8, as the power bars beside them do
-        // (see tools/system_buttons.py)
         private const val VANILLA_MAX_POWER = 3
         private const val VANILLA_PER_POWER = 12
         private const val EXTRA_PER_POWER = 8

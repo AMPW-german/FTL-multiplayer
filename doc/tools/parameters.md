@@ -54,19 +54,14 @@ runs. Most have a `Makefile` target too.
 
 - `XFTL_DEBUG=1` (`make debug`):
   - every system installed, maxed out and turned on (the oxygen and medbay
-    at one power, to leave more for the rest), and a reactor of 80, short of
-    the limit so the backup batteries can be tested;
+    at one power, to leave more for the rest), and a reactor of 80;
   - 99 fuel, missiles and drone parts, and 1000 scrap;
   - the ship's debug loadout, with every drone slot and the whole cargo
-    hold full of random twin and triple drones (see
-    [drone-sizes.md](../game/drone-sizes.md)), whether or not there's the
-    power for them all. A player ship without a debug loadout of its own
-    (an `xftlDebug` element, as the Chonkestrel has), such as the race
-    ships and vanilla's, gets one made up as full as the Chonkestrel's
-    (`ShipBlueprint.madeUpDebugLoadout`), which the hangar shows too: triple
-    Burst Laser IIs, Glaive Beams and Ion Bombs in every weapon slot, the
-    Weapon Pre-Igniter and Zoltan shields in every augment slot, and the
-    Chonkestrel's cargo; and in the game a full crew, someone of each race
+    hold full of random drones, whether or not there's the power for them
+    all. A player ship without a debug loadout of its own (an `xftlDebug`
+    element), such as vanilla's, gets one made up for it
+    (`ShipBlueprint.madeUpDebugLoadout`), which the hangar shows too; and
+    in the game a full crew, someone of each race
     in turn at every station, then anywhere (`Ship.fillDebugCrew`, no
     Lanius);
   - every beacon in a sector is scanned, as if the map was revealed and
@@ -84,8 +79,7 @@ runs. Most have a `Makefile` target too.
   `make rich` is debug mode with the systems and reactor at the ship's
   starting levels.
 - `XFTL_RANDOMIZE=1` (with `XFTL_DEBUG`, `make randomize`): different random
-  weapons in every weapons system (a double and a triple one of each kind,
-  see [weapon-sizes.md](../game/weapon-sizes.md)), the drones and cargo as
+  weapons in every weapons system, the drones and cargo as
   in debug mode, and random augments. It never picks the Healing Burst or the Repair
   Burst, which only target your own ship. It also fills the statistics
   screen's top 20 with made-up games (see `GameRecord.random`), which

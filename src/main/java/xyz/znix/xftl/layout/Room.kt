@@ -177,33 +177,12 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
     val obstructions = HashSet<ConstPoint>()
     private val obstructionSlots = HashSet<Int>()
 
-    // The cells a bulwark holds (see AntiPersonnelDrone), besides the one it
-    // stands in: no one else can stand in them while it's there. Kept apart
-    // from the obstructions, which are set from the room's system.
-    private val heldCells = HashMap<ConstPoint, AbstractCrew>()
-
-    /** Hold [cells] for [holder], which stands on all of them (a bulwark's). */
-    fun holdCells(holder: AbstractCrew, cells: List<ConstPoint>) {
-        releaseCells(holder)
-        for (cell in cells)
-            heldCells[cell] = holder
-    }
-
-    /** Let go of the cells [holder] held (see [holdCells]). */
-    fun releaseCells(holder: AbstractCrew) {
-        heldCells.values.removeAll { it === holder }
-    }
-
     /**
      * Whether [point] is an obstructed cell (see [obstructions]). It's looked
      * up as a [ConstPoint], as another kind of point (a [RoomPoint], say)
      * is never equal to one, so would never be found.
      */
     fun isObstructed(point: IPoint): Boolean = ConstPoint(point.x, point.y) in obstructions
-
-    /** Whether [point] is held by someone other than [allow] (see [holdCells]). */
-    fun isHeld(point: IPoint, allow: AbstractCrew? = null): Boolean =
-        heldCells[ConstPoint(point.x, point.y)]?.let { it !== allow } ?: false
 
     private var computerHackAnimation: FTLAnimation? = null
     private var bigSparksHackAnimation: FTLAnimation? = null
@@ -859,9 +838,8 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
      * if someone else is in the slot.
      */
     fun isSlotFree(point: IPoint, type: AbstractCrew.SlotType, allow: AbstractCrew? = null): Boolean {
-        // Skip obstructed cells - eg, healer in the medbay - and those a
-        // bulwark's standing on
-        if (isObstructed(point) || isHeld(point, allow))
+        // Skip obstructed cells - eg, healer in the medbay
+        if (isObstructed(point))
             return false
 
         val slots = slotsFor(type)
@@ -899,13 +877,12 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
     ) {
         val slots = slotsFor(type)
 
-        // Crew standing in one of the slots (a bulwark's cells are taken,
-        // whichever side they're on, see holdCells)
+        // Crew standing in one of the slots
         val crewPos = crew.standingPosition
         if (crewPos != null && crewPos.room == this) {
             val slot = pointToSlot(crewPos)
 
-            if (isHeld(crewPos, crew) || isObstructed(crewPos)) {
+            if (isObstructed(crewPos)) {
                 conflicts.add(crew)
             } else if (slots[slot] == null) {
                 slots[slot] = crew
@@ -923,7 +900,7 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
         if (target != null && target.room == this) {
             val slot = pointToSlot(target)
 
-            if (isHeld(target, crew) || isObstructed(target)) {
+            if (isObstructed(target)) {
                 conflicts.add(crew)
             } else if (slots[slot] == null) {
                 slots[slot] = crew
@@ -970,7 +947,7 @@ data class Room(val ship: Ship, val id: Int, val x: Int, val y: Int, val width: 
         val slots = slotsFor(type)
 
         for ((index, slotCrew) in slots.withIndex()) {
-            if (obstructionSlots.contains(index) || isHeld(slotToPoint(index), crew))
+            if (obstructionSlots.contains(index))
                 continue
 
             if (slotCrew == crew || slotCrew == null)

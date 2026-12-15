@@ -36,14 +36,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     private var firingAnimationTimer: Float = 0f
     protected var waitingToFireAt: Room? = null
 
-    // For a combined weapon (see WeaponSizes), the rooms its other copies
-    // fire at alongside waitingToFireAt, one for each (copy 1 first)
-    private val copiesWaitingToFireAt = ArrayList<Room>()
-
-    // How many copies of the weapon fire together: more than one for a
-    // combined weapon, but only the one when fired by artillery
-    private var copiesFiring: Int = 1
-
     // To support weapons that fire multiple shots per charge (assuming
     // a mod adds one), we have to divide out the number of shots to get
     // the index of the charge we're currently on.
@@ -67,11 +59,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     // Doesn't need to be serialised, as it's set by the weapons or artillery system.
     protected lateinit var projectileSpawnPos: IPoint
     protected lateinit var projectileSpawnChargeOffset: IPoint
-
-    // Where a combined weapon's copies' shots start (copy 0, the one in
-    // front, first), as they're drawn beside each other (see
-    // WeaponSizes.copyOffsets)
-    private var copySpawnPositions: List<IPoint> = emptyList()
 
     override fun update(dt: Float, chargeTime: Float, canCharge: Boolean) {
         super.update(dt, chargeTime, canCharge)
@@ -100,7 +87,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         if (waitingToFireAt != null && singleChargeFrame >= animation.fireFrame) {
             fireFrameHit()
             waitingToFireAt = null
-            fireCopies()
         }
 
         if (firingAnimationTimer >= Animations.PROJECTILE_WEAPON_FIRE_TIME) {
@@ -161,30 +147,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
             val offsetSpawn = weapons.getProjectileSpawnPos(this, offsetFirePos)
             projectileSpawnChargeOffset = offsetSpawn - projectileSpawnPos
         }
-
-        // Each copy's shots come out of its own barrel (see barrelOffsets)
-        if (type.isCombined) {
-            copySpawnPositions = type.barrelOffsets(animation).map { offset ->
-                weapons.getProjectileSpawnPos(this, animation.firePoint + offset)
-            }
-        }
-    }
-
-    /**
-     * Fire a combined weapon's other copies' shots, at the same time as its
-     * main one, each from its own barrel.
-     */
-    private fun fireCopies() {
-        for ((index, room) in copiesWaitingToFireAt.withIndex()) {
-            val projectile = buildProjectile(room)
-            projectile.entryAngle = entryAngle
-            projectile.coopSourceShip = ship
-            val spawnPos = copySpawnPositions.getOrNull(index + 1) ?: projectileSpawnPos
-            val endPos = spawnPos + ship.weaponFireDirection * 5000
-            projectile.setInitialPath(spawnPos, endPos)
-            ship.projectiles += projectile
-        }
-        copiesWaitingToFireAt.clear()
     }
 
     protected open fun fireFrameHit() {
@@ -202,10 +164,8 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     }
 
     protected fun launchProjectile(projectile: AbstractProjectile) {
-        // Charge weapons shift a bit on each launch. A combined weapon's
-        // main shot comes from the copy in front.
-        val basePos = if (copiesFiring > 1) copySpawnPositions.firstOrNull() ?: projectileSpawnPos else projectileSpawnPos
-        val spawnPos = basePos + projectileSpawnChargeOffset * chargeIndex
+        // Charge weapons shift a bit on each launch.
+        val spawnPos = projectileSpawnPos + projectileSpawnChargeOffset * chargeIndex
 
         // Depending on whether we're the player or enemy ship, we need
         // to fly in different directions as they're angled differently.
@@ -217,19 +177,10 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     }
 
     override fun fire(targetSource: () -> Room) {
-        fireCombined { targetSource() }
-    }
-
-    override fun fireCombined(targetFor: (copy: Int) -> Room) {
         check(!isFiring) { "Cannot file while already firing!" }
 
-        // Each shot's rooms, one for each copy: they're taken off the end
-        // (see primeShot), so the last copy's goes in first
-        copiesFiring = type.combinedCount
         for (i in 0 until totalReadyCharges * type.shots) {
-            for (copy in copiesFiring - 1 downTo 0) {
-                targets.add(targetFor(copy))
-            }
+            targets.add(targetSource())
         }
 
         // Store the current chain count, in case we need it for the ion charger.
@@ -267,7 +218,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         projectileSpawnChargeOffset = ConstPoint.ZERO
 
         val remaining = ArrayList(possibleTargets)
-        copiesFiring = 1
 
         // Pick as many shots as required, while avoiding targeting the
         // same room with more than one projectile.
@@ -301,7 +251,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     protected fun stopFiring() {
         isFiring = false
         targets.clear()
-        copiesWaitingToFireAt.clear()
 
         // Save space in the savefile, as these aren't written if they're zero.
         entryAngle = 0f
@@ -322,14 +271,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
             SaveUtil.addAttrInt(fireAtElem, "roomId", fireAt.id)
             elem.addContent(fireAtElem)
         }
-
-        for (room in copiesWaitingToFireAt.filter { refs.contains(it.ship) }) {
-            val copyElem = Element("copyWaitingToFireAt")
-            SaveUtil.addAttr(copyElem, "ship", refs[room.ship])
-            SaveUtil.addAttrInt(copyElem, "roomId", room.id)
-            elem.addContent(copyElem)
-        }
-        SaveUtil.addTagInt(elem, "copiesFiring", copiesFiring, 1)
 
         SaveUtil.addTagFloat(elem, "entryAngle", entryAngle, 0f)
         SaveUtil.addTagBoolIfTrue(elem, "isFiring", isFiring)
@@ -353,13 +294,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         isFiring = SaveUtil.getOptionalTagBool(elem, "isFiring") ?: false
         shotsFired = SaveUtil.getOptionalTagInt(elem, "shotsFired") ?: 0
         firingChainCount = SaveUtil.getOptionalTagInt(elem, "firingChainCount") ?: 0
-        copiesFiring = SaveUtil.getOptionalTagInt(elem, "copiesFiring") ?: 1
-
-        for (copyElem in elem.getChildren("copyWaitingToFireAt")) {
-            val roomId = SaveUtil.getAttrInt(copyElem, "roomId")
-            val shipRef = SaveUtil.getAttr(copyElem, "ship")
-            refs.asyncResolve(Ship::class.java, shipRef) { copiesWaitingToFireAt += it!!.rooms[roomId] }
-        }
 
         val waitingToFireAtElem = elem.getChild("waitingToFireAt")
         if (waitingToFireAtElem != null) {
@@ -378,12 +312,6 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     private fun primeShot() {
         isFiring = true
         waitingToFireAt = targets.removeAt(targets.lastIndex)
-        // A combined weapon's other copies fire at the same time
-        copiesWaitingToFireAt.clear()
-        repeat(copiesFiring - 1) {
-            if (targets.isNotEmpty())
-                copiesWaitingToFireAt += targets.removeAt(targets.lastIndex)
-        }
         firingAnimationTimer = 0f
 
         // Damage the cloak when the last shot is fired

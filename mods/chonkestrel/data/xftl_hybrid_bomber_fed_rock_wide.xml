@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla fed_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_FED_ROCK, 7 columns wider at column 2.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_FED_ROCK, 4 columns wider at column 2.
 -->
 <FTL>
-<img x="-116" y="-38" w="617" h="329"/>
+<img x="-116" y="-38" w="512" h="329"/>
 <offsets>
 	<cloak x="18" y="20"/>
 </offsets>
 <weaponMounts>
 	<mount x="126" y="65" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="491" y="65" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="386" y="65" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="91" y="128" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="525" y="128" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="247" y="33" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="308" y="33" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="369" y="33" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="420" y="128" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="221" y="33" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="256" y="33" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="291" y="33" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,7 +29,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>308</x>
+		<x>256</x>
 		<y>0</y>
 	</gib2>
 	<gib3>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>308</x>
+		<x>256</x>
 		<y>164</y>
 	</gib4>
 </explosion>

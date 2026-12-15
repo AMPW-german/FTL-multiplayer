@@ -68,8 +68,7 @@ FIRST_SYSTEMS = ("teleporter",)
 # The systems that are best in big rooms, given the new rooms first
 BIG_SYSTEMS = ("weapons", "shields", "teleporter", "drones", "medbay", "clonebay", "engines")
 
-# A boss's weapons are all twin and triple ones, more of them triples the
-# stronger it is (2, 4, 8 and 12 of them), in mount order: the mounts are
+# A boss's weapons are in mount order: the mounts are
 # shared out between its weapons systems in order, two each and the rest to
 # the last (Ship.assignWeaponHardpoints), so each system's weapons are put
 # together to need at most its eight power.
@@ -90,10 +89,10 @@ BOSSES = {
         "health": 30, "power": 48, "missiles": 12, "drone_parts": 12,
         "systems": [
             ("pilot", 2, 3), ("sensors", 2, 3), ("doors", 2, 3), ("engines", 3, 8), ("shields", 6, 8),
-            ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("drones", 4, 8), ("hacking", 4, 6),
-            ("teleporter", 3, 6), ("mind", 3, 6)],
-        "weapons": ["XFTL_X2_ION_4", "XFTL_X3_ION_1", "XFTL_X2_ION_2", "XFTL_X2_LASER_BURST_2_A",
-                    "XFTL_X3_BOMB_BREACH_1", "XFTL_X2_BOMB_ION", "XFTL_X2_LASER_HEAVY_1", "XFTL_X2_MISSILES_1"],
+            ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("drones", 4, 8), ("hacking", 3, 3),
+            ("teleporter", 3, 3), ("mind", 3, 3)],
+        "weapons": ["ION_4", "ION_1", "ION_2", "LASER_BURST_2_A",
+                    "BOMB_BREACH_1", "BOMB_ION", "LASER_HEAVY_1", "MISSILES_1"],
         "drones": ["COMBAT_1", "DEFENSE_1"],
         "crew": [(14, "anaerobic")],
         "augments": ["ENERGY_SHIELD"],
@@ -108,10 +107,10 @@ BOSSES = {
             ("pilot", 3, 3), ("sensors", 2, 3), ("doors", 2, 3), ("oxygen", 2, 3), ("medbay", 2, 3),
             ("engines", 3, 8), ("engines", 2, 8), ("shields", 6, 8), ("shields", 6, 8),
             ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8),
-            ("drones", 6, 8), ("cloaking", 3, 6), ("hacking", 3, 6), ("teleporter", 2, 6)],
-        "weapons": ["XFTL_X2_LASER_HEAVY_2", "XFTL_X3_LASER_HEAVY_1", "XFTL_X2_LASER_BURST_3",
-                    "XFTL_X3_LASER_BURST_2_A", "XFTL_X2_MISSILES_BREACH", "XFTL_X3_BOMB_ION", "XFTL_X3_LASER_HEAVY_1",
-                    "XFTL_X2_LASER_BURST_1", "XFTL_X2_MISSILES_1", "XFTL_X2_BOMB_1"],
+            ("drones", 6, 8), ("cloaking", 3, 3), ("hacking", 3, 3), ("teleporter", 2, 3)],
+        "weapons": ["LASER_HEAVY_2", "LASER_HEAVY_1", "LASER_BURST_3",
+                    "LASER_BURST_2_A", "MISSILES_BREACH", "BOMB_ION", "LASER_HEAVY_1",
+                    "LASER_BURST_1", "MISSILES_1", "BOMB_1"],
         "drones": ["DEFENSE_1", "COMBAT_1", "COMBAT_1"],
         "crew": [(24, "human")],
         "augments": ["ENERGY_SHIELD"] * 2,
@@ -128,10 +127,10 @@ BOSSES = {
             ("medbay", 2, 3), ("engines", 4, 8), ("engines", 4, 8), ("shields", 8, 8), ("shields", 8, 8),
             ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8),
             ("drones", 6, 8),
-            ("mind", 4, 6), ("cloaking", 4, 6), ("teleporter", 3, 6), ("teleporter", 3, 6)],
-        "weapons": ["XFTL_X3_LASER_BURST_3", "XFTL_X3_ION_1", "XFTL_X2_ION_4", "XFTL_X3_ION_1", "XFTL_X3_ION_2",
-                    "XFTL_X3_LASER_HEAVY_1", "XFTL_X2_LASER_HULL_2", "XFTL_X3_BOMB_ION", "XFTL_X3_LASER_HEAVY_1",
-                    "XFTL_X3_BOMB_BREACH_1", "XFTL_X2_MISSILES_1", "XFTL_X2_BOMB_1"],
+            ("mind", 3, 3), ("cloaking", 3, 3), ("teleporter", 3, 3), ("teleporter", 3, 3)],
+        "weapons": ["LASER_BURST_3", "ION_1", "ION_4", "ION_1", "ION_2",
+                    "LASER_HEAVY_1", "LASER_HULL_2", "BOMB_ION", "LASER_HEAVY_1",
+                    "BOMB_BREACH_1", "MISSILES_1", "BOMB_1"],
         "drones": ["BOARDER_ION", "BOARDER_ION", "DEFENSE_2"],
         "crew": [(30, "mantis"), (10, "rock")],
         "augments": ["ION_ARMOR", "ZOLTAN_BYPASS"] + ["ENERGY_SHIELD"] * 3,
@@ -148,20 +147,19 @@ BOSSES = {
             ("pilot", 3, 3), ("sensors", 3, 3), ("doors", 3, 3), ("oxygen", 2, 3), ("medbay", 2, 3),
             ("engines", 3, 8), ("engines", 3, 8), ("shields", 6, 8), ("shields", 6, 8), ("shields", 6, 8),
             ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8),
-            ("drones", 8, 8), ("drones", 8, 8), ("drones", 6, 8), ("teleporter", 4, 6), ("hacking", 4, 6)],
-        "weapons": ["XFTL_X3_BEAM_2", "XFTL_X3_BEAM_1", "XFTL_X3_BEAM_FIRE", "XFTL_X3_LASER_BURST_3", "XFTL_X3_BEAM_BIO",
-                    "XFTL_X3_LASER_BURST_2_A", "XFTL_X3_BEAM_HULL", "XFTL_X3_BOMB_BREACH_1", "XFTL_X3_LASER_HEAVY_1",
-                    "XFTL_X3_BOMB_ION", "XFTL_X3_MISSILES_1", "XFTL_X3_LASER_HEAVY_1"],
+            ("drones", 8, 8), ("drones", 8, 8), ("drones", 6, 8), ("teleporter", 3, 3), ("hacking", 3, 3)],
+        "weapons": ["BEAM_2", "BEAM_1", "BEAM_FIRE", "LASER_BURST_3", "BEAM_BIO",
+                    "LASER_BURST_2_A", "BEAM_HULL", "BOMB_BREACH_1", "LASER_HEAVY_1",
+                    "BOMB_ION", "MISSILES_1", "LASER_HEAVY_1"],
         "drones": ["COMBAT_2", "COMBAT_BEAM", "DRONE_SHIELD", "BOARDER", "BOARDER", "BATTLE", "REPAIR", "DEFENSE_2"],
         "crew": [(6, "engi"), (6, "energy"), (5, "rock"), (5, "mantis"), (4, "slug"), (4, "human")],
         "augments": ["ZOLTAN_BYPASS"] + ["ENERGY_SHIELD"] * 4,
     },
     # Sector 16: CONCORD's core (see doc/game/mainframe.md), in three phases,
     # each size 4 (as wide as the whole row of enemy windows), and each
-    # crewed by every race at once. It's swarming with anti-personnel drones
-    # (bulwarks among them) and defence and combat drones, three to each of
-    # its drones systems, without being combined further
-    # (ShipGenerator.buildBoss). It never dodges (ColossalBoss.isStation).
+    # crewed by every race at once. It's swarming with anti-personnel,
+    # defence and combat drones, three to each of its drones systems. It
+    # never dodges (ColossalBoss.isStation).
     #
     # The second, the Splicing Bays: the yards. Its last two drones
     # systems are the bays, which start empty and build drones
@@ -174,16 +172,16 @@ BOSSES = {
         "systems": [
             ("pilot", 2, 3), ("sensors", 2, 3), ("doors", 2, 3), ("oxygen", 2, 3), ("medbay", 2, 3),
             ("engines", 2, 8), ("shields", 6, 8), ("shields", 6, 8),
-            ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("teleporter", 3, 6),
+            ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("teleporter", 3, 3),
         ] + [("drones", 8, 8)] * 8,
-        "weapons": ["XFTL_X2_LASER_HEAVY_2", "XFTL_X3_LASER_BURST_1", "XFTL_X3_LASER_BURST_3", "XFTL_X2_MISSILES_1",
-                    "XFTL_X2_BEAM_2", "XFTL_X3_LASER_HEAVY_1", "XFTL_X2_MISSILES_BREACH", "XFTL_X3_BOMB_1"],
-        "drones": ["XFTL_X3_BATTLE", "BATTLE", "REPAIR",
-                   "XFTL_X2_BATTLE", "XFTL_X2_BATTLE", "REPAIR",
+        "weapons": ["LASER_HEAVY_2", "LASER_BURST_1", "LASER_BURST_3", "MISSILES_1",
+                    "BEAM_2", "LASER_HEAVY_1", "MISSILES_BREACH", "BOMB_1"],
+        "drones": ["BATTLE", "BATTLE", "REPAIR",
+                   "BATTLE", "BATTLE", "REPAIR",
                    "BATTLE", "BATTLE", "BATTLE",
-                   "XFTL_X2_BATTLE", "BATTLE", "REPAIR",
-                   "XFTL_X2_DEFENSE_1", "DEFENSE_1", "COMBAT_1",
-                   "XFTL_X2_COMBAT_1", "COMBAT_BEAM", "DEFENSE_1"],
+                   "BATTLE", "BATTLE", "REPAIR",
+                   "DEFENSE_1", "DEFENSE_1", "COMBAT_1",
+                   "COMBAT_1", "COMBAT_BEAM", "DEFENSE_1"],
         "crew": [(6, race) for race in ALL_RACES],
         "augments": [],
     },
@@ -201,17 +199,17 @@ BOSSES = {
         "health": 50, "missiles": 8, "drone_parts": 80,
         "systems": [
             ("pilot", 2, 3), ("sensors", 2, 3), ("doors", 2, 3), ("oxygen", 2, 3), ("medbay", 2, 3),
-            ("engines", 2, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("mind", 6, 6), ("teleporter", 4, 6),
+            ("engines", 2, 8), ("weapons", 8, 8), ("weapons", 8, 8), ("mind", 3, 3), ("teleporter", 3, 3),
         ] + [("drones", 8, 8)] * 7,
-        "weapons": ["XFTL_X3_LASER_BURST_3", "XFTL_X3_LASER_HEAVY_1", "XFTL_X2_BEAM_2", "XFTL_X2_ION_2"],
+        "weapons": ["LASER_BURST_3", "LASER_HEAVY_1", "BEAM_2", "ION_2"],
         "drones": [
-                   "XFTL_X3_BATTLE", "BATTLE", "REPAIR",
-                   "XFTL_X3_BATTLE", "BATTLE", "REPAIR",
-                   "XFTL_X2_BATTLE", "XFTL_X2_BATTLE", "REPAIR",
-                   "XFTL_X2_BATTLE", "BATTLE", "BATTLE",
+                   "BATTLE", "BATTLE", "REPAIR",
+                   "BATTLE", "BATTLE", "REPAIR",
                    "BATTLE", "BATTLE", "REPAIR",
                    "BATTLE", "BATTLE", "BATTLE",
-                   "XFTL_X2_DEFENSE_1", "DEFENSE_1", "XFTL_X2_COMBAT_1"],
+                   "BATTLE", "BATTLE", "REPAIR",
+                   "BATTLE", "BATTLE", "BATTLE",
+                   "DEFENSE_1", "DEFENSE_1", "COMBAT_1"],
         "crew": [(6, race) for race in ALL_RACES],
         "augments": ["ZOLTAN_BYPASS"] + ["ENERGY_SHIELD"] * 2,
     },
@@ -230,17 +228,17 @@ FIREWALL = {
     "systems": [
         ("pilot", 2, 3), ("sensors", 2, 3), ("doors", 2, 3), ("oxygen", 2, 3), ("medbay", 2, 3),
         ("engines", 2, 8), ("shields", 8, 8), ("shields", 8, 8), ("shields", 8, 8),
-        ("weapons", 8, 8), ("weapons", 8, 8), ("hacking", 6, 6)] + [("drones", 8, 8)] * 8,
-    "weapons": ["XFTL_X3_ION_2", "XFTL_X3_ION_1", "XFTL_X2_ION_4", "XFTL_X2_LASER_HEAVY_1"],
+        ("weapons", 8, 8), ("weapons", 8, 8), ("hacking", 3, 3)] + [("drones", 8, 8)] * 8,
+    "weapons": ["ION_2", "ION_1", "ION_4", "LASER_HEAVY_1"],
     "drones": [
-               "XFTL_X3_BATTLE", "BATTLE", "REPAIR",
-               "XFTL_X3_BATTLE", "BATTLE", "REPAIR",
-               "XFTL_X2_BATTLE", "XFTL_X2_BATTLE", "REPAIR",
-               "XFTL_X2_BATTLE", "BATTLE", "BATTLE",
+               "BATTLE", "BATTLE", "REPAIR",
+               "BATTLE", "BATTLE", "REPAIR",
                "BATTLE", "BATTLE", "REPAIR",
                "BATTLE", "BATTLE", "BATTLE",
-               "XFTL_X3_DEFENSE_1", "DEFENSE_1", "DEFENSE_1",
-               "XFTL_X2_COMBAT_1", "COMBAT_BEAM", "COMBAT_1"],
+               "BATTLE", "BATTLE", "REPAIR",
+               "BATTLE", "BATTLE", "BATTLE",
+               "DEFENSE_1", "DEFENSE_1", "DEFENSE_1",
+               "COMBAT_1", "COMBAT_BEAM", "COMBAT_1"],
     "crew": [(6, race) for race in ALL_RACES],
     "augments": ["ENERGY_SHIELD"] * 2,
 }
@@ -497,18 +495,9 @@ def place_systems(stretched, boss):
 
     free = [rid for rid in stretched.layout.rooms if rid not in used]
 
-    # One new room's kept empty, as a hold for its bulwarks (see
-    # doc/game/drone-sizes.md): the smallest that's at least 3x3 (or else
-    # 2x2), if there are enough rooms for its systems without it
-    for size in (3, 2):
-        holds = [rid for rid in free if rid in stretched.new_rooms
-                 and min(stretched.layout.rooms[rid][2:]) >= size]
-        if holds and len(free) - 1 >= len(left):
-            free.remove(min(holds, key=area))
-            break
     free.sort(key=lambda rid: (-area(rid), rid not in stretched.new_rooms, rid))
-    # (or, for a boss full of bulwarks, the smallest, keeping the big ones
-    # for them and its crew)
+    # (or, for a boss full of drones, the smallest, keeping the big ones for
+    # its crew)
     if boss.get("small_rooms_first"):
         free.sort(key=lambda rid: (area(rid), rid))
     left.sort(key=lambda s: (s[0] not in FIRST_SYSTEMS, s[0] not in BIG_SYSTEMS))
@@ -783,8 +772,8 @@ def glue_firewall(dat, blueprints, boss):
                   "bomber" % (left_race.title(), right_race.title())]
 
     # Then, as wide as it can be, with a plain section between the flagship
-    # and each side (its hull's edge repeated), split into big rooms, for its
-    # crew and bulwarks: the right one first, so the left's cut stays put
+    # and each side (its hull's edge repeated), split into big rooms for its
+    # crew: the right one first, so the left's cut stays put
     flagship_rooms = [ship.layout.rooms[ids_both[v]] for v in ids_middle.values() if v in ids_both]
     left_seam = min(x for x, _, _, _ in flagship_rooms)
     right_seam = max(x + w for x, _, w, _ in flagship_rooms)

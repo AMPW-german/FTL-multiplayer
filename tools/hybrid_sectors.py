@@ -201,7 +201,7 @@ def sector(dat_sectors, first, second):
 
     # The events for big ships, and one of CONCORD's (as the vanilla sectors
     # get in act 2)
-    lines.append('\t<event name="XFTL_BIG_HOSTILE" min="1" max="2" xftlMinShipSize="2"/>')
+    lines.append('\t<event name="XFTL_BIG_HOSTILE" min="1" max="2"/>')
     lines.append('\t<event name="XFTL_CHORUS" min="1" max="1"/>')
     # Wild Space's (see doc/game/events.md): the general ones now and then,
     # and the Chorus's, one a sector of each level the game has

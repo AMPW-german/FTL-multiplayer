@@ -58,7 +58,7 @@ ion timer, faster for a manned system (`AbstractSystem.cooldownSpeed`),
 and a system on its cooldown (its timer running without ion damage) can
 still be manned, so the bonus does something; real ion damage still sends
 its crew off, as in vanilla. The consoles go at a room's edge, as the
-drones', and `tools/wide_passages.py` keeps a wall free for them. The
+drones'. The
 crew's AI mans the hacking and the oxygen with the drones, and the mind
 control with the doors (`ManningTask`).
 

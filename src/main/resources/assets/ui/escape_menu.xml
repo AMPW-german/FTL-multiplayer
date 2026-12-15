@@ -58,16 +58,12 @@
         </widget>
 
         <!--
-            The current ship's achievements: up to six (the mod's ships have
-            six each, see AchievementTracker; a vanilla ship has its three),
-            in two rows of three. The box is made taller than vanilla's for
-            the second row, by repeating a row of its image in the middle.
-            Its title is a button, which opens every ship's achievements.
+            The current ship's achievements: a vanilla ship family's three,
+            in one row. Its title is a button, which opens every ship's
+            achievements.
         -->
-        <widget type="free" pTop="104" pLeft="200" pRight="0" h="176" id="achievements">
-            <widget type="image" pLeft="-7" pRight="-7" pTop="-7" h="64" tile="false" img="img/optionsUI/info_achievements.png"/>
-            <widget type="image" pLeft="-7" pRight="-7" pTop="57" pBottom="57" iy="64" h="1" img="img/optionsUI/info_achievements.png"/>
-            <widget type="image" pLeft="-7" pRight="-7" pBottom="-7" iy="65" img="img/optionsUI/info_achievements.png"/>
+        <widget type="free" pTop="104" pLeft="200" pRight="0" h="106" id="achievements">
+            <widget type="image" pLeft="-7" pRight="-7" pTop="-7" pBottom="-7" tile="false" img="img/optionsUI/info_achievements.png"/>
             <widget type="label" pLeft="0" pRight="0" pTop="9" id="ach_title"
                     text="xftl_escape_achievements" font="JustinFont12Bold" scale="1" colour="glow-white"/>
 
@@ -75,9 +71,6 @@
             <widget type="image" pLeft="15" pTop="34" id="ach1" img="img/achievements/kestral_1.png"/>
             <widget type="image" pLeft="86" pTop="34" id="ach2" img="img/achievements/kestral_2.png"/>
             <widget type="image" pLeft="157" pTop="34" id="ach3" img="img/achievements/kestral_3.png"/>
-            <widget type="image" pLeft="15" pTop="104" id="ach4" img="img/achievements/kestral_1.png"/>
-            <widget type="image" pLeft="86" pTop="104" id="ach5" img="img/achievements/kestral_2.png"/>
-            <widget type="image" pLeft="157" pTop="104" id="ach6" img="img/achievements/kestral_3.png"/>
 
             <widget type="image" pLeft="238" pTop="38" id="quest" img="img/achievements/S_Q_off.png"/>
             <widget type="image" pLeft="238" pTop="72" id="victory" img="img/achievements/S_V_off.png"/>

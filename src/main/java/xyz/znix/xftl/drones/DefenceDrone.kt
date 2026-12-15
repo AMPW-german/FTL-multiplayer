@@ -202,15 +202,8 @@ class DefenceDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
         }
     }
 
-    // The other copies of a combined defence drone, which share the
-    // targets out (see doc/game/drone-sizes.md)
-    private val siblingDefences: List<DefenceDrone> get() = siblingCopies.filterIsInstance<DefenceDrone>()
-
     private fun pickBestDroneTarget(): InterceptResult? {
-        // (the drones the other copies aren't after, if there are any)
-        val all = ownerShip.externalDrones.filter(this::isDroneSuitableTarget)
-        val taken = siblingDefences.mapNotNull { it.currentDroneTarget }.toSet()
-        val candidates = all.filter { it !in taken }.ifEmpty { all }
+        val candidates = ownerShip.externalDrones.filter(this::isDroneSuitableTarget)
         if (candidates.isEmpty()) {
             currentDroneTarget = null
             return null
@@ -267,9 +260,8 @@ class DefenceDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
             if (projectile !is AbstractProjectile)
                 continue
 
-            // Skip targets we've already shot at, or another copy of this
-            // combined drone has
-            if (projectile == lastShotAtTarget || siblingDefences.any { it.lastShotAtTarget == projectile })
+            // Skip targets we've already shot at
+            if (projectile == lastShotAtTarget)
                 continue
 
             // Ignore departing shots, or those shooting

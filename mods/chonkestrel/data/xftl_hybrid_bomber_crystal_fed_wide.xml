@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla crystal_bomber.xml
-    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_CRYSTAL_FED, 7 columns wider at column 7.
+    (copyright (c) 2012 by Subset Games). The wide version of XFTL_HYBRID_BOMBER_CRYSTAL_FED, 4 columns wider at column 7.
 -->
 <FTL>
-<img x="-46" y="-97" w="617" h="415"/>
+<img x="-46" y="-97" w="512" h="415"/>
 <offsets>
 	<cloak x="18" y="17"/>
 </offsets>
 <weaponMounts>
 	<mount x="106" y="130" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="256" y="70" rotate="false" mirror="false" slide="right" gib="1"/>
+	<mount x="256" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="173" y="80" rotate="false" mirror="true" slide="left" gib="1"/>
-	<mount x="553" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="352" y="114" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="413" y="114" rotate="false" mirror="false" slide="right" gib="2"/>
-	<mount x="474" y="114" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="448" y="160" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="326" y="114" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="361" y="114" rotate="false" mirror="false" slide="right" gib="2"/>
+	<mount x="396" y="114" rotate="false" mirror="false" slide="right" gib="2"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -29,8 +29,8 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="10" max="80"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>308</x>
-		<y>61</y>
+		<x>256</x>
+		<y>22</y>
 	</gib2>
 	<gib3>
 		<velocity min="0.2" max="0.8"/>
@@ -43,7 +43,7 @@
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
-		<x>308</x>
+		<x>256</x>
 		<y>207</y>
 	</gib4>
 </explosion>

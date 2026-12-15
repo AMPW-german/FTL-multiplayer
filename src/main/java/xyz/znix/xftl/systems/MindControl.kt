@@ -328,15 +328,12 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     companion object {
         val INFO: SystemInfo = MindControlInfo
 
-        /** Vanilla's most bars; the Chonkestrel mod lets it go to six. */
         const val VANILLA_MAX_POWER = 3
 
-        // From the wiki: 14, 20 and 28 seconds, then, as with the cloak (see
-        // Cloaking.durationFor), less and less for each bar past three:
-        // four seconds more, three, then two
-        private val DURATIONS = listOf(14f, 20f, 28f, 32f, 35f, 37f)
+        // From the wiki: 14, 20 and 28 seconds.
+        private val DURATIONS = listOf(14f, 20f, 28f)
 
-        /** How long mind control lasts with [power] bars (as six, for more). */
+        /** How long mind control lasts with [power] bars. */
         fun durationFor(power: Int): Float = DURATIONS[power.coerceIn(1, DURATIONS.size) - 1]
     }
 
@@ -400,8 +397,7 @@ private object MindControlInfo : SystemInfo("mind") {
             0 -> translator["mind_1"]
             1 -> translator["mind_2"]
             2 -> translator["mind_3"]
-            // Past vanilla's three, the bars make it last longer
-            else -> translator["xftl_mind_duration"].replaceArg(MindControl.durationFor(level + 1).toInt())
+            else -> "INVALID LEVEL ${level + 1}"
         }
     }
 }

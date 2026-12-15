@@ -366,7 +366,7 @@ class Beacon(
         internalStore = StoreData()
         internalStore!!.generateRandomContents(
             game, Random(storeSeed), StoreProfile.of(sector.info), StoreProfile.progress(sector.info),
-            sector.info.type, fleetSize,
+            fleetSize,
         )
         return internalStore
     }

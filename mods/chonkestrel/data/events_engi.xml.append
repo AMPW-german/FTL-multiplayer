@@ -67,14 +67,6 @@
 			<reveal_map/>
 		</event>
 	</choice>
-	<choice req="sensors" xftlCount="2" hidden="true">
-		<text id="event_XFTL_ENGI_LIBRARY_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ENGI_LIBRARY_c4_text"/>
-			<drone name="RANDOM"/>
-			<reveal_map/>
-		</event>
-	</choice>
 	<choice>
 		<text id="event_XFTL_ENGI_LIBRARY_c3_choice"/>
 		<event>
@@ -110,16 +102,6 @@
 			<text id="event_XFTL_ENGI_DRONE_FACTORY_c2_text"/>
 			<item_modify>
 				<item type="drones" min="3" max="5"/>
-			</item_modify>
-		</event>
-	</choice>
-	<choice req="drones" lvl="4" hidden="true">
-		<text id="event_XFTL_ENGI_DRONE_FACTORY_c4_choice"/>
-		<event>
-			<text id="event_XFTL_ENGI_DRONE_FACTORY_c4_text"/>
-			<drone name="RANDOM"/>
-			<item_modify>
-				<item type="drones" min="2" max="3"/>
 			</item_modify>
 		</event>
 	</choice>

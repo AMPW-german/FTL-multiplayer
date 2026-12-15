@@ -81,7 +81,7 @@ class StoryTest {
         val vanilla = map.sectors.flatten().filter { !it.type.name.startsWith("XFTL_") && it.type.name != "FINAL" }
         val counts = HashMap<Int, IntRange>()
         for (sector in vanilla) {
-            val more = map.eventsFor(sector, 1).filter { it.name.startsWith("XFTL_MORE_") }
+            val more = map.eventsFor(sector).filter { it.name.startsWith("XFTL_MORE_") }
             assertEquals(sector.type.name, 1, more.size)
             counts[map.nominalSectorNumber(sector.columnNumber)] = more.single().count
         }
@@ -104,7 +104,7 @@ class StoryTest {
         val vanilla = map.sectors.flatten().filter { !it.type.name.startsWith("XFTL_") && it.type.name != "FINAL" }
         assertTrue(vanilla.isNotEmpty())
         for (sector in vanilla) {
-            val names = map.eventsFor(sector, 1).map { it.name }
+            val names = map.eventsFor(sector).map { it.name }
             val act = map.actOf(sector.columnNumber)
             assertEquals(sector.type.name, act == 1, "XFTL_OMENS" in names)
             assertEquals(sector.type.name, act == 2, "XFTL_CHORUS" in names)
@@ -143,7 +143,7 @@ class StoryTest {
         assertEquals("FINAL", capital.type.name)
         assertEquals("The Silent Capital", translator["sectorname_FINAL"])
 
-        val counts = map.eventsFor(capital, 1).groupBy { it.name }.mapValues { (_, infos) -> infos.sumOf { it.count.last } }
+        val counts = map.eventsFor(capital).groupBy { it.name }.mapValues { (_, infos) -> infos.sumOf { it.count.last } }
         assertTrue(counts.keys.none { it == "BOSS_HOSTILE" || it == "BOSS_NEUTRAL" })
         assertEquals(2, counts["STORE"])
         assertEquals(3, counts["BOSS_REPAIR_STATION"])
@@ -207,8 +207,8 @@ class StoryTest {
 
         // Every phase is size 4, as wide as the row of enemy windows, crewed
         // by every race at once (six of each), and swarming with drones:
-        // anti-personnel ones (bulwarks among them) and repair drones
-        // inside, and defence and combat ones
+        // anti-personnel and repair drones inside, and defence and combat
+        // ones
         val phaseShips = firewalls + listOf("XFTL_MAINFRAME_BAYS", "XFTL_MAINFRAME_MIND").map {
             (events.getShip(it).autoBlueprint.list().single() as LazyShipBlueprint).real
         }
@@ -222,7 +222,6 @@ class StoryTest {
             val drones = blueprint.initialDrones
             assertTrue(shipName, drones.count { it.endsWith("BATTLE") || it == "REPAIR" } >= 12)
             assertTrue(shipName, "REPAIR" in drones)
-            assertTrue(shipName, drones.any { it.startsWith("XFTL_X3_") && it.endsWith("BATTLE") })
             assertTrue(shipName, drones.any { "DEFENSE" in it } && drones.any { "COMBAT" in it })
         }
         assertEquals(InGameState.MAINFRAME_PHASES, ColossalBoss.Kind.MAINFRAME.mainframePhase)
@@ -253,7 +252,7 @@ class StoryTest {
             assertTrue(name, reachable(events[name]).isNotEmpty())
         }
         val sectorEvents = GameMap(modded, events, true, Random(0)).let { map ->
-            map.sectors.flatten().filter { it.type.name in STORY_SECTORS }.flatMap { map.eventsFor(it, 2) }
+            map.sectors.flatten().filter { it.type.name in STORY_SECTORS }.flatMap { map.eventsFor(it) }
         }
         sectorEvents.forEach { reachable(it.event) }
     }

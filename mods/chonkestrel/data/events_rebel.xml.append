@@ -33,16 +33,6 @@
 		<text id="event_XFTL_REBEL_SUPPLY_DEPOT_c2_choice"/>
 		<event load="XFTL_REBEL_SUPPLY_DEPOT_OUTCOME"/>
 	</choice>
-	<choice req="hacking" lvl="4" hidden="true">
-		<text id="event_XFTL_REBEL_SUPPLY_DEPOT_c3_choice"/>
-		<event>
-			<text id="event_XFTL_REBEL_SUPPLY_DEPOT_c3_text"/>
-			<item_modify>
-				<item type="fuel" min="2" max="4"/>
-			</item_modify>
-			<modifyPursuit amount="-1"/>
-		</event>
-	</choice>
 </event>
 <eventList name="XFTL_REBEL_SUPPLY_DEPOT_OUTCOME">
 	<event>
@@ -246,14 +236,6 @@
 		<event>
 			<text id="event_XFTL_REBEL_TRAITOR_HUNT_c2_text"/>
 			<modifyPursuit amount="1"/>
-		</event>
-	</choice>
-	<choice req="hacking" lvl="4" hidden="true">
-		<text id="event_XFTL_REBEL_TRAITOR_HUNT_c3_choice"/>
-		<event>
-			<text id="event_XFTL_REBEL_TRAITOR_HUNT_c3_text"/>
-			<modifyPursuit amount="-1"/>
-			<autoReward level="LOW">standard</autoReward>
 		</event>
 	</choice>
 	<choice req="xftl_counter:XFTL_TURNCOATS" hidden="true">

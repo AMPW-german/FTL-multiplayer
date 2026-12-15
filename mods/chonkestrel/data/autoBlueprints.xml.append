@@ -461,9 +461,9 @@
 		<weapons power="2" max="8" room="2" />
 		<cloaking power="1" max="3" room="5" />
 		<teleporter power="1" max="3" room="6" />
-		<mind power="1" max="3" room="8" />
-		<oxygen power="1" max="3" room="9" />
-		<shields power="2" max="8" room="10" />
+		<mind power="1" max="3" room="7" />
+		<oxygen power="1" max="3" room="8" />
+		<shields power="2" max="8" room="9" />
 	</systemList>
 	<weaponList missiles="30" load="WEAPONS_JELLY" />
 	<health amount="14" />
@@ -1825,8 +1825,8 @@
 		<doors power="1" max="3" room="2" start="false" />
 		<cloaking power="1" max="3" room="6" />
 		<teleporter power="1" max="3" room="7" />
-		<mind power="1" max="3" room="9" />
-		<oxygen power="1" max="3" room="10" />
+		<mind power="1" max="3" room="8" />
+		<oxygen power="1" max="3" room="9" />
 	</systemList>
 	<weaponList missiles="30" load="WEAPONS_JELLY" />
 	<health amount="14" />
@@ -2335,7 +2335,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_FED_SLUG</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>12</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>6</maxSector>
 	<systemList>
@@ -2346,13 +2346,11 @@
 		<weapons power="2" max="8" room="3" />
 		<drones power="2" max="8" room="2" />
 		<weapons power="2" max="8" room="6" />
-		<mind power="1" max="3" room="7" />
 		<shields power="2" max="8" room="8" />
 		<shields power="2" max="8" room="9" />
 		<cloaking power="1" max="3" room="10" />
 		<oxygen power="1" max="3" room="11" />
-		<drones power="2" max="8" room="13" />
-		<doors power="1" max="3" room="14" start="false" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_FED_SLUG_WEAPONS" />
 	<health amount="14" />
@@ -2562,13 +2560,12 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_FED_ZOLTAN</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>6</maxSector>
 	<systemList>
 		<pilot power="1" max="3" room="0" />
 		<shields power="2" max="8" room="1" />
-		<doors power="1" max="3" room="3" start="false" />
 		<oxygen power="1" max="3" room="4" />
 		<shields power="2" max="8" room="2" />
 		<weapons power="2" max="8" room="5" />
@@ -2580,7 +2577,7 @@
 		<shields power="2" max="8" room="11" />
 		<shields power="2" max="8" room="12" />
 		<weapons power="2" max="8" room="13" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="3" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_FED_ZOLTAN_WEAPONS" />
 	<health amount="11" />
@@ -2787,13 +2784,12 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_CRYSTAL_ZOLTAN</xftlVariantOf>
-	<maxSystems>13</maxSystems>
+	<maxSystems>12</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
 		<shields power="2" max="8" room="1" />
 		<pilot power="1" max="3" room="6" />
-		<doors power="1" max="3" room="3" start="false" />
 		<shields power="2" max="8" room="2" />
 		<weapons power="2" max="8" room="5" />
 		<engines power="1" max="5" room="4" />
@@ -2802,7 +2798,7 @@
 		<shields power="2" max="8" room="9" />
 		<cloaking power="1" max="3" room="10" />
 		<oxygen power="1" max="3" room="11" />
-		<drones power="2" max="8" room="12" />
+		<drones power="2" max="8" room="3" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_CRYSTAL_ZOLTAN_WEAPONS" />
 	<health amount="11" />
@@ -2891,12 +2887,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ZOLTAN_FED</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>12</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<engines power="1" max="5" room="0" />
 		<oxygen power="1" max="3" room="5" />
-		<shields power="2" max="8" room="1" />
 		<weapons power="2" max="8" room="3" />
 		<pilot power="1" max="3" room="2" />
 		<drones power="2" max="8" room="4" />
@@ -2906,8 +2901,7 @@
 		<shields power="2" max="8" room="9" />
 		<cloaking power="1" max="3" room="10" />
 		<oxygen power="1" max="3" room="11" />
-		<drones power="2" max="8" room="13" />
-		<doors power="1" max="3" room="14" start="false" />
+		<drones power="2" max="8" room="1" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_ZOLTAN_FED_WEAPONS" />
 	<health amount="11" />
@@ -2996,11 +2990,10 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_CRYSTAL_FED</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
-		<shields power="2" max="8" room="1" />
 		<weapons power="4" max="8" room="2" />
 		<engines power="1" max="5" room="5" />
 		<weapons power="2" max="8" room="4" />
@@ -3013,7 +3006,7 @@
 		<shields power="2" max="8" room="11" />
 		<cloaking power="1" max="3" room="12" />
 		<oxygen power="1" max="3" room="13" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="1" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_CRYSTAL_FED_WEAPONS" />
 	<health amount="11" />
@@ -3104,7 +3097,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_CRYSTAL_SLUG</xftlVariantOf>
-	<maxSystems>18</maxSystems>
+	<maxSystems>16</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
@@ -3119,12 +3112,10 @@
 		<mind power="1" max="3" room="9" />
 		<weapons power="4" max="8" room="10" />
 		<shields power="2" max="8" room="11" />
-		<medbay power="1" max="3" room="12" />
 		<weapons power="4" max="8" room="13" />
 		<cloaking power="1" max="3" room="14" />
 		<oxygen power="1" max="3" room="15" />
-		<drones power="2" max="8" room="17" />
-		<doors power="1" max="3" room="18" start="false" />
+		<drones power="2" max="8" room="12" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_CRYSTAL_SLUG_WEAPONS" />
 	<health amount="14" />
@@ -3367,7 +3358,7 @@
 		<shields power="2" max="8" room="22" />
 		<cloaking power="1" max="3" room="23" />
 		<oxygen power="1" max="3" room="24" />
-		<drones power="2" max="8" room="27" />
+		<drones power="2" max="8" room="5" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_MANTIS_ROCK_WEAPONS" />
 	<health amount="14" />
@@ -3458,12 +3449,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_REBEL_LANIUS</xftlVariantOf>
-	<maxSystems>13</maxSystems>
+	<maxSystems>12</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="2" room="2" />
 		<pilot power="1" max="3" room="0" />
-		<medbay power="1" max="2" room="3" start="false" />
 		<teleporter power="1" max="1" room="1" start="false" />
 		<shields power="2" max="8" room="6" />
 		<engines power="1" max="5" room="7" />
@@ -3473,7 +3463,7 @@
 		<hacking power="1" max="3" room="9" />
 		<cloaking power="1" max="3" room="10" />
 		<oxygen power="1" max="2" room="11" />
-		<drones power="2" max="8" room="12" />
+		<drones power="2" max="8" room="3" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_REBEL_LANIUS_WEAPONS" />
 	<health amount="15" />
@@ -3563,7 +3553,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_FED_CRYSTAL</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>6</maxSector>
 	<systemList>
@@ -3581,7 +3571,6 @@
 		<shields power="2" max="8" room="11" />
 		<shields power="2" max="8" room="12" />
 		<weapons power="4" max="8" room="13" />
-		<doors power="1" max="3" room="15" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_FED_CRYSTAL_WEAPONS" />
 	<health amount="11" />
@@ -3782,11 +3771,10 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ZOLTAN_CRYSTAL</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="3" room="3" />
-		<shields power="2" max="8" room="1" />
 		<engines power="1" max="5" room="0" />
 		<teleporter power="1" max="3" room="5" />
 		<engines power="1" max="5" room="6" />
@@ -3799,7 +3787,7 @@
 		<oxygen power="1" max="3" room="11" />
 		<shields power="2" max="8" room="12" />
 		<shields power="2" max="8" room="13" />
-		<drones power="2" max="8" room="14" />
+		<drones power="2" max="8" room="1" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_ZOLTAN_CRYSTAL_WEAPONS" />
 	<health amount="11" />
@@ -3918,7 +3906,7 @@
 		<medbay power="1" max="3" room="17" />
 		<shields power="2" max="8" room="18" />
 		<weapons power="1" max="8" room="19" />
-		<drones power="2" max="8" room="21" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_LANIUS_MANTIS_WEAPONS" />
 	<health amount="14" />
@@ -4015,7 +4003,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ROCK_ENGI</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>5</droneSlots>
 	<maxSector>5</maxSector>
 	<systemList>
@@ -4033,7 +4021,6 @@
 		<drones power="2" max="8" room="11" />
 		<cloaking power="1" max="3" room="12" />
 		<oxygen power="1" max="3" room="13" />
-		<doors power="1" max="3" room="15" start="false" />
 	</systemList>
 	<weaponList missiles="18" load="XFTL_HYBRID_ROCK_ENGI_WEAPONS" />
 	<health amount="12" />
@@ -4596,11 +4583,10 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ZOLTAN_SLUG</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="3" room="3" />
-		<doors power="1" max="3" room="2" start="false" />
 		<shields power="2" max="8" room="1" />
 		<engines power="1" max="5" room="0" />
 		<oxygen power="1" max="3" room="7" />
@@ -4614,7 +4600,7 @@
 		<shields power="2" max="8" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<drones power="2" max="8" room="16" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_ZOLTAN_SLUG_WEAPONS" />
 	<health amount="14" />
@@ -4848,7 +4834,7 @@
 		<hacking power="1" max="3" room="15" />
 		<cloaking power="1" max="3" room="16" />
 		<oxygen power="1" max="3" room="17" />
-		<drones power="2" max="8" room="19" />
+		<drones power="2" max="8" room="5" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_MANTIS_LANIUS_WEAPONS" />
 	<health amount="14" />
@@ -4941,7 +4927,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_REBEL_ENGI</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>5</droneSlots>
 	<systemList>
 		<oxygen power="1" max="2" room="2" />
@@ -4957,7 +4943,6 @@
 		<drones power="2" max="8" room="10" />
 		<shields power="2" max="8" room="11" />
 		<hacking power="1" max="3" room="12" />
-		<doors power="1" max="3" room="14" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_REBEL_ENGI_WEAPONS" />
 	<health amount="15" />
@@ -5053,12 +5038,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_SLUG_ZOLTAN</xftlVariantOf>
-	<maxSystems>12</maxSystems>
+	<maxSystems>11</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>4</maxSector>
 	<systemList>
 		<pilot power="1" max="3" room="0" />
-		<doors power="1" max="3" room="2" start="false" />
 		<oxygen power="1" max="3" room="3" />
 		<shields power="2" max="8" room="1" />
 		<weapons power="2" max="8" room="4" />
@@ -5068,7 +5052,7 @@
 		<shields power="2" max="8" room="8" />
 		<cloaking power="1" max="3" room="9" />
 		<oxygen power="1" max="3" room="10" />
-		<drones power="2" max="8" room="11" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_SLUG_ZOLTAN_WEAPONS" />
 	<health amount="14" />
@@ -5184,7 +5168,7 @@
 		<weapons power="1" max="8" room="14" />
 		<cloaking power="1" max="3" room="15" />
 		<oxygen power="1" max="3" room="16" />
-		<drones power="2" max="8" room="19" />
+		<drones power="2" max="8" room="11" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_MANTIS_REBEL_WEAPONS" />
 	<health amount="15" />
@@ -5273,11 +5257,10 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_REBEL_ZOLTAN</xftlVariantOf>
-	<maxSystems>12</maxSystems>
+	<maxSystems>11</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="3" room="0" />
-		<doors power="1" max="3" room="2" start="false" />
 		<oxygen power="1" max="3" room="3" />
 		<shields power="2" max="8" room="1" />
 		<weapons power="2" max="8" room="4" />
@@ -5287,7 +5270,7 @@
 		<shields power="2" max="8" room="8" />
 		<cloaking power="1" max="3" room="9" />
 		<oxygen power="1" max="3" room="10" />
-		<drones power="2" max="8" room="11" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_REBEL_ZOLTAN_WEAPONS" />
 	<health amount="15" />
@@ -5376,12 +5359,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ZOLTAN_REBEL</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<engines power="1" max="5" room="0" />
 		<oxygen power="1" max="2" room="2" />
-		<shields power="2" max="8" room="6" />
 		<teleporter power="1" max="3" room="5" />
 		<weapons power="2" max="8" room="4" />
 		<pilot power="1" max="3" room="1" />
@@ -5392,7 +5374,7 @@
 		<weapons power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="2" room="12" />
-		<drones power="2" max="8" room="14" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_ZOLTAN_REBEL_WEAPONS" />
 	<health amount="15" />
@@ -5484,14 +5466,13 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_CRYSTAL_ROCK</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
 		<shields power="2" max="8" room="1" />
 		<weapons power="4" max="8" room="2" />
 		<pilot power="1" max="3" room="4" />
-		<doors power="1" max="3" room="6" start="false" />
 		<shields power="2" max="8" room="5" />
 		<engines power="1" max="5" room="7" />
 		<drones power="2" max="8" room="3" />
@@ -5502,7 +5483,7 @@
 		<shields power="2" max="8" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_CRYSTAL_ROCK_WEAPONS" />
 	<health amount="12" />
@@ -5595,13 +5576,12 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ROCK_ZOLTAN</xftlVariantOf>
-	<maxSystems>11</maxSystems>
+	<maxSystems>10</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>5</maxSector>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
 		<pilot power="1" max="3" room="5" />
-		<weapons power="2" max="8" room="4" />
 		<shields power="2" max="8" room="3" />
 		<engines power="1" max="5" room="2" />
 		<drones power="2" max="8" room="1" />
@@ -5609,7 +5589,7 @@
 		<cloaking power="1" max="3" room="7" />
 		<oxygen power="1" max="3" room="8" />
 		<weapons power="2" max="8" room="9" />
-		<drones power="2" max="8" room="10" />
+		<drones power="2" max="8" room="4" />
 	</systemList>
 	<weaponList missiles="18" load="XFTL_HYBRID_ROCK_ZOLTAN_WEAPONS" />
 	<health amount="12" />
@@ -5808,13 +5788,12 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ROCK_FED</xftlVariantOf>
-	<maxSystems>12</maxSystems>
+	<maxSystems>11</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>5</maxSector>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
 		<engines power="1" max="5" room="4" />
-		<weapons power="2" max="8" room="3" />
 		<pilot power="1" max="3" room="2" />
 		<shields power="2" max="8" room="5" />
 		<drones power="2" max="8" room="1" />
@@ -5823,7 +5802,7 @@
 		<weapons power="2" max="8" room="8" />
 		<cloaking power="1" max="3" room="9" />
 		<oxygen power="1" max="3" room="10" />
-		<drones power="2" max="8" room="12" />
+		<drones power="2" max="8" room="3" />
 	</systemList>
 	<weaponList missiles="18" load="XFTL_HYBRID_ROCK_FED_WEAPONS" />
 	<health amount="12" />
@@ -6039,7 +6018,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ROCK_SLUG</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>5</maxSector>
 	<systemList>
@@ -6053,11 +6032,9 @@
 		<shields power="2" max="8" room="7" />
 		<shields power="2" max="8" room="8" />
 		<weapons power="2" max="8" room="9" />
-		<mind power="1" max="3" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="14" />
-		<doors power="1" max="3" room="15" start="false" />
+		<drones power="2" max="8" room="10" />
 	</systemList>
 	<weaponList missiles="18" load="XFTL_HYBRID_ROCK_SLUG_WEAPONS" />
 	<health amount="14" />
@@ -6269,7 +6246,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_LANIUS_REBEL</xftlVariantOf>
-	<maxSystems>11</maxSystems>
+	<maxSystems>10</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>7</maxSector>
 	<systemList>
@@ -6279,11 +6256,10 @@
 		<weapons power="2" max="8" room="3" />
 		<oxygen power="1" max="3" room="0" />
 		<drones power="2" max="8" room="2" />
-		<hacking power="1" max="3" room="6" />
 		<weapons power="2" max="8" room="7" />
 		<cloaking power="1" max="3" room="8" />
 		<oxygen power="1" max="3" room="9" />
-		<drones power="2" max="8" room="10" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_LANIUS_REBEL_WEAPONS" />
 	<health amount="15" />
@@ -6488,7 +6464,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_SLUG_FED</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>4</maxSector>
 	<systemList>
@@ -6507,7 +6483,6 @@
 		<weapons power="2" max="8" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<doors power="1" max="3" room="16" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_SLUG_FED_WEAPONS" />
 	<health amount="14" />
@@ -6600,7 +6575,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ROCK_LANIUS</xftlVariantOf>
-	<maxSystems>11</maxSystems>
+	<maxSystems>10</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>5</maxSector>
 	<systemList>
@@ -6611,10 +6586,9 @@
 		<pilot power="1" max="3" room="2" />
 		<drones power="2" max="8" room="3" />
 		<weapons power="2" max="8" room="6" />
-		<hacking power="1" max="3" room="7" />
 		<cloaking power="1" max="3" room="8" />
 		<oxygen power="1" max="3" room="9" />
-		<drones power="2" max="8" room="10" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="18" load="XFTL_HYBRID_ROCK_LANIUS_WEAPONS" />
 	<health amount="12" />
@@ -6706,12 +6680,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_REBEL_ROCK</xftlVariantOf>
-	<maxSystems>18</maxSystems>
+	<maxSystems>17</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="2" room="2" />
 		<pilot power="1" max="3" room="0" />
-		<medbay power="1" max="2" room="3" start="false" />
 		<teleporter power="1" max="1" room="1" start="false" />
 		<doors power="1" max="3" room="7" start="false" />
 		<shields power="2" max="8" room="6" />
@@ -6726,7 +6699,7 @@
 		<weapons power="2" max="8" room="14" />
 		<cloaking power="1" max="3" room="15" />
 		<oxygen power="1" max="2" room="16" />
-		<drones power="2" max="8" room="18" />
+		<drones power="2" max="8" room="3" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_REBEL_ROCK_WEAPONS" />
 	<health amount="15" />
@@ -6840,7 +6813,7 @@
 		<shields power="2" max="8" room="14" />
 		<cloaking power="1" max="3" room="15" />
 		<oxygen power="1" max="3" room="16" />
-		<drones power="2" max="8" room="19" />
+		<drones power="2" max="8" room="5" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_MANTIS_CRYSTAL_WEAPONS" />
 	<health amount="14" />
@@ -6934,7 +6907,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_CRYSTAL_ENGI</xftlVariantOf>
-	<maxSystems>18</maxSystems>
+	<maxSystems>17</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
@@ -6954,7 +6927,6 @@
 		<shields power="2" max="8" room="14" />
 		<cloaking power="1" max="3" room="15" />
 		<oxygen power="1" max="3" room="16" />
-		<doors power="1" max="3" room="19" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_CRYSTAL_ENGI_WEAPONS" />
 	<health amount="11" />
@@ -7533,7 +7505,7 @@
 		<weapons power="1" max="8" room="15" />
 		<weapons power="1" max="8" room="16" />
 		<oxygen power="1" max="3" room="17" />
-		<drones power="2" max="8" room="20" />
+		<drones power="2" max="8" room="5" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_MANTIS_FED_WEAPONS" />
 	<health amount="14" />
@@ -7982,11 +7954,10 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_ZOLTAN_LANIUS</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="3" room="3" />
-		<doors power="1" max="3" room="2" start="false" />
 		<shields power="2" max="8" room="1" />
 		<engines power="1" max="5" room="0" />
 		<hacking power="1" max="3" room="7" />
@@ -8000,7 +7971,7 @@
 		<shields power="2" max="8" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_ZOLTAN_LANIUS_WEAPONS" />
 	<health amount="11" />
@@ -8214,7 +8185,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_FED_ENGI</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>5</droneSlots>
 	<maxSector>6</maxSector>
 	<systemList>
@@ -8231,7 +8202,6 @@
 		<hacking power="1" max="3" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<doors power="1" max="3" room="14" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_FED_ENGI_WEAPONS" />
 	<health amount="11" />
@@ -8440,7 +8410,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_SLUG_ROCK</xftlVariantOf>
-	<maxSystems>18</maxSystems>
+	<maxSystems>17</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>4</maxSector>
 	<systemList>
@@ -8454,14 +8424,13 @@
 		<shields power="2" max="8" room="7" />
 		<shields power="2" max="8" room="8" />
 		<weapons power="2" max="8" room="9" />
-		<medbay power="1" max="3" room="10" />
 		<mind power="1" max="3" room="11" />
 		<weapons power="2" max="8" room="12" />
 		<hacking power="1" max="3" room="13" />
 		<engines power="1" max="5" room="14" />
 		<cloaking power="1" max="3" room="15" />
 		<oxygen power="1" max="3" room="16" />
-		<drones power="2" max="8" room="19" />
+		<drones power="2" max="8" room="10" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_SLUG_ROCK_WEAPONS" />
 	<health amount="14" />
@@ -8551,7 +8520,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_REBEL_CRYSTAL</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="3" room="0" />
@@ -8561,14 +8530,13 @@
 		<shields power="2" max="8" room="5" />
 		<drones power="2" max="8" room="3" />
 		<engines power="1" max="5" room="6" />
-		<medbay power="1" max="3" room="7" />
 		<cloaking power="1" max="3" room="8" />
 		<oxygen power="1" max="3" room="9" />
 		<weapons power="4" max="8" room="10" />
 		<shields power="2" max="8" room="11" />
 		<shields power="2" max="8" room="12" />
 		<weapons power="4" max="8" room="13" />
-		<drones power="2" max="8" room="14" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_REBEL_CRYSTAL_WEAPONS" />
 	<health amount="15" />
@@ -8662,12 +8630,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_LANIUS_ROCK</xftlVariantOf>
-	<maxSystems>13</maxSystems>
+	<maxSystems>12</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>7</maxSector>
 	<systemList>
 		<pilot power="1" max="3" room="1" />
-		<doors power="1" max="3" room="0" start="false" />
 		<hacking power="1" max="3" room="2" start="false" />
 		<shields power="2" max="8" room="5" />
 		<engines power="1" max="5" room="7" />
@@ -8678,7 +8645,7 @@
 		<weapons power="2" max="8" room="9" />
 		<cloaking power="1" max="3" room="10" />
 		<oxygen power="1" max="3" room="11" />
-		<drones power="2" max="8" room="12" />
+		<drones power="2" max="8" room="0" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_LANIUS_ROCK_WEAPONS" />
 	<health amount="12" />
@@ -8889,7 +8856,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_SLUG_ENGI</xftlVariantOf>
-	<maxSystems>17</maxSystems>
+	<maxSystems>16</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>4</maxSector>
 	<systemList>
@@ -8909,7 +8876,6 @@
 		<drones power="2" max="8" room="13" />
 		<cloaking power="1" max="3" room="14" />
 		<oxygen power="1" max="3" room="15" />
-		<doors power="1" max="3" room="17" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_SLUG_ENGI_WEAPONS" />
 	<health amount="14" />
@@ -9118,7 +9084,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_CRYSTAL_LANIUS</xftlVariantOf>
-	<maxSystems>12</maxSystems>
+	<maxSystems>11</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="3" room="0" />
@@ -9129,10 +9095,9 @@
 		<pilot power="1" max="3" room="3" />
 		<drones power="2" max="8" room="5" />
 		<shields power="2" max="8" room="7" />
-		<hacking power="1" max="3" room="8" />
 		<cloaking power="1" max="3" room="9" />
 		<oxygen power="1" max="3" room="10" />
-		<drones power="2" max="8" room="11" />
+		<drones power="2" max="8" room="8" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_CRYSTAL_LANIUS_WEAPONS" />
 	<health amount="11" />
@@ -9335,7 +9300,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_FED_LANIUS</xftlVariantOf>
-	<maxSystems>11</maxSystems>
+	<maxSystems>10</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>6</maxSector>
 	<systemList>
@@ -9346,10 +9311,9 @@
 		<oxygen power="1" max="3" room="2" />
 		<drones power="2" max="8" room="4" />
 		<weapons power="2" max="8" room="6" />
-		<hacking power="1" max="3" room="7" />
 		<cloaking power="1" max="3" room="8" />
 		<oxygen power="1" max="3" room="9" />
-		<drones power="2" max="8" room="10" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_FED_LANIUS_WEAPONS" />
 	<health amount="11" />
@@ -9439,13 +9403,12 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_REBEL_SLUG</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<oxygen power="1" max="2" room="2" />
 		<pilot power="1" max="3" room="0" />
 		<teleporter power="1" max="1" room="1" start="false" />
-		<mind power="1" max="3" room="6" />
 		<shields power="2" max="8" room="4" />
 		<engines power="1" max="8" room="7" />
 		<weapons power="2" max="8" room="5" />
@@ -9456,8 +9419,7 @@
 		<shields power="2" max="8" room="11" />
 		<cloaking power="1" max="3" room="12" />
 		<oxygen power="1" max="2" room="13" />
-		<drones power="2" max="8" room="15" />
-		<doors power="1" max="3" room="16" start="false" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_REBEL_SLUG_WEAPONS" />
 	<health amount="15" />
@@ -9549,7 +9511,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_LANIUS_CRYSTAL</xftlVariantOf>
-	<maxSystems>11</maxSystems>
+	<maxSystems>10</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>7</maxSector>
 	<systemList>
@@ -9559,11 +9521,10 @@
 		<weapons power="2" max="8" room="0" />
 		<oxygen power="1" max="3" room="2" />
 		<drones power="2" max="8" room="3" />
-		<hacking power="1" max="3" room="6" />
 		<shields power="2" max="8" room="7" />
 		<cloaking power="1" max="3" room="8" />
 		<oxygen power="1" max="3" room="9" />
-		<drones power="2" max="8" room="10" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_LANIUS_CRYSTAL_WEAPONS" />
 	<health amount="11" />
@@ -9884,12 +9845,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_LANIUS_FED</xftlVariantOf>
-	<maxSystems>12</maxSystems>
+	<maxSystems>11</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>7</maxSector>
 	<systemList>
 		<pilot power="1" max="3" room="1" />
-		<hacking power="1" max="3" room="2" start="false" />
 		<oxygen power="1" max="3" room="6" />
 		<engines power="1" max="5" room="5" />
 		<weapons power="2" max="8" room="4" />
@@ -9899,7 +9859,7 @@
 		<weapons power="2" max="8" room="8" />
 		<cloaking power="1" max="3" room="9" />
 		<oxygen power="1" max="3" room="10" />
-		<drones power="2" max="8" room="11" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_LANIUS_FED_WEAPONS" />
 	<health amount="11" />
@@ -9995,7 +9955,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_SLUG_LANIUS</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>4</maxSector>
 	<systemList>
@@ -10004,7 +9964,6 @@
 		<shields power="2" max="8" room="1" />
 		<engines power="1" max="8" room="4" />
 		<weapons power="2" max="8" room="2" />
-		<hacking power="1" max="3" room="7" />
 		<engines power="1" max="5" room="8" />
 		<weapons power="2" max="8" room="6" />
 		<drones power="2" max="8" room="5" />
@@ -10012,7 +9971,7 @@
 		<hacking power="1" max="3" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="13" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_SLUG_LANIUS_WEAPONS" />
 	<health amount="14" />
@@ -10107,12 +10066,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_LANIUS_SLUG</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<maxSector>7</maxSector>
 	<systemList>
 		<pilot power="1" max="3" room="1" />
-		<hacking power="1" max="3" room="2" start="false" />
 		<oxygen power="1" max="3" room="5" />
 		<shields power="2" max="8" room="3" />
 		<engines power="1" max="8" room="6" />
@@ -10126,7 +10084,7 @@
 		<weapons power="2" max="8" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<drones power="2" max="8" room="16" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_LANIUS_SLUG_WEAPONS" />
 	<health amount="14" />
@@ -10822,7 +10780,7 @@
 		<engines power="2" max="4" room="17" />
 		<cloaking power="1" max="3" room="18" />
 		<oxygen power="1" max="2" room="19" />
-		<drones power="2" max="8" room="23" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="42" load="XFTL_HYBRID_BOMBER_MANTIS_REBEL_WEAPONS" />
 	<health amount="20" />
@@ -10933,7 +10891,7 @@
 		<medbay power="1" max="3" room="17" />
 		<shields power="2" max="8" room="18" />
 		<weapons power="1" max="6" room="19" />
-		<drones power="2" max="8" room="7" />
+		<drones power="2" max="8" room="8" />
 	</systemList>
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_REBEL_MANTIS_DRONES" />
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_REBEL_MANTIS_WEAPONS" />
@@ -11159,7 +11117,7 @@
 		<medbay power="1" max="3" room="20" />
 		<cloaking power="1" max="3" room="21" />
 		<oxygen power="1" max="3" room="22" />
-		<drones power="2" max="8" room="7" />
+		<drones power="2" max="8" room="8" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_SLUG_MANTIS_WEAPONS" />
 	<health amount="20" />
@@ -11276,7 +11234,7 @@
 		<weapons power="2" max="8" room="14" />
 		<cloaking power="1" max="3" room="15" />
 		<oxygen power="1" max="2" room="16" />
-		<drones power="2" max="8" room="18" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_SLUG_REBEL_WEAPONS" />
 	<health amount="18" />
@@ -11369,7 +11327,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_MANTIS_ROCK</xftlVariantOf>
-	<maxSystems>12</maxSystems>
+	<maxSystems>11</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>4</minSector>
 	<systemList>
@@ -11380,11 +11338,10 @@
 		<weapons power="2" max="8" room="3" />
 		<drones power="2" max="8" room="0" />
 		<teleporter power="1" max="3" room="6" />
-		<medbay power="1" max="3" room="7" />
 		<weapons power="2" max="8" room="8" />
 		<cloaking power="1" max="3" room="9" />
 		<oxygen power="1" max="3" room="10" />
-		<drones power="2" max="8" room="12" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="42" load="XFTL_HYBRID_BOMBER_MANTIS_ROCK_WEAPONS" />
 	<health amount="20" />
@@ -12039,12 +11996,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_FED_CRYSTAL</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>1</minSector>
 	<systemList>
 		<pilot power="1" max="3" room="0" />
-		<shields power="2" max="8" room="1" />
 		<oxygen power="1" max="3" room="5" />
 		<teleporter power="1" max="3" room="3" />
 		<engines power="1" max="5" room="4" />
@@ -12056,7 +12012,7 @@
 		<shields power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="14" />
+		<drones power="2" max="8" room="1" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_FED_CRYSTAL_WEAPONS" />
 	<health amount="16" />
@@ -12819,7 +12775,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_FED_ROCK</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>1</minSector>
 	<systemList>
@@ -12838,7 +12794,6 @@
 		<medbay power="1" max="3" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<doors power="1" max="3" room="16" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_FED_ROCK_WEAPONS" />
 	<health amount="18" />
@@ -13182,7 +13137,7 @@
 		<weapons power="2" max="10" room="15" />
 		<cloaking power="1" max="3" room="16" />
 		<oxygen power="1" max="3" room="17" />
-		<drones power="2" max="8" room="2" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_ZOLTAN_MANTIS_WEAPONS" />
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_ZOLTAN_MANTIS_DRONES" />
@@ -13393,7 +13348,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_FED_MANTIS</xftlVariantOf>
-	<maxSystems>16</maxSystems>
+	<maxSystems>15</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>1</minSector>
 	<systemList>
@@ -13401,7 +13356,6 @@
 		<shields power="2" max="8" room="1" />
 		<doors power="1" max="3" room="6" start="false" />
 		<oxygen power="1" max="3" room="8" />
-		<medbay power="1" max="3" room="5" start="false" />
 		<teleporter power="1" max="3" room="2" />
 		<engines power="1" max="5" room="4" />
 		<weapons power="2" max="10" room="7" />
@@ -13412,7 +13366,7 @@
 		<weapons power="2" max="10" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="5" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_FED_MANTIS_WEAPONS" />
 	<health amount="20" />
@@ -13982,7 +13936,7 @@
 		<medbay power="1" max="3" room="17" />
 		<cloaking power="1" max="3" room="18" />
 		<oxygen power="1" max="3" room="19" />
-		<drones power="2" max="8" room="1" />
+		<drones power="2" max="8" room="11" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_CRYSTAL_MANTIS_WEAPONS" />
 	<health amount="20" />
@@ -14040,7 +13994,7 @@
 	<xftlShape>long</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_MANTIS_CRYSTAL</xftlVariantOf>
-	<maxSystems>10</maxSystems>
+	<maxSystems>9</maxSystems>
 	<droneSlots>5</droneSlots>
 	<minSector>4</minSector>
 	<systemList>
@@ -14053,7 +14007,6 @@
 		<teleporter power="1" max="3" room="6" />
 		<medbay power="1" max="3" room="7" />
 		<cloaking power="1" max="3" room="8" start="false" />
-		<doors power="1" max="3" room="10" start="false" />
 	</systemList>
 	<weaponList missiles="28" load="XFTL_HYBRID_BOMBER_MANTIS_CRYSTAL_WEAPONS" />
 	<health amount="20" />
@@ -14075,7 +14028,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_MANTIS_CRYSTAL</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>4</minSector>
 	<systemList>
@@ -14086,13 +14039,12 @@
 		<weapons power="2" max="8" room="5" />
 		<drones power="2" max="8" room="2" />
 		<teleporter power="1" max="3" room="6" />
-		<medbay power="1" max="3" room="7" />
 		<shields power="2" max="10" room="8" />
 		<weapons power="2" max="8" room="9" />
 		<weapons power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="13" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="42" load="XFTL_HYBRID_BOMBER_MANTIS_CRYSTAL_WEAPONS" />
 	<health amount="20" />
@@ -14299,7 +14251,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_SLUG_CRYSTAL</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>1</minSector>
 	<systemList>
@@ -14312,11 +14264,10 @@
 		<teleporter power="1" max="3" room="6" />
 		<cloaking power="1" max="3" room="7" />
 		<oxygen power="1" max="3" room="8" />
-		<mind power="1" max="3" room="9" />
 		<shields power="2" max="10" room="10" />
 		<shields power="2" max="10" room="11" />
 		<weapons power="2" max="8" room="12" />
-		<drones power="2" max="8" room="14" />
+		<drones power="2" max="8" room="9" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_SLUG_CRYSTAL_WEAPONS" />
 	<health amount="18" />
@@ -14412,7 +14363,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_MANTIS_SLUG</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>4</minSector>
 	<systemList>
@@ -14425,11 +14376,10 @@
 		<pilot power="1" max="3" room="2" />
 		<drones power="2" max="8" room="6" />
 		<teleporter power="1" max="3" room="8" />
-		<medbay power="1" max="3" room="9" />
 		<mind power="1" max="3" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="9" />
 	</systemList>
 	<weaponList missiles="42" load="XFTL_HYBRID_BOMBER_MANTIS_SLUG_WEAPONS" />
 	<health amount="20" />
@@ -15335,12 +15285,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_REBEL_CRYSTAL</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="2" room="0" />
 		<drones power="2" max="8" room="1" />
-		<doors power="1" max="3" room="6" start="false" />
 		<oxygen power="1" max="3" room="5" />
 		<shields power="2" max="10" room="3" />
 		<engines power="1" max="5" room="4" />
@@ -15351,7 +15300,7 @@
 		<weapons power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="13" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_REBEL_CRYSTAL_DRONES" />
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_REBEL_CRYSTAL_WEAPONS" />
@@ -15443,7 +15392,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_SLUG_ROCK</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>1</minSector>
 	<systemList>
@@ -15454,13 +15403,12 @@
 		<weapons power="2" max="8" room="1" />
 		<drones power="2" max="8" room="3" />
 		<teleporter power="1" max="3" room="6" />
-		<mind power="1" max="3" room="7" />
 		<weapons power="2" max="8" room="8" />
 		<shields power="2" max="8" room="9" />
 		<shields power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="14" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_SLUG_ROCK_WEAPONS" />
 	<health amount="18" />
@@ -15554,7 +15502,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_ZOLTAN_CRYSTAL</xftlVariantOf>
-	<maxSystems>15</maxSystems>
+	<maxSystems>14</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>3</minSector>
 	<systemList>
@@ -15572,7 +15520,6 @@
 		<shields power="2" max="10" room="11" />
 		<weapons power="2" max="8" room="12" />
 		<weapons power="2" max="8" room="13" />
-		<doors power="1" max="3" room="15" start="false" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_ZOLTAN_CRYSTAL_WEAPONS" />
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_ZOLTAN_CRYSTAL_DRONES" />
@@ -15667,14 +15614,13 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_ZOLTAN_SLUG</xftlVariantOf>
-	<maxSystems>13</maxSystems>
+	<maxSystems>12</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>3</minSector>
 	<systemList>
 		<drones power="2" max="4" room="0" start="false" />
 		<doors power="1" max="3" room="5" start="false" />
 		<oxygen power="1" max="3" room="4" />
-		<medbay power="1" max="3" room="6" start="false" />
 		<shields power="2" max="10" room="3" />
 		<engines power="1" max="6" room="7" />
 		<weapons power="2" max="8" room="1" />
@@ -15683,7 +15629,7 @@
 		<mind power="1" max="3" room="9" />
 		<cloaking power="1" max="3" room="10" />
 		<oxygen power="1" max="3" room="11" />
-		<drones power="2" max="8" room="12" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_ZOLTAN_SLUG_WEAPONS" />
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_ZOLTAN_SLUG_DRONES" />
@@ -16146,7 +16092,7 @@
 		<weapons power="2" max="8" room="16" />
 		<cloaking power="1" max="3" room="17" />
 		<oxygen power="1" max="2" room="18" />
-		<drones power="2" max="8" room="20" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_LANIUS_REBEL_WEAPONS" />
 	<health amount="16" />
@@ -16239,7 +16185,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_REBEL_LANIUS</xftlVariantOf>
-	<maxSystems>20</maxSystems>
+	<maxSystems>19</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="2" room="0" />
@@ -16250,7 +16196,6 @@
 		<medbay power="1" max="3" room="3" start="false" />
 		<doors power="1" max="3" room="5" start="false" />
 		<hacking power="1" max="3" room="10" />
-		<clonebay power="1" max="3" room="7" start="false" />
 		<engines power="1" max="5" room="9" />
 		<teleporter power="1" max="3" room="8" />
 		<weapons power="1" max="6" room="11" />
@@ -16261,7 +16206,7 @@
 		<weapons power="1" max="6" room="16" />
 		<cloaking power="1" max="3" room="17" />
 		<oxygen power="1" max="2" room="18" />
-		<drones power="2" max="8" room="20" />
+		<drones power="2" max="8" room="7" />
 	</systemList>
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_REBEL_LANIUS_DRONES" />
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_REBEL_LANIUS_WEAPONS" />
@@ -16464,12 +16409,11 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_REBEL_ROCK</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<systemList>
 		<pilot power="1" max="2" room="0" />
 		<drones power="2" max="8" room="1" />
-		<doors power="1" max="3" room="4" start="false" />
 		<oxygen power="1" max="3" room="5" />
 		<shields power="2" max="8" room="3" />
 		<engines power="2" max="5" room="6" />
@@ -16480,7 +16424,7 @@
 		<weapons power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="3" room="12" />
-		<drones power="2" max="8" room="15" />
+		<drones power="2" max="8" room="4" />
 	</systemList>
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_REBEL_ROCK_DRONES" />
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_REBEL_ROCK_WEAPONS" />
@@ -16705,7 +16649,7 @@
 		<oxygen power="1" max="3" room="14" />
 		<hacking power="1" max="3" room="15" />
 		<mind power="1" max="2" room="16" />
-		<drones power="2" max="8" room="18" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_LANIUS_SLUG_WEAPONS" />
 	<health amount="18" />
@@ -17761,7 +17705,7 @@
 		<shields power="2" max="8" room="15" />
 		<shields power="2" max="8" room="16" />
 		<weapons power="2" max="8" room="17" />
-		<drones power="2" max="8" room="19" />
+		<drones power="2" max="8" room="6" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_LANIUS_CRYSTAL_WEAPONS" />
 	<health amount="16" />
@@ -17870,7 +17814,7 @@
 		<shields power="2" max="8" room="12" />
 		<cloaking power="1" max="3" room="13" />
 		<oxygen power="1" max="3" room="14" />
-		<drones power="2" max="8" room="17" />
+		<drones power="2" max="8" room="2" />
 	</systemList>
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_REBEL_ZOLTAN_DRONES" />
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_REBEL_ZOLTAN_WEAPONS" />
@@ -17962,7 +17906,7 @@
 	<xftlShape>wide</xftlShape>
 	<shipSize>2</shipSize>
 	<xftlVariantOf>XFTL_HYBRID_BOMBER_ZOLTAN_REBEL</xftlVariantOf>
-	<maxSystems>14</maxSystems>
+	<maxSystems>13</maxSystems>
 	<droneSlots>4</droneSlots>
 	<minSector>3</minSector>
 	<systemList>
@@ -17971,7 +17915,6 @@
 		<shields power="2" max="8" room="3" />
 		<engines power="2" max="4" room="6" />
 		<weapons power="1" max="6" room="5" />
-		<doors power="1" max="3" room="4" start="false" />
 		<pilot power="1" max="3" room="2" />
 		<shields power="2" max="8" room="7" />
 		<weapons power="1" max="6" room="8" />
@@ -17979,7 +17922,7 @@
 		<shields power="2" max="8" room="10" />
 		<cloaking power="1" max="3" room="11" />
 		<oxygen power="1" max="2" room="12" />
-		<drones power="2" max="8" room="13" />
+		<drones power="2" max="8" room="4" />
 	</systemList>
 	<weaponList missiles="30" load="XFTL_HYBRID_BOMBER_ZOLTAN_REBEL_WEAPONS" />
 	<droneList drones="18" load="XFTL_HYBRID_BOMBER_ZOLTAN_REBEL_DRONES" />
@@ -18611,23 +18554,23 @@
 		<engines power="3" max="8" room="9" />
 		<shields power="6" max="8" room="0" />
 		<weapons power="8" max="8" room="1" />
-		<mind power="3" max="6" room="4" />
-		<teleporter power="3" max="6" room="11" />
+		<mind power="3" max="3" room="4" />
+		<teleporter power="3" max="3" room="11" />
 		<weapons power="8" max="8" room="16" />
-		<weapons power="8" max="8" room="18" />
-		<drones power="4" max="8" room="20" />
-		<sensors power="2" max="3" room="12" />
-		<hacking power="4" max="6" room="13" />
+		<weapons power="8" max="8" room="14" />
+		<drones power="4" max="8" room="18" />
+		<sensors power="2" max="3" room="20" />
+		<hacking power="3" max="3" room="12" />
 	</systemList>
 	<weaponList count="8" missiles="12">
-		<weapon name="XFTL_X2_ION_4" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X2_ION_2" />
-		<weapon name="XFTL_X2_LASER_BURST_2_A" />
-		<weapon name="XFTL_X3_BOMB_BREACH_1" />
-		<weapon name="XFTL_X2_BOMB_ION" />
-		<weapon name="XFTL_X2_LASER_HEAVY_1" />
-		<weapon name="XFTL_X2_MISSILES_1" />
+		<weapon name="ION_4" />
+		<weapon name="ION_1" />
+		<weapon name="ION_2" />
+		<weapon name="LASER_BURST_2_A" />
+		<weapon name="BOMB_BREACH_1" />
+		<weapon name="BOMB_ION" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="MISSILES_1" />
 	</weaponList>
 	<droneList count="2" drones="12">
 		<drone name="COMBAT_1" />
@@ -18655,7 +18598,7 @@
 		<shields power="6" max="8" room="4" />
 		<weapons power="8" max="8" room="6" />
 		<drones power="6" max="8" room="1" />
-		<teleporter power="2" max="6" room="8" />
+		<teleporter power="2" max="3" room="8" />
 		<medbay power="2" max="3" room="11" />
 		<engines power="2" max="8" room="9" />
 		<shields power="6" max="8" room="10" />
@@ -18664,20 +18607,20 @@
 		<weapons power="8" max="8" room="15" />
 		<sensors power="2" max="3" room="16" />
 		<doors power="2" max="3" room="14" />
-		<cloaking power="3" max="6" room="3" />
-		<hacking power="3" max="6" room="5" />
+		<cloaking power="3" max="3" room="3" />
+		<hacking power="3" max="3" room="5" />
 	</systemList>
 	<weaponList count="10" missiles="16">
-		<weapon name="XFTL_X2_LASER_HEAVY_2" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X2_LASER_BURST_3" />
-		<weapon name="XFTL_X3_LASER_BURST_2_A" />
-		<weapon name="XFTL_X2_MISSILES_BREACH" />
-		<weapon name="XFTL_X3_BOMB_ION" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X2_LASER_BURST_1" />
-		<weapon name="XFTL_X2_MISSILES_1" />
-		<weapon name="XFTL_X2_BOMB_1" />
+		<weapon name="LASER_HEAVY_2" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="LASER_BURST_3" />
+		<weapon name="LASER_BURST_2_A" />
+		<weapon name="MISSILES_BREACH" />
+		<weapon name="BOMB_ION" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="LASER_BURST_1" />
+		<weapon name="MISSILES_1" />
+		<weapon name="BOMB_1" />
 	</weaponList>
 	<droneList count="3" drones="12">
 		<drone name="DEFENSE_1" />
@@ -18708,33 +18651,33 @@
 		<engines power="4" max="8" room="7" />
 		<shields power="8" max="8" room="0" />
 		<weapons power="8" max="8" room="10" />
-		<teleporter power="3" max="6" room="12" />
-		<teleporter power="3" max="6" room="13" />
+		<teleporter power="3" max="3" room="12" />
+		<teleporter power="3" max="3" room="13" />
 		<medbay power="2" max="3" room="14" />
 		<engines power="4" max="8" room="15" />
-		<shields power="8" max="8" room="17" />
+		<shields power="8" max="8" room="16" />
+		<weapons power="8" max="8" room="17" />
 		<weapons power="8" max="8" room="18" />
 		<weapons power="8" max="8" room="19" />
 		<weapons power="8" max="8" room="20" />
-		<weapons power="8" max="8" room="21" />
-		<drones power="6" max="8" room="22" />
-		<sensors power="3" max="3" room="23" />
-		<mind power="4" max="6" room="1" />
-		<cloaking power="4" max="6" room="6" />
+		<drones power="6" max="8" room="21" />
+		<sensors power="3" max="3" room="22" />
+		<mind power="3" max="3" room="23" />
+		<cloaking power="3" max="3" room="1" />
 	</systemList>
 	<weaponList count="12" missiles="20">
-		<weapon name="XFTL_X3_LASER_BURST_3" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X2_ION_4" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X3_ION_2" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X2_LASER_HULL_2" />
-		<weapon name="XFTL_X3_BOMB_ION" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X3_BOMB_BREACH_1" />
-		<weapon name="XFTL_X2_MISSILES_1" />
-		<weapon name="XFTL_X2_BOMB_1" />
+		<weapon name="LASER_BURST_3" />
+		<weapon name="ION_1" />
+		<weapon name="ION_4" />
+		<weapon name="ION_1" />
+		<weapon name="ION_2" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="LASER_HULL_2" />
+		<weapon name="BOMB_ION" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="BOMB_BREACH_1" />
+		<weapon name="MISSILES_1" />
+		<weapon name="BOMB_1" />
 	</weaponList>
 	<droneList count="3" drones="16">
 		<drone name="BOARDER_ION" />
@@ -18770,32 +18713,32 @@
 		<shields power="6" max="8" room="7" />
 		<weapons power="8" max="8" room="11" />
 		<drones power="8" max="8" room="5" />
-		<teleporter power="4" max="6" room="12" />
+		<teleporter power="3" max="3" room="12" />
 		<engines power="3" max="8" room="13" />
+		<shields power="6" max="8" room="15" />
 		<shields power="6" max="8" room="16" />
-		<shields power="6" max="8" room="19" />
+		<weapons power="8" max="8" room="19" />
 		<weapons power="8" max="8" room="20" />
 		<weapons power="8" max="8" room="22" />
 		<weapons power="8" max="8" room="23" />
-		<weapons power="8" max="8" room="14" />
-		<drones power="8" max="8" room="17" />
-		<drones power="6" max="8" room="18" />
-		<sensors power="3" max="3" room="21" />
-		<hacking power="4" max="6" room="0" />
+		<drones power="8" max="8" room="14" />
+		<drones power="6" max="8" room="17" />
+		<sensors power="3" max="3" room="18" />
+		<hacking power="3" max="3" room="21" />
 	</systemList>
 	<weaponList count="12" missiles="24">
-		<weapon name="XFTL_X3_BEAM_2" />
-		<weapon name="XFTL_X3_BEAM_1" />
-		<weapon name="XFTL_X3_BEAM_FIRE" />
-		<weapon name="XFTL_X3_LASER_BURST_3" />
-		<weapon name="XFTL_X3_BEAM_BIO" />
-		<weapon name="XFTL_X3_LASER_BURST_2_A" />
-		<weapon name="XFTL_X3_BEAM_HULL" />
-		<weapon name="XFTL_X3_BOMB_BREACH_1" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X3_BOMB_ION" />
-		<weapon name="XFTL_X3_MISSILES_1" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
+		<weapon name="BEAM_2" />
+		<weapon name="BEAM_1" />
+		<weapon name="BEAM_FIRE" />
+		<weapon name="LASER_BURST_3" />
+		<weapon name="BEAM_BIO" />
+		<weapon name="LASER_BURST_2_A" />
+		<weapon name="BEAM_HULL" />
+		<weapon name="BOMB_BREACH_1" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="BOMB_ION" />
+		<weapon name="MISSILES_1" />
+		<weapon name="LASER_HEAVY_1" />
 	</weaponList>
 	<droneList count="8" drones="40">
 		<drone name="COMBAT_2" />
@@ -18836,51 +18779,51 @@
 		<engines power="2" max="8" room="1" />
 		<shields power="6" max="8" room="3" />
 		<weapons power="8" max="8" room="4" />
-		<teleporter power="3" max="6" room="5" />
+		<teleporter power="3" max="3" room="5" />
 		<medbay power="2" max="3" room="6" />
 		<shields power="6" max="8" room="7" />
 		<weapons power="8" max="8" room="8" />
 		<weapons power="8" max="8" room="13" />
 		<weapons power="8" max="8" room="14" />
 		<drones power="8" max="8" room="15" />
+		<drones power="8" max="8" room="10" />
 		<drones power="8" max="8" room="11" />
 		<drones power="8" max="8" room="12" />
 		<drones power="8" max="8" room="16" />
 		<drones power="8" max="8" room="17" />
 		<drones power="8" max="8" room="19" />
 		<drones power="8" max="8" room="9" />
-		<drones power="8" max="8" room="18" />
-		<sensors power="2" max="3" room="20" />
-		<doors power="2" max="3" room="23" />
-		<oxygen power="2" max="3" room="24" />
+		<sensors power="2" max="3" room="18" />
+		<doors power="2" max="3" room="20" />
+		<oxygen power="2" max="3" room="23" />
 	</systemList>
 	<weaponList count="8" missiles="16">
-		<weapon name="XFTL_X2_LASER_HEAVY_2" />
-		<weapon name="XFTL_X3_LASER_BURST_1" />
-		<weapon name="XFTL_X3_LASER_BURST_3" />
-		<weapon name="XFTL_X2_MISSILES_1" />
-		<weapon name="XFTL_X2_BEAM_2" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X2_MISSILES_BREACH" />
-		<weapon name="XFTL_X3_BOMB_1" />
+		<weapon name="LASER_HEAVY_2" />
+		<weapon name="LASER_BURST_1" />
+		<weapon name="LASER_BURST_3" />
+		<weapon name="MISSILES_1" />
+		<weapon name="BEAM_2" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="MISSILES_BREACH" />
+		<weapon name="BOMB_1" />
 	</weaponList>
 	<droneList count="18" drones="80">
-		<drone name="XFTL_X3_BATTLE" />
 		<drone name="BATTLE" />
-		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="REPAIR" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
+		<drone name="REPAIR" />
 		<drone name="BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X2_DEFENSE_1" />
+		<drone name="DEFENSE_1" />
 		<drone name="DEFENSE_1" />
 		<drone name="COMBAT_1" />
-		<drone name="XFTL_X2_COMBAT_1" />
+		<drone name="COMBAT_1" />
 		<drone name="COMBAT_BEAM" />
 		<drone name="DEFENSE_1" />
 	</droneList>
@@ -18912,7 +18855,7 @@
 		<medbay power="2" max="3" room="6" />
 		<engines power="2" max="8" room="7" />
 		<weapons power="8" max="8" room="1" />
-		<teleporter power="4" max="6" room="8" />
+		<teleporter power="3" max="3" room="8" />
 		<weapons power="8" max="8" room="9" />
 		<drones power="8" max="8" room="10" />
 		<drones power="8" max="8" room="11" />
@@ -18922,39 +18865,39 @@
 		<drones power="8" max="8" room="19" />
 		<drones power="8" max="8" room="20" />
 		<sensors power="2" max="3" room="21" />
-		<mind power="6" max="6" room="22" />
+		<mind power="3" max="3" room="22" />
 	</systemList>
 	<weaponList count="4" missiles="8">
-		<weapon name="XFTL_X3_LASER_BURST_3" />
-		<weapon name="XFTL_X3_LASER_HEAVY_1" />
-		<weapon name="XFTL_X2_BEAM_2" />
-		<weapon name="XFTL_X2_ION_2" />
+		<weapon name="LASER_BURST_3" />
+		<weapon name="LASER_HEAVY_1" />
+		<weapon name="BEAM_2" />
+		<weapon name="ION_2" />
 	</weaponList>
 	<droneList count="21" drones="80">
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="BATTLE" />
-		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
-		<drone name="XFTL_X2_DEFENSE_1" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="REPAIR" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="DEFENSE_1" />
-		<drone name="XFTL_X2_COMBAT_1" />
+		<drone name="DEFENSE_1" />
+		<drone name="COMBAT_1" />
 	</droneList>
 	<health amount="50" />
-	<maxPower amount="94" />
+	<maxPower amount="90" />
 	<crewCount amount="6" max="6" class="human" />
 	<crewCount amount="6" max="6" class="engi" />
 	<crewCount amount="6" max="6" class="mantis" />
@@ -18997,42 +18940,42 @@
 		<drones power="8" max="8" room="11" />
 		<drones power="8" max="8" room="12" />
 		<sensors power="2" max="3" room="13" />
-		<hacking power="6" max="6" room="20" />
+		<hacking power="3" max="3" room="20" />
 	</systemList>
 	<weaponList count="4" missiles="4">
-		<weapon name="XFTL_X3_ION_2" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X2_ION_4" />
-		<weapon name="XFTL_X2_LASER_HEAVY_1" />
+		<weapon name="ION_2" />
+		<weapon name="ION_1" />
+		<weapon name="ION_4" />
+		<weapon name="LASER_HEAVY_1" />
 	</weaponList>
 	<droneList count="24" drones="80">
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="BATTLE" />
-		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
-		<drone name="XFTL_X3_DEFENSE_1" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="REPAIR" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="DEFENSE_1" />
 		<drone name="DEFENSE_1" />
-		<drone name="XFTL_X2_COMBAT_1" />
+		<drone name="DEFENSE_1" />
+		<drone name="COMBAT_1" />
 		<drone name="COMBAT_BEAM" />
 		<drone name="COMBAT_1" />
 	</droneList>
 	<health amount="38" />
-	<maxPower amount="122" />
+	<maxPower amount="119" />
 	<crewCount amount="6" max="6" class="human" />
 	<crewCount amount="6" max="6" class="engi" />
 	<crewCount amount="6" max="6" class="mantis" />
@@ -19074,42 +19017,42 @@
 		<drones power="8" max="8" room="18" />
 		<drones power="8" max="8" room="20" />
 		<sensors power="2" max="3" room="22" />
-		<hacking power="6" max="6" room="23" />
+		<hacking power="3" max="3" room="23" />
 	</systemList>
 	<weaponList count="4" missiles="4">
-		<weapon name="XFTL_X3_ION_2" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X2_ION_4" />
-		<weapon name="XFTL_X2_LASER_HEAVY_1" />
+		<weapon name="ION_2" />
+		<weapon name="ION_1" />
+		<weapon name="ION_4" />
+		<weapon name="LASER_HEAVY_1" />
 	</weaponList>
 	<droneList count="24" drones="80">
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="BATTLE" />
-		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
-		<drone name="XFTL_X3_DEFENSE_1" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="REPAIR" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="DEFENSE_1" />
 		<drone name="DEFENSE_1" />
-		<drone name="XFTL_X2_COMBAT_1" />
+		<drone name="DEFENSE_1" />
+		<drone name="COMBAT_1" />
 		<drone name="COMBAT_BEAM" />
 		<drone name="COMBAT_1" />
 	</droneList>
 	<health amount="38" />
-	<maxPower amount="122" />
+	<maxPower amount="119" />
 	<crewCount amount="6" max="6" class="human" />
 	<crewCount amount="6" max="6" class="engi" />
 	<crewCount amount="6" max="6" class="mantis" />
@@ -19151,42 +19094,42 @@
 		<drones power="8" max="8" room="17" />
 		<drones power="8" max="8" room="19" />
 		<sensors power="2" max="3" room="21" />
-		<hacking power="6" max="6" room="23" />
+		<hacking power="3" max="3" room="23" />
 	</systemList>
 	<weaponList count="4" missiles="4">
-		<weapon name="XFTL_X3_ION_2" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X2_ION_4" />
-		<weapon name="XFTL_X2_LASER_HEAVY_1" />
+		<weapon name="ION_2" />
+		<weapon name="ION_1" />
+		<weapon name="ION_4" />
+		<weapon name="LASER_HEAVY_1" />
 	</weaponList>
 	<droneList count="24" drones="80">
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="BATTLE" />
-		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
-		<drone name="XFTL_X3_DEFENSE_1" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="REPAIR" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="DEFENSE_1" />
 		<drone name="DEFENSE_1" />
-		<drone name="XFTL_X2_COMBAT_1" />
+		<drone name="DEFENSE_1" />
+		<drone name="COMBAT_1" />
 		<drone name="COMBAT_BEAM" />
 		<drone name="COMBAT_1" />
 	</droneList>
 	<health amount="38" />
-	<maxPower amount="122" />
+	<maxPower amount="119" />
 	<crewCount amount="6" max="6" class="human" />
 	<crewCount amount="6" max="6" class="engi" />
 	<crewCount amount="6" max="6" class="mantis" />
@@ -19228,42 +19171,42 @@
 		<drones power="8" max="8" room="19" />
 		<drones power="8" max="8" room="20" />
 		<sensors power="2" max="3" room="21" />
-		<hacking power="6" max="6" room="23" />
+		<hacking power="3" max="3" room="23" />
 	</systemList>
 	<weaponList count="4" missiles="4">
-		<weapon name="XFTL_X3_ION_2" />
-		<weapon name="XFTL_X3_ION_1" />
-		<weapon name="XFTL_X2_ION_4" />
-		<weapon name="XFTL_X2_LASER_HEAVY_1" />
+		<weapon name="ION_2" />
+		<weapon name="ION_1" />
+		<weapon name="ION_4" />
+		<weapon name="LASER_HEAVY_1" />
 	</weaponList>
 	<droneList count="24" drones="80">
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X3_BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="REPAIR" />
-		<drone name="XFTL_X2_BATTLE" />
-		<drone name="BATTLE" />
-		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="REPAIR" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
 		<drone name="BATTLE" />
-		<drone name="XFTL_X3_DEFENSE_1" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="REPAIR" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
+		<drone name="BATTLE" />
 		<drone name="DEFENSE_1" />
 		<drone name="DEFENSE_1" />
-		<drone name="XFTL_X2_COMBAT_1" />
+		<drone name="DEFENSE_1" />
+		<drone name="COMBAT_1" />
 		<drone name="COMBAT_BEAM" />
 		<drone name="COMBAT_1" />
 	</droneList>
 	<health amount="38" />
-	<maxPower amount="122" />
+	<maxPower amount="119" />
 	<crewCount amount="6" max="6" class="human" />
 	<crewCount amount="6" max="6" class="engi" />
 	<crewCount amount="6" max="6" class="mantis" />
@@ -19284,2906 +19227,3 @@
 	<name>XFTL_BOSS_MAINFRAME_SLUG_FED</name>
 </blueprintList>
 <!-- END generated by tools/boss_ships.py -->
-
-<!-- BEGIN generated by tools/race_ships.py -->
-<!--
-    The race ships: each race's Type A ship, made twice as big as the
-    Chonkestrel is (see doc/game/race-ships.md). Don't edit these by hand:
-    change tools/race_ships.py and run it again.
--->
-<shipBlueprint name="PLAYER_SHIP_XFTL_ENGI" layout="chonktorus" img="chonktorus">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>3</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="5" start="true" img="room_doors_4">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="4" start="true" img="chonktorus_room4_sensors">
-            <slot>
-                <direction>left</direction>
-                <number>5</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="15" start="true" img="room_oxygen_4" />
-        <engines power="2" room="2" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="3" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="11" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="3" room="0" start="true" img="room_drones" />
-        <medbay power="1" room="7" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="7" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="9" start="false" />
-        <cloaking power="1" room="12" start="false" img="room_cloaking_4" />
-        <battery power="1" room="1" start="false" img="room_battery_6" />
-        <mind power="1" room="6" start="false" img="room_mind_6" />
-        <hacking power="1" room="14" start="false" img="room_hacking_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <drones power="2" room="16" start="true" img="room_drones" />
-        <drones power="2" room="17" start="true" img="room_drones" />
-        <shields power="2" room="18" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="19" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>14</maxSystems>
-    <weaponList count="2" missiles="0">
-        <weapon name="ION_4" />
-        <weapon name="XFTL_X2_ION_1" slot="5" />
-    </weaponList>
-    <droneList count="4" drones="40">
-        <drone name="COMBAT_1" />
-        <drone name="DEFENSE_1" />
-        <drone name="REPAIR" />
-        <drone name="XFTL_X2_COMBAT_1" />
-    </droneList>
-    <health amount="30" />
-    <maxPower amount="21" />
-    <crewCount amount="1" class="engi" room="8" />
-    <crewCount amount="1" class="engi" room="3" />
-    <crewCount amount="1" class="engi" room="18" />
-    <crewCount amount="1" class="engi" room="11" />
-    <crewCount amount="1" class="engi" room="19" />
-    <crewCount amount="1" class="engi" room="2" />
-    <aug name="NANO_MEDBAY" />
-    <aug name="DRONE_SPEED" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_CIRCLE</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ZOLTAN" layout="chonkudicator" img="chonkudicator">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="11" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="2" room="10" start="true" img="room_doors_6">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="0" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="4" start="true" img="room_oxygen_2" />
-        <engines power="1" room="13" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="15" start="true" img="room_shields_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="14" start="true" img="room_weapons_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="16" start="false" img="room_drones_8" />
-        <medbay power="1" room="8" start="true" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="8" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="2" start="false" />
-        <cloaking power="1" room="6" start="false" img="room_cloaking_3" />
-        <battery power="1" room="7" start="false" img="room_battery_11" />
-        <mind power="1" room="3" start="false" img="chonkudicator_room3_mind" />
-        <hacking power="1" room="5" start="false" img="room_hacking_3">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <shields power="2" room="18" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <shields power="2" room="19" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="20" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <battery power="1" room="21" start="false" img="room_battery_4" />
-    </systemList>
-    <maxCrew>16</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="4" missiles="24">
-        <weapon name="BEAM_2" />
-        <weapon name="MISSILES_1" />
-        <weapon name="BEAM_2" slot="5" />
-        <weapon name="MISSILES_1" />
-    </weaponList>
-    <droneList count="0" drones="4" />
-    <health amount="30" />
-    <maxPower amount="15" />
-    <crewCount amount="1" class="energy" room="11" />
-    <crewCount amount="1" class="energy" room="15" />
-    <crewCount amount="1" class="energy" room="18" />
-    <crewCount amount="1" class="energy" room="19" />
-    <crewCount amount="1" class="energy" room="14" />
-    <crewCount amount="1" class="energy" room="13" />
-    <aug name="ENERGY_SHIELD" />
-    <aug name="ENERGY_SHIELD" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ENERGY</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_MANTIS" layout="chonkila_monster" img="chonkila_monster">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="7" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="14" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="17" start="false" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="4" start="true" img="chonkila_monster_room4_oxygen" />
-        <shields power="2" room="16" start="true" img="room_shields">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <engines power="2" room="10" start="true" img="room_engines_9">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </engines>
-        <weapons power="2" room="13" start="true" img="room_weapons_3">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="0" start="false" img="room_drones_3" />
-        <medbay power="1" room="2" start="true" img="chonkila_monster_room2_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="2" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <cloaking power="1" room="5" start="false" img="room_cloaking_2" />
-        <battery power="1" room="3" start="false" img="room_battery_4" />
-        <mind power="1" room="12" start="false" img="chonkila_monster_room12_mind" />
-        <hacking power="1" room="15" start="false" img="chonkila_monster_room15_hacking">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <teleporter power="1" room="18" start="true" />
-        <weapons power="2" room="20" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <teleporter power="1" room="21" start="true" />
-        <medbay power="1" room="22" start="true" img="chonkila_monster_room22_medbay">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="4" missiles="32">
-        <weapon name="BOMB_1" />
-        <weapon name="LASER_BURST_1" />
-        <weapon name="XFTL_X2_LASER_BURST_1" slot="5" />
-        <weapon name="BOMB_1" />
-    </weaponList>
-    <droneList count="0" drones="4" />
-    <health amount="30" />
-    <maxPower amount="13" />
-    <crewCount amount="1" class="engi" room="7" />
-    <crewCount amount="1" class="engi" room="10" />
-    <crewCount amount="1" class="mantis" room="16" />
-    <crewCount amount="1" class="mantis" room="13" />
-    <crewCount amount="1" class="mantis" room="20" />
-    <crewCount amount="1" class="mantis" room="14" />
-    <crewCount amount="1" class="mantis" room="4" />
-    <crewCount amount="2" class="mantis" room="18" />
-    <aug name="CREW_STIMS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_MANTIS</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_SLUG" layout="man_of_chonk" img="man_of_chonk">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="2" room="1" start="true" img="room_doors_6">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <oxygen power="1" room="4" start="true" img="room_oxygen_6" />
-        <engines power="2" room="6" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="13" start="true" img="room_shields_6">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="5" start="true" img="room_weapons_6">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <medbay power="1" room="3" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="3" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <sensors power="1" room="11" start="true" img="room_sensors_6">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <drones power="2" room="14" start="false" img="room_drones_5" />
-        <teleporter power="1" room="10" start="false" />
-        <cloaking power="1" room="2" start="false" img="room_cloaking_6" />
-        <battery power="1" room="9" start="false" img="man_of_chonk_room9_battery" />
-        <mind power="1" room="0" start="true" img="room_mind_6" />
-        <hacking power="1" room="12" start="true" img="room_hacking_5">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <sensors power="1" room="15" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <mind power="1" room="16" start="true" img="room_mind_3" />
-        <hacking power="1" room="17" start="true" img="room_hacking_6">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="20" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="5" missiles="30">
-        <weapon name="BEAM_BIO" />
-        <weapon name="BOMB_BREACH_1" />
-        <weapon name="LASER_BURST_2" />
-        <weapon name="LASER_BURST_2" slot="5" />
-        <weapon name="BOMB_BREACH_1" />
-    </weaponList>
-    <droneList count="0" drones="4" />
-    <health amount="30" />
-    <maxPower amount="16" />
-    <crewCount amount="1" class="slug" room="8" />
-    <crewCount amount="1" class="slug" room="13" />
-    <crewCount amount="1" class="slug" room="5" />
-    <crewCount amount="1" class="slug" room="20" />
-    <crewCount amount="1" class="slug" room="6" />
-    <crewCount amount="1" class="slug" room="11" />
-    <aug name="SLUG_GEL" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_JELLY</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ROCK" layout="chonkwark" img="chonkwark">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_desc"/>
-    <weaponSlots>9</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="5" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="1" start="true" img="room_doors_5">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="12" start="true" img="room_sensors_4">
-            <slot>
-                <direction>left</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="0" start="true" img="room_oxygen_7" />
-        <engines power="2" room="14" start="true" img="room_engines">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="2" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="15" start="true" img="room_weapons_5">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="4" start="false" img="room_drones_7" />
-        <medbay power="1" room="16" start="true" img="room_medbay_7">
-            <slot>
-                <number>2</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="16" start="false">
-            <slot>
-                <number>2</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="17" start="false" />
-        <cloaking power="1" room="3" start="false" img="room_cloaking" />
-        <battery power="1" room="13" start="false" img="room_battery_10" />
-        <mind power="1" room="8" start="false" img="room_mind_3" />
-        <hacking power="1" room="11" start="false" img="room_hacking_4">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="18" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <weapons power="3" room="19" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <shields power="2" room="20" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="5" missiles="64">
-        <weapon name="MISSILES_2_PLAYER" />
-        <weapon name="MISSILES_HULL" />
-        <weapon name="MISSILES_2_PLAYER" slot="4" />
-        <weapon name="MISSILES_HULL" />
-        <weapon name="XFTL_X2_MISSILES_2_PLAYER" slot="7" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="40" />
-    <maxPower amount="17" />
-    <crewCount amount="1" class="rock" room="5" />
-    <crewCount amount="1" class="rock" room="2" />
-    <crewCount amount="1" class="rock" room="20" />
-    <crewCount amount="1" class="rock" room="15" />
-    <crewCount amount="1" class="rock" room="18" />
-    <crewCount amount="1" class="rock" room="19" />
-    <crewCount amount="1" class="rock" room="14" />
-    <aug name="ROCK_ARMOR" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ROCK</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_LANIUS" layout="chonkruos" img="chonkruos">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_LANIUS_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_LANIUS_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_LANIUS_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="chonkruos_room8_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="15" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="14" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <engines power="1" room="7" start="true" img="chonkruos_room7_engines">
-            <slot>
-                <direction>right</direction>
-                <number>11</number>
-            </slot>
-        </engines>
-        <shields power="2" room="5" start="true" img="room_shields_10">
-            <slot>
-                <direction>down</direction>
-                <number>3</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="9" start="true" img="room_weapons_9">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="11" start="false" img="room_drones_9" />
-        <clonebay power="1" room="0" start="true">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <medbay power="1" room="0" start="false" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <teleporter power="1" room="1" start="true" />
-        <cloaking power="1" room="6" start="false" img="room_cloaking_4" />
-        <battery power="1" room="10" start="true" img="room_battery_10" />
-        <mind power="1" room="13" start="false" img="room_mind_6" />
-        <hacking power="1" room="3" start="true" img="room_hacking_5">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <battery power="1" room="4" start="true" img="room_battery_3" />
-        <hacking power="1" room="16" start="true" img="room_hacking_6">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="17" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>11</maxSystems>
-    <weaponList count="4" missiles="6">
-        <weapon name="LASER_CHAINGUN" />
-        <weapon name="ION_STUN" />
-        <weapon name="LASER_CHAINGUN" slot="5" />
-        <weapon name="ION_STUN" />
-    </weaponList>
-    <droneList count="0" drones="18" />
-    <health amount="30" />
-    <maxPower amount="12" />
-    <crewCount amount="1" class="anaerobic" room="8" />
-    <crewCount amount="1" class="anaerobic" room="5" />
-    <crewCount amount="1" class="anaerobic" room="9" />
-    <crewCount amount="1" class="anaerobic" room="17" />
-    <crewCount amount="1" class="anaerobic" room="7" />
-    <crewCount amount="1" class="anaerobic" room="15" />
-    <crewCount amount="1" class="anaerobic" room="3" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ANAEROBIC</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_CRYSTAL" layout="chonkravais" img="chonkravais">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_CRYSTAL_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_CRYSTAL_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_CRYSTAL_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="16" start="true" img="room_doors_8">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="3" start="true" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="7" start="true" img="chonkravais_room7_oxygen" />
-        <engines power="2" room="0" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="6" start="true" img="room_shields_2">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="17" start="true" img="room_weapons_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="1" start="false" img="room_drones_7" />
-        <medbay power="1" room="13" start="true" img="room_medbay_3">
-            <slot>
-                <number>3</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="13" start="false">
-            <slot>
-                <number>3</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="15" start="false" />
-        <cloaking power="1" room="9" start="true" img="room_cloaking_2" />
-        <battery power="1" room="12" start="false" img="room_battery_3" />
-        <mind power="1" room="2" start="false" img="room_mind_10" />
-        <hacking power="1" room="14" start="false" img="room_hacking_6">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <cloaking power="1" room="20" start="true" img="room_cloaking_2" />
-        <weapons power="3" room="22" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>12</maxSystems>
-    <weaponList count="4" missiles="0">
-        <weapon name="CRYSTAL_BURST_1" />
-        <weapon name="CRYSTAL_HEAVY_1" />
-        <weapon name="XFTL_X2_CRYSTAL_BURST_1" slot="5" />
-        <weapon name="CRYSTAL_HEAVY_1" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="14" />
-    <crewCount amount="1" class="crystal" room="8" />
-    <crewCount amount="1" class="crystal" room="6" />
-    <crewCount amount="1" class="crystal" room="17" />
-    <crewCount amount="1" class="crystal" room="22" />
-    <crewCount amount="1" class="crystal" room="0" />
-    <crewCount amount="1" class="crystal" room="3" />
-    <aug name="CRYSTAL_SHARDS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_CRYSTAL</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_CHONKESTREL_2" layout="chonk_tail" img="chonk_tail">
-    <class id="xftl_ship_PLAYER_SHIP_CHONKESTREL_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_CHONKESTREL_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_CHONKESTREL_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="9" start="true" img="room_pilot_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="7" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="11" start="true" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <medbay power="1" room="0" start="true" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="0" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <oxygen power="1" room="3" start="true" img="room_oxygen_11" />
-        <shields power="2" room="2" start="true" img="room_shields_9">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <engines power="2" room="5" start="true" img="room_engines_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </engines>
-        <weapons power="4" room="10" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="13" start="false" img="room_drones_12" />
-        <teleporter power="1" room="4" start="false" />
-        <cloaking power="1" room="12" start="false" img="room_cloaking_2" />
-        <battery power="1" room="6" start="false" img="room_battery_2" />
-        <mind power="1" room="1" start="false" img="room_mind_1" />
-        <hacking power="1" room="14" start="false" img="room_hacking_4">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <shields power="2" room="16" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <engines power="2" room="17" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <weapons power="4" room="18" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <oxygen power="1" room="19" start="true" img="room_oxygen_3" />
-        <sensors power="1" room="20" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <medbay power="1" room="22" start="true" img="chonk_tail_room22_medbay">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>15</maxSystems>
-    <weaponList count="8" missiles="10">
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" slot="5" />
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" />
-    </weaponList>
-    <droneList count="0" drones="4" />
-    <health amount="30" />
-    <maxPower amount="20" />
-    <crewCount amount="1" class="human" room="9" />
-    <crewCount amount="1" class="human" room="2" />
-    <crewCount amount="1" class="human" room="16" />
-    <crewCount amount="1" class="human" room="10" />
-    <crewCount amount="1" class="human" room="18" />
-    <crewCount amount="1" class="human" room="20" />
-    <crewCount amount="1" class="energy" room="5" />
-    <crewCount amount="1" class="mantis" room="7" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_HARD_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ENGI_2" layout="chonkvortex" img="chonkvortex">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>3</droneSlots>
-    <systemList>
-        <pilot power="1" room="12" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="8" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="2" start="false" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="5" start="true" img="room_oxygen_6" />
-        <engines power="1" room="0" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="10" start="true" img="room_shields_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="1" start="true" img="room_weapons_8">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="3" room="7" start="true" img="room_drones_6" />
-        <medbay power="1" room="6" start="true" img="chonkvortex_room6_medbay">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-        <teleporter power="1" room="3" start="false" />
-        <cloaking power="1" room="11" start="false" img="room_cloaking_7" />
-        <drones power="2" room="14" start="true" img="room_drones" />
-        <drones power="2" room="15" start="true" img="room_drones" />
-        <shields power="2" room="16" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="17" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>12</maxSystems>
-    <weaponList count="3" missiles="0">
-        <weapon name="ION_2" />
-        <weapon name="LASER_HEAVY_1" />
-        <weapon name="XFTL_X2_LASER_HEAVY_1" slot="5" />
-    </weaponList>
-    <droneList count="5" drones="20">
-        <drone name="BATTLE" />
-        <drone name="REPAIR" />
-        <drone name="REPAIR" />
-        <drone name="XFTL_X2_BATTLE" />
-        <drone name="XFTL_X2_REPAIR" />
-    </droneList>
-    <health amount="30" />
-    <maxPower amount="20" />
-    <crewCount amount="1" class="engi" room="12" />
-    <crewCount amount="1" class="engi" room="0" />
-    <crewCount amount="1" class="engi" room="1" />
-    <aug name="DRONE_SPEED" />
-    <aug name="NANO_MEDBAY" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_CIRCLE_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ZOLTAN_2" layout="chonkoether" img="chonkoether">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="14" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="8" start="true" img="room_doors_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="13" start="true" img="room_sensors_4">
-            <slot>
-                <direction>left</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="12" start="true" img="room_oxygen_7" />
-        <engines power="2" room="3" start="true" img="room_engines_5">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </engines>
-        <shields power="2" room="5" start="true" img="room_shields_8">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="4" room="7" start="true" img="chonkoether_room7_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="2" start="false" img="room_drones" />
-        <medbay power="1" room="0" start="true" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="0" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="11" start="false" />
-        <cloaking power="1" room="6" start="false" img="chonkoether_room6_cloaking" />
-        <battery power="1" room="9" start="false" img="room_battery_13" />
-        <mind power="1" room="1" start="false" img="room_mind_9" />
-        <hacking power="1" room="4" start="false" img="room_hacking_5">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <shields power="2" room="15" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <shields power="2" room="16" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="17" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>16</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="5" missiles="0">
-        <weapon name="ION_1" />
-        <weapon name="ION_1" />
-        <weapon name="BEAM_LONG" />
-        <weapon name="XFTL_X2_ION_1" slot="5" />
-        <weapon name="BEAM_LONG" />
-    </weaponList>
-    <droneList count="0" drones="4" />
-    <health amount="30" />
-    <maxPower amount="17" />
-    <crewCount amount="1" class="energy" room="14" />
-    <crewCount amount="1" class="energy" room="5" />
-    <crewCount amount="1" class="energy" room="15" />
-    <crewCount amount="1" class="energy" room="16" />
-    <crewCount amount="1" class="energy" room="7" />
-    <crewCount amount="1" class="energy" room="3" />
-    <aug name="ENERGY_SHIELD" />
-    <aug name="ENERGY_SHIELD" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ENERGY_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_MANTIS_2" layout="chonkilisk" img="chonkilisk">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="chonkilisk_room8_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="15" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="1" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="16" start="true" img="room_oxygen_5" />
-        <shields power="4" room="7" start="true" img="room_shields_5">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <engines power="1" room="10" start="true" img="room_engines_4">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <weapons power="1" room="6" start="true" img="room_weapons_3">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="3" room="11" start="true" img="room_drones_6" />
-        <medbay power="1" room="3" start="true" img="room_medbay_3">
-            <slot>
-                <number>3</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="3" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="9" start="true" />
-        <cloaking power="1" room="0" start="false" img="room_cloaking_6" />
-        <battery power="1" room="2" start="false" img="room_battery_5" />
-        <mind power="1" room="5" start="false" img="room_mind_5" />
-        <hacking power="1" room="13" start="false" img="room_hacking_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <teleporter power="1" room="17" start="true" />
-        <medbay power="1" room="18" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <weapons power="2" room="21" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="22" start="true" img="room_drones" />
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>14</maxSystems>
-    <weaponList count="2" missiles="0">
-        <weapon name="LASER_BURST_1" />
-        <weapon name="LASER_BURST_1" slot="5" />
-    </weaponList>
-    <droneList count="3" drones="30">
-        <drone name="BOARDER" />
-        <drone name="DEFENSE_1" />
-        <drone name="XFTL_X2_BOARDER" />
-    </droneList>
-    <health amount="30" />
-    <maxPower amount="18" />
-    <crewCount amount="1" class="mantis" room="8" />
-    <crewCount amount="1" class="mantis" room="7" />
-    <crewCount amount="1" class="mantis" room="6" />
-    <crewCount amount="1" class="mantis" room="10" />
-    <crewCount amount="1" class="mantis" room="15" />
-    <crewCount amount="1" class="mantis" room="1" />
-    <crewCount amount="1" class="mantis" room="16" />
-    <crewCount amount="1" class="mantis" room="11" />
-    <aug name="CREW_STIMS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_MANTIS_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_SLUG_2" layout="chonkwalker" img="chonkwalker">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="11" start="true" img="chonkwalker_room11_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="2" room="19" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="0" start="true" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="15" start="true" img="room_oxygen_8" />
-        <engines power="2" room="2" start="true" img="room_engines">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="12" start="true" img="room_shields_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="13" start="true" img="room_weapons_4">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </weapons>
-        <medbay power="1" room="7" start="false" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="7" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <drones power="2" room="18" start="false" img="room_drones_10" />
-        <teleporter power="1" room="3" start="true" />
-        <cloaking power="1" room="5" start="false" img="room_cloaking" />
-        <battery power="1" room="14" start="false" img="room_battery_9" />
-        <mind power="1" room="4" start="true" img="room_mind_5" />
-        <hacking power="1" room="9" start="true" img="chonkwalker_room9_hacking">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <sensors power="1" room="21" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <mind power="1" room="22" start="true" img="room_mind_3" />
-        <hacking power="1" room="23" start="true" img="room_hacking_6">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="24" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="4" missiles="50">
-        <weapon name="BOMB_HEAL" />
-        <weapon name="MISSILES_2_PLAYER" />
-        <weapon name="MISSILES_2_PLAYER" slot="5" />
-        <weapon name="BOMB_1" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="15" />
-    <crewCount amount="1" class="slug" room="11" />
-    <crewCount amount="1" class="slug" room="12" />
-    <crewCount amount="1" class="slug" room="13" />
-    <crewCount amount="1" class="slug" room="24" />
-    <crewCount amount="1" class="slug" room="2" />
-    <crewCount amount="1" class="slug" room="0" />
-    <aug name="SLUG_GEL" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_JELLY_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ROCK_2" layout="chonkivan" img="chonkivan">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_2_desc"/>
-    <weaponSlots>9</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="room_pilot_2">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="15" start="false" img="room_doors_5">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="3" start="true" img="room_sensors_6">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="2" room="4" start="true" img="room_oxygen_6" />
-        <engines power="2" room="0" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="2" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="12" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="14" start="false" img="room_drones_9" />
-        <medbay power="1" room="1" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="1" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="10" start="false" />
-        <cloaking power="1" room="13" start="false" img="room_cloaking_2" />
-        <battery power="1" room="7" start="false" img="room_battery_2" />
-        <mind power="1" room="6" start="false" img="room_mind_8" />
-        <hacking power="1" room="11" start="false" img="room_hacking_3">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="16" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <weapons power="3" room="17" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <shields power="2" room="18" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="6" missiles="40">
-        <weapon name="LASER_HEAVY_1_SP" />
-        <weapon name="BOMB_FIRE" />
-        <weapon name="BOMB_1" />
-        <weapon name="XFTL_X2_BOMB_FIRE" slot="4" />
-        <weapon name="MISSILES_2_PLAYER" slot="7" />
-        <weapon name="XFTL_X2_BOMB_1" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="40" />
-    <maxPower amount="18" />
-    <crewCount amount="1" class="rock" room="8" />
-    <crewCount amount="1" class="rock" room="2" />
-    <crewCount amount="1" class="rock" room="18" />
-    <crewCount amount="1" class="rock" room="12" />
-    <crewCount amount="1" class="rock" room="16" />
-    <crewCount amount="1" class="rock" room="17" />
-    <crewCount amount="1" class="rock" room="0" />
-    <aug name="ROCK_ARMOR" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ROCK_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_LANIUS_2" layout="chonkrike" img="chonkrike">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_LANIUS_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_LANIUS_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_LANIUS_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="9" start="true" img="chonkrike_room9_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="16" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="0" start="false" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <engines power="1" room="8" start="true" img="chonkrike_room8_engines">
-            <slot>
-                <direction>down</direction>
-                <number>10</number>
-            </slot>
-        </engines>
-        <shields power="2" room="4" start="true" img="room_shields_3">
-            <slot>
-                <direction>left</direction>
-                <number>2</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="13" start="true" img="room_weapons_10">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="2" start="false" img="room_drones_7" />
-        <clonebay power="1" room="11" start="true">
-            <slot>
-                <number>2</number>
-            </slot>
-        </clonebay>
-        <medbay power="1" room="11" start="false" img="room_medbay_7">
-            <slot>
-                <number>2</number>
-            </slot>
-        </medbay>
-        <teleporter power="1" room="12" start="true" />
-        <cloaking power="1" room="1" start="false" img="room_cloaking_3" />
-        <mind power="1" room="17" start="true" img="room_mind_3" />
-        <battery power="1" room="15" start="true" img="room_battery_12" />
-        <hacking power="1" room="3" start="true" img="room_hacking_4">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <battery power="1" room="6" start="true" img="room_battery_3" />
-        <hacking power="1" room="18" start="true" img="room_hacking_6">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="19" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>11</maxSystems>
-    <weaponList count="2" missiles="0">
-        <weapon name="SHOTGUN_PLAYER" />
-        <weapon name="SHOTGUN_PLAYER" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="12" />
-    <crewCount amount="1" class="anaerobic" room="9" />
-    <crewCount amount="1" class="anaerobic" room="4" />
-    <crewCount amount="1" class="anaerobic" room="13" />
-    <crewCount amount="1" class="anaerobic" room="19" />
-    <crewCount amount="1" class="anaerobic" room="8" />
-    <crewCount amount="1" class="anaerobic" room="16" />
-    <crewCount amount="1" class="anaerobic" room="3" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ANAEROBIC_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_CRYSTAL_2" layout="chonkelian" img="chonkelian">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_CRYSTAL_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_CRYSTAL_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_CRYSTAL_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="15" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="14" start="true" img="room_doors_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="10" start="true" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="8" start="true" img="room_oxygen_7" />
-        <engines power="2" room="2" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="1" start="true" img="room_shields_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="4" start="true" img="room_weapons_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="13" start="false" img="room_drones_5" />
-        <medbay power="1" room="9" start="true" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="9" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="3" start="true" />
-        <cloaking power="1" room="7" start="true" img="room_cloaking" />
-        <battery power="1" room="12" start="false" img="room_battery_13" />
-        <mind power="1" room="0" start="false" img="room_mind_11" />
-        <hacking power="1" room="5" start="false" img="room_hacking_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <cloaking power="1" room="16" start="true" img="room_cloaking_2" />
-        <weapons power="3" room="18" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>12</maxSystems>
-    <weaponList count="2" missiles="0">
-        <weapon name="CRYSTAL_HEAVY_1" />
-        <weapon name="XFTL_X2_CRYSTAL_HEAVY_1" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="14" />
-    <crewCount amount="1" class="crystal" room="15" />
-    <crewCount amount="1" class="crystal" room="1" />
-    <crewCount amount="1" class="crystal" room="4" />
-    <crewCount amount="1" class="crystal" room="2" />
-    <crewCount amount="1" class="crystal" room="14" />
-    <crewCount amount="1" class="crystal" room="10" />
-    <aug name="CRYSTAL_SHARDS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_CRYSTAL_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_FED" layout="chonksprey" img="chonksprey">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_FED_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_FED_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_FED_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="4" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="8" start="true" img="chonksprey_room8_doors">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="13" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="9" start="true" img="chonksprey_room9_oxygen" />
-        <engines power="2" room="3" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="11" start="true" img="room_shields">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="15" start="true" img="chonksprey_room15_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="16" start="false" img="chonksprey_room16_drones" />
-        <medbay power="1" room="10" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="10" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="1" start="false" />
-        <artillery power="1" room="6" weapon="ARTILLERY_FED" img="room_artillery" />
-        <cloaking power="1" room="12" start="false" img="room_cloaking_8" />
-        <battery power="1" room="14" start="false" img="room_battery_3" />
-        <mind power="1" room="5" start="false" img="room_mind_7" />
-        <hacking power="1" room="2" start="false" img="room_hacking_3">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <shields power="2" room="18" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <artillery power="1" room="20" start="true" weapon="ARTILLERY_FED" img="room_artillery" />
-        <weapons power="2" room="22" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <sensors power="1" room="27" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>14</maxSystems>
-    <weaponList count="2" missiles="10">
-        <weapon name="LASER_BURST_3" />
-        <weapon name="LASER_BURST_3" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="4" />
-    <health amount="30" />
-    <maxPower amount="14" />
-    <crewCount amount="1" class="human" room="4" />
-    <crewCount amount="1" class="human" room="11" />
-    <crewCount amount="1" class="human" room="15" />
-    <crewCount amount="1" class="human" room="13" />
-    <crewCount amount="1" class="human" room="27" />
-    <crewCount amount="1" class="mantis" room="18" />
-    <crewCount amount="1" class="rock" room="22" />
-    <crewCount amount="1" class="engi" room="3" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_FED</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_FED_2" layout="chonknisos" img="chonknisos">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_FED_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_FED_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_FED_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="7" start="true" img="room_pilot_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="17" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="0" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="8" start="true" img="room_oxygen_9" />
-        <engines power="2" room="15" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="14" start="true" img="room_shields_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="4" start="true" img="room_weapons_2">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="2" start="false" img="room_drones_11" />
-        <medbay power="1" room="10" start="true" img="room_medbay_5">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="10" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="5" start="false" />
-        <artillery power="2" room="12" weapon="ARTILLERY_FED" img="room_artillery" />
-        <cloaking power="1" room="11" start="false" img="room_cloaking_9" />
-        <battery power="1" room="3" start="false" img="room_battery_8" />
-        <mind power="1" room="6" start="false" img="room_mind_7" />
-        <hacking power="1" room="13" start="false" img="room_hacking_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <shields power="2" room="19" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <artillery power="2" room="20" start="true" weapon="ARTILLERY_FED" img="room_artillery" />
-        <weapons power="2" room="23" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <sensors power="1" room="26" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>14</maxSystems>
-    <weaponList count="4" missiles="18">
-        <weapon name="LASER_BURST_2" />
-        <weapon name="MISSILES_1" />
-        <weapon name="LASER_BURST_2" slot="5" />
-        <weapon name="MISSILES_1" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="16" />
-    <crewCount amount="1" class="human" room="7" />
-    <crewCount amount="1" class="human" room="14" />
-    <crewCount amount="1" class="human" room="4" />
-    <crewCount amount="1" class="human" room="23" />
-    <crewCount amount="1" class="human" room="26" />
-    <crewCount amount="1" class="energy" room="19" />
-    <crewCount amount="1" class="slug" room="0" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_FED_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_STEALTH" layout="chonkasio" img="chonkasio">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="0" start="true" img="chonkasio_room0_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="14" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="2" room="13" start="true" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="1" start="true" img="room_oxygen_2" />
-        <engines power="4" room="12" start="true" img="chonkasio_room12_engines">
-            <slot>
-                <direction>down</direction>
-                <number>10</number>
-            </slot>
-        </engines>
-        <shields power="2" room="10" start="false" img="chonkasio_room10_shields">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="3" start="true" img="chonkasio_room3_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="11" start="false" img="chonkasio_room11_drones" />
-        <medbay power="1" room="7" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="7" start="false">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="5" start="false" />
-        <cloaking power="1" room="8" start="true" img="room_cloaking_2" />
-        <hacking power="1" room="6" start="false" img="room_hacking">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <battery power="1" room="4" start="false" img="room_battery" />
-        <mind power="1" room="9" start="false" img="chonkasio_room9_mind" />
-        <weapons power="3" room="16" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <cloaking power="1" room="17" start="true" img="room_cloaking_2" />
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>12</maxSystems>
-    <weaponList count="3" missiles="0">
-        <weapon name="BEAM_1" />
-        <weapon name="LASER_BURST_2" />
-        <weapon name="XFTL_X2_LASER_BURST_2" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="13" />
-    <crewCount amount="1" class="human" room="0" />
-    <crewCount amount="1" class="human" room="3" />
-    <crewCount amount="1" class="human" room="16" />
-    <crewCount amount="1" class="human" room="12" />
-    <crewCount amount="1" class="human" room="13" />
-    <crewCount amount="1" class="human" room="14" />
-    <aug name="SYSTEM_CASING" />
-    <aug name="ADV_SCANNERS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_STEALTH</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_STEALTH_2" layout="da_chonk_24" img="da_chonk_24">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_2_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_2_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_2_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="9" start="true" img="room_pilot_2">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="13" start="true" img="room_doors_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="2" room="6" start="true" img="room_sensors_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="4" start="true" img="room_oxygen_2" />
-        <engines power="2" room="5" start="true" img="room_engines_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </engines>
-        <shields power="2" room="2" start="false" img="room_shields_3">
-            <slot>
-                <direction>left</direction>
-                <number>2</number>
-            </slot>
-        </shields>
-        <weapons power="4" room="12" start="true" img="room_weapons_4">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="1" start="false" img="room_drones_4" />
-        <medbay power="1" room="0" start="true" img="room_medbay_2">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="0" start="false">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="14" start="false" />
-        <cloaking power="2" room="11" start="true" img="room_cloaking" />
-        <hacking power="1" room="8" start="false" img="room_hacking_3">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <battery power="1" room="3" start="false" img="room_battery_3" />
-        <mind power="1" room="10" start="false" img="room_mind_3" />
-        <cloaking power="2" room="16" start="true" img="room_cloaking_2" />
-        <weapons power="3" room="18" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <shields power="2" room="20" start="false" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="2" missiles="0">
-        <weapon name="BEAM_3" />
-        <weapon name="XFTL_X2_BEAM_1" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="15" />
-    <crewCount amount="1" class="human" room="9" />
-    <crewCount amount="1" class="human" room="12" />
-    <crewCount amount="1" class="human" room="18" />
-    <crewCount amount="1" class="human" room="6" />
-    <crewCount amount="1" class="energy" room="5" />
-    <crewCount amount="1" class="energy" room="13" />
-    <aug name="ADV_SCANNERS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_STEALTH_2</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_CHONKESTREL_3" layout="chonkswallow" img="chonkswallow">
-    <class id="xftl_ship_PLAYER_SHIP_CHONKESTREL_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_CHONKESTREL_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_CHONKESTREL_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="11" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="10" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="2" room="13" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <medbay power="1" room="9" start="false" img="room_medbay_8">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="9" start="true">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <oxygen power="1" room="7" start="true" img="room_oxygen_10" />
-        <shields power="2" room="12" start="true" img="room_shields_3">
-            <slot>
-                <direction>left</direction>
-                <number>2</number>
-            </slot>
-        </shields>
-        <engines power="2" room="5" start="true" img="room_engines">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <weapons power="2" room="2" start="true" img="chonkswallow_room2_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="6" start="false" img="room_drones_13" />
-        <teleporter power="1" room="4" start="false" />
-        <cloaking power="1" room="1" start="false" img="room_cloaking_3" />
-        <battery power="1" room="8" start="false" img="room_battery_6" />
-        <mind power="1" room="16" start="false" img="room_mind_1" />
-        <hacking power="1" room="14" start="false" img="room_hacking">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <engines power="2" room="18" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="19" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <oxygen power="1" room="21" start="true" img="room_oxygen_3" />
-        <weapons power="2" room="22" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <sensors power="1" room="24" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <medbay power="1" room="26" start="true" img="chonkswallow_room26_medbay">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>15</maxSystems>
-    <weaponList count="4" missiles="8">
-        <weapon name="LASER_BURST_2" />
-        <weapon name="ION_STUN" />
-        <weapon name="LASER_BURST_2" slot="5" />
-        <weapon name="ION_STUN" />
-    </weaponList>
-    <droneList count="0" drones="6" />
-    <health amount="30" />
-    <maxPower amount="15" />
-    <crewCount amount="1" class="human" room="11" />
-    <crewCount amount="1" class="human" room="12" />
-    <crewCount amount="1" class="human" room="19" />
-    <crewCount amount="1" class="human" room="2" />
-    <crewCount amount="1" class="human" room="22" />
-    <crewCount amount="1" class="human" room="24" />
-    <crewCount amount="1" class="anaerobic" room="5" />
-    <crewCount amount="1" class="anaerobic" room="18" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_HARD_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ENGI_3" layout="chonkagon" img="chonkagon">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ENGI_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>3</droneSlots>
-    <systemList>
-        <pilot power="1" room="14" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="16" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="13" start="true" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="0" start="true" img="room_oxygen_13" />
-        <engines power="2" room="10" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </engines>
-        <shields power="2" room="8" start="true" img="chonkagon_room8_shields">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="1" room="6" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="7" start="true" img="room_drones_9" />
-        <medbay power="1" room="11" start="false" img="room_medbay_9">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="11" start="true">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="4" start="false" />
-        <cloaking power="1" room="1" start="false" img="room_cloaking_4" />
-        <battery power="1" room="2" start="false" img="room_battery_17" />
-        <mind power="1" room="3" start="false" img="room_mind_12" />
-        <hacking power="1" room="5" start="true" img="room_hacking_5">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <drones power="2" room="17" start="true" img="room_drones" />
-        <drones power="2" room="18" start="true" img="room_drones" />
-        <weapons power="2" room="19" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="2" missiles="0">
-        <weapon name="LASER_BURST_2" />
-        <weapon name="XFTL_X2_LASER_BURST_2" slot="5" />
-    </weaponList>
-    <droneList count="4" drones="40">
-        <drone name="COMBAT_BEAM" />
-        <drone name="DEFENSE_1" />
-        <drone name="COMBAT_BEAM" />
-        <drone name="XFTL_X2_COMBAT_BEAM" />
-    </droneList>
-    <health amount="30" />
-    <maxPower amount="15" />
-    <crewCount amount="1" class="engi" room="14" />
-    <crewCount amount="1" class="engi" room="8" />
-    <crewCount amount="1" class="engi" room="6" />
-    <crewCount amount="1" class="engi" room="19" />
-    <crewCount amount="1" class="engi" room="10" />
-    <crewCount amount="1" class="anaerobic" room="5" />
-    <aug name="DEFENSE_SCRAMBLER" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_CIRCLE_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ZOLTAN_3" layout="chonkerenkov" img="chonkerenkov">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ZOLTAN_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="17" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="16" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="3" start="true" img="room_oxygen_2" />
-        <engines power="2" room="0" start="true" img="room_engines_5">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </engines>
-        <shields power="2" room="1" start="true" img="room_shields_3">
-            <slot>
-                <direction>left</direction>
-                <number>2</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="2" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="3" room="14" start="true" img="room_drones_5" />
-        <medbay power="1" room="11" start="false" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="11" start="true">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="13" start="false" />
-        <cloaking power="1" room="9" start="false" img="room_cloaking_3" />
-        <battery power="2" room="4" start="true" img="room_battery_9" />
-        <mind power="1" room="12" start="false" img="room_mind_5" />
-        <hacking power="1" room="6" start="false" img="room_hacking_7">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <shields power="2" room="18" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <shields power="2" room="19" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="20" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <battery power="1" room="21" start="true" img="room_battery_4" />
-    </systemList>
-    <maxCrew>16</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="2" missiles="4">
-        <weapon name="ION_CHARGEGUN" />
-        <weapon name="ION_CHARGEGUN" slot="5" />
-    </weaponList>
-    <droneList count="1" drones="30">
-        <drone name="COMBAT_BEAM" />
-    </droneList>
-    <health amount="30" />
-    <maxPower amount="17" />
-    <crewCount amount="1" class="energy" room="8" />
-    <crewCount amount="1" class="energy" room="1" />
-    <crewCount amount="1" class="energy" room="18" />
-    <crewCount amount="1" class="energy" room="19" />
-    <crewCount amount="1" class="energy" room="2" />
-    <crewCount amount="1" class="energy" room="20" />
-    <crewCount amount="1" class="energy" room="0" />
-    <aug name="ENERGY_SHIELD" />
-    <aug name="ENERGY_SHIELD" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ENERGY_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_FED_3" layout="chonkatidae" img="chonkatidae">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_FED_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_FED_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_FED_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="6" start="true" img="chonkatidae_room6_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="13" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="10" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="12" start="true" img="room_oxygen_2" />
-        <engines power="2" room="5" start="true" img="chonkatidae_room5_engines">
-            <slot>
-                <direction>left</direction>
-                <number>5</number>
-            </slot>
-        </engines>
-        <shields power="2" room="15" start="true" img="room_shields">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="1" room="11" start="true" img="chonkatidae_room11_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="17" start="false" img="room_drones_3" />
-        <medbay power="1" room="1" start="false" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="2" room="1" start="true">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="8" start="true" />
-        <artillery power="1" room="9" weapon="ARTILLERY_FED_C" img="chonkatidae_room9_artillery" />
-        <cloaking power="1" room="4" start="false" img="room_cloaking_3" />
-        <battery power="1" room="7" start="false" img="chonkatidae_room7_battery" />
-        <mind power="1" room="16" start="false" img="room_mind_3" />
-        <hacking power="1" room="2" start="false" img="room_hacking_9">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <artillery power="1" room="20" start="true" weapon="ARTILLERY_FED" img="room_artillery" />
-        <shields power="2" room="22" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="23" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>14</maxSystems>
-    <weaponList count="2" missiles="10">
-        <weapon name="LASER_BURST_2" />
-        <weapon name="LASER_BURST_2" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="13" />
-    <crewCount amount="1" class="human" room="6" />
-    <crewCount amount="1" class="human" room="15" />
-    <crewCount amount="1" class="human" room="11" />
-    <crewCount amount="1" class="human" room="23" />
-    <crewCount amount="1" class="human" room="10" />
-    <crewCount amount="1" class="energy" room="5" />
-    <crewCount amount="1" class="energy" room="9" />
-    <crewCount amount="1" class="mantis" room="22" />
-    <aug name="O2_MASKS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_FED_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_SLUG_3" layout="chonkolimax" img="chonkolimax">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_SLUG_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="2" room="10" start="true" img="room_doors_9">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <oxygen power="1" room="3" start="true" img="room_oxygen_2" />
-        <engines power="2" room="6" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <shields power="2" room="7" start="true" img="room_shields_7">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="9" start="true" img="room_weapons_5">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <medbay power="1" room="15" start="false" img="room_medbay_9">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="15" start="true">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <sensors power="1" room="5" start="true" img="room_sensors_3">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <drones power="2" room="13" start="false" img="room_drones_15" />
-        <teleporter power="1" room="11" start="false" />
-        <cloaking power="1" room="1" start="false" img="room_cloaking_3" />
-        <battery power="1" room="4" start="false" img="room_battery_10" />
-        <mind power="1" room="0" start="true" img="room_mind_5" />
-        <hacking power="1" room="12" start="true" img="room_hacking_8">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <sensors power="1" room="16" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <mind power="1" room="17" start="true" img="room_mind_3" />
-        <hacking power="1" room="18" start="true" img="room_hacking_6">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="19" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="2" missiles="2">
-        <weapon name="LASER_CHAINGUN" />
-        <weapon name="LASER_CHAINGUN" slot="5" />
-    </weaponList>
-    <droneList count="0" drones="15" />
-    <health amount="30" />
-    <maxPower amount="14" />
-    <crewCount amount="1" class="slug" room="8" />
-    <crewCount amount="1" class="slug" room="7" />
-    <crewCount amount="1" class="slug" room="9" />
-    <crewCount amount="1" class="slug" room="19" />
-    <crewCount amount="1" class="slug" room="6" />
-    <crewCount amount="1" class="slug" room="5" />
-    <aug name="SLUG_GEL" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_JELLY_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_MANTIS_3" layout="chonkeseus" img="chonkeseus">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_MANTIS_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="7" start="true" img="room_pilot_4">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="9" start="true" img="room_doors">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="10" start="true" img="room_sensors">
-            <slot>
-                <direction>down</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="5" start="true" img="room_oxygen_12" />
-        <shields power="2" room="6" start="true" img="room_shields_3">
-            <slot>
-                <direction>left</direction>
-                <number>2</number>
-            </slot>
-        </shields>
-        <engines power="2" room="0" start="true" img="room_engines_2">
-            <slot>
-                <direction>down</direction>
-                <number>2</number>
-            </slot>
-        </engines>
-        <weapons power="2" room="12" start="true" img="room_weapons_9">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="16" start="false" img="room_drones_11" />
-        <medbay power="1" room="3" start="false" img="chonkeseus_room3_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-        <clonebay power="2" room="3" start="true">
-            <slot>
-                <number>1</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="15" start="true" />
-        <cloaking power="1" room="13" start="false" img="chonkeseus_room13_cloaking" />
-        <battery power="1" room="11" start="false" img="room_battery_8" />
-        <mind power="1" room="8" start="false" img="room_mind_4" />
-        <hacking power="1" room="2" start="false" img="chonkeseus_room2_hacking">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <teleporter power="1" room="18" start="true" />
-        <weapons power="2" room="21" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <medbay power="1" room="22" start="true" img="room_medbay">
-            <slot>
-                <number>1</number>
-            </slot>
-        </medbay>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="4" missiles="40">
-        <weapon name="BOMB_LOCK" />
-        <weapon name="BOMB_STUN" />
-        <weapon name="BOMB_LOCK" slot="5" />
-        <weapon name="BOMB_STUN" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="30" />
-    <maxPower amount="12" />
-    <crewCount amount="1" class="engi" room="7" />
-    <crewCount amount="1" class="anaerobic" room="0" />
-    <crewCount amount="1" class="mantis" room="6" />
-    <crewCount amount="1" class="mantis" room="12" />
-    <crewCount amount="1" class="mantis" room="21" />
-    <crewCount amount="1" class="mantis" room="9" />
-    <crewCount amount="1" class="mantis" room="10" />
-    <crewCount amount="1" class="mantis" room="5" />
-    <crewCount amount="1" class="mantis" room="15" />
-    <aug name="CREW_STIMS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_MANTIS_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_ROCK_3" layout="chonktite" img="chonktite">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_ROCK_3_desc"/>
-    <weaponSlots>9</weaponSlots>
-    <droneSlots>2</droneSlots>
-    <systemList>
-        <pilot power="1" room="4" start="true" img="room_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="6" start="true" img="room_doors_8">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="10" start="true" img="room_sensors_4">
-            <slot>
-                <direction>left</direction>
-                <number>1</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="7" start="true" img="room_oxygen_13" />
-        <engines power="2" room="8" start="true" img="chonktite_room8_engines">
-            <slot>
-                <direction>down</direction>
-                <number>10</number>
-            </slot>
-        </engines>
-        <shields power="2" room="12" start="true" img="room_shields_3">
-            <slot>
-                <direction>left</direction>
-                <number>2</number>
-            </slot>
-        </shields>
-        <weapons power="3" room="0" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="11" start="false" img="room_drones_14" />
-        <medbay power="1" room="13" start="false" img="room_medbay_6">
-            <slot>
-                <number>-2</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="13" start="true">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="15" start="false" />
-        <cloaking power="1" room="2" start="false" img="room_cloaking_3" />
-        <battery power="1" room="16" start="false" img="room_battery_14" />
-        <mind power="1" room="5" start="false" img="room_mind_4" />
-        <hacking power="1" room="9" start="false" img="room_hacking_7">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <weapons power="3" room="17" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <weapons power="3" room="18" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <shields power="2" room="19" start="true" img="room_shields_4">
-            <slot>
-                <direction>left</direction>
-                <number>0</number>
-            </slot>
-        </shields>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>13</maxSystems>
-    <weaponList count="5" missiles="30">
-        <weapon name="MISSILE_CHARGEGUN" />
-        <weapon name="CRYSTAL_HEAVY_1" />
-        <weapon name="MISSILE_CHARGEGUN" slot="4" />
-        <weapon name="CRYSTAL_HEAVY_1" slot="7" />
-        <weapon name="XFTL_X2_CRYSTAL_HEAVY_1" />
-    </weaponList>
-    <droneList count="0" drones="0" />
-    <health amount="40" />
-    <maxPower amount="16" />
-    <crewCount amount="1" class="rock" room="4" />
-    <crewCount amount="1" class="rock" room="12" />
-    <crewCount amount="1" class="rock" room="19" />
-    <crewCount amount="1" class="rock" room="0" />
-    <crewCount amount="1" class="crystal" room="17" />
-    <crewCount amount="1" class="crystal" room="18" />
-    <crewCount amount="1" class="rock" room="8" />
-    <aug name="ROCK_ARMOR" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_ROCK_3</xftlVanillaShip>
-</shipBlueprint>
-<shipBlueprint name="PLAYER_SHIP_XFTL_STEALTH_3" layout="simo_chonk" img="simo_chonk">
-    <class id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_3_class"/>
-    <name id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_3_name"/>
-    <desc id="xftl_ship_PLAYER_SHIP_XFTL_STEALTH_3_desc"/>
-    <weaponSlots>8</weaponSlots>
-    <droneSlots>3</droneSlots>
-    <systemList>
-        <pilot power="1" room="8" start="true" img="simo_chonk_room8_pilot">
-            <slot>
-                <direction>right</direction>
-                <number>0</number>
-            </slot>
-        </pilot>
-        <doors power="1" room="9" start="true" img="room_doors_2">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </doors>
-        <sensors power="1" room="4" start="false" img="room_sensors_2">
-            <slot>
-                <direction>up</direction>
-                <number>0</number>
-            </slot>
-        </sensors>
-        <oxygen power="1" room="1" start="true" img="room_oxygen_2" />
-        <engines power="3" room="5" start="true" img="simo_chonk_room5_engines">
-            <slot>
-                <direction>down</direction>
-                <number>10</number>
-            </slot>
-        </engines>
-        <shields power="2" room="6" start="false" img="simo_chonk_room6_shields">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </shields>
-        <weapons power="2" room="3" start="true" img="room_weapons_5">
-            <slot>
-                <direction>right</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-        <drones power="2" room="11" start="true" img="room_drones_4" />
-        <medbay power="1" room="0" start="false" img="room_medbay_4">
-            <slot>
-                <number>0</number>
-            </slot>
-        </medbay>
-        <clonebay power="1" room="0" start="true">
-            <slot>
-                <number>0</number>
-            </slot>
-        </clonebay>
-        <teleporter power="1" room="10" start="false" />
-        <cloaking power="1" room="12" start="true" img="room_cloaking_11" />
-        <hacking power="1" room="13" start="false" img="room_hacking">
-            <slot>
-                <direction>down</direction>
-                <number>0</number>
-            </slot>
-        </hacking>
-        <battery power="1" room="2" start="false" img="room_battery_15" />
-        <mind power="1" room="7" start="false" img="room_mind_5" />
-        <cloaking power="1" room="14" start="true" img="room_cloaking_2" />
-        <weapons power="2" room="17" start="true" img="room_weapons">
-            <slot>
-                <direction>up</direction>
-                <number>1</number>
-            </slot>
-        </weapons>
-    </systemList>
-    <maxCrew>18</maxCrew>
-    <maxSystems>12</maxSystems>
-    <weaponList count="3" missiles="0">
-        <weapon name="LASER_CHARGEGUN_PLAYER" />
-        <weapon name="BEAM_1" />
-        <weapon name="LASER_CHARGEGUN_PLAYER" slot="5" />
-    </weaponList>
-    <droneList count="3" drones="30">
-        <drone name="DRONE_SHIELD_PLAYER" />
-        <drone name="ANTI_DRONE" />
-        <drone name="DRONE_SHIELD_PLAYER" />
-    </droneList>
-    <health amount="30" />
-    <maxPower amount="12" />
-    <crewCount amount="1" class="human" room="8" />
-    <crewCount amount="1" class="human" room="3" />
-    <crewCount amount="1" class="human" room="17" />
-    <crewCount amount="1" class="human" room="5" />
-    <crewCount amount="1" class="rock" room="9" />
-    <crewCount amount="1" class="slug" room="1" />
-    <aug name="ADV_SCANNERS" />
-    <maxCargo>8</maxCargo>
-    <maxAugments>6</maxAugments>
-    <shipSize>2</shipSize>
-    <opponentShips>3</opponentShips>
-    <opponentShipsAtStart>1</opponentShipsAtStart>
-    <xftlVanillaShip>PLAYER_SHIP_STEALTH_3</xftlVanillaShip>
-</shipBlueprint>
-<!-- END generated by tools/race_ships.py -->

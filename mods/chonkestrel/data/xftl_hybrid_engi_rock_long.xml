@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Made by tools/ship_variants.py from the vanilla circle_scout.xml
-    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_ENGI_ROCK, 6 rows longer at row 2.
+    (copyright (c) 2012 by Subset Games). The long version of XFTL_HYBRID_ENGI_ROCK, 4 rows longer at row 2.
 -->
 <FTL>
-<img x="-42" y="-47" w="300" h="580"/>
+<img x="-42" y="-47" w="300" h="523"/>
 <offsets>
 	<cloak x="19" y="15"/>
 </offsets>
@@ -12,8 +12,8 @@
 	<mount x="32" y="70" rotate="false" mirror="true" slide="left" gib="1"/>
 	<mount x="226" y="70" rotate="false" mirror="false" slide="right" gib="2"/>
 	<mount x="135" y="32" rotate="false" mirror="false" slide="up" gib="1"/>
-	<mount x="248" y="348" rotate="false" mirror="false" slide="right" gib="4"/>
-	<mount x="27" y="222" rotate="false" mirror="true" slide="left" gib="1"/>
+	<mount x="248" y="278" rotate="false" mirror="false" slide="right" gib="4"/>
+	<mount x="27" y="187" rotate="false" mirror="true" slide="left" gib="1"/>
 </weaponMounts>
 <explosion>
 	<gib1>
@@ -35,14 +35,14 @@
 		<direction min="190" max="260"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>0</x>
-		<y>290</y>
+		<y>261</y>
 	</gib3>
 	<gib4>
 		<velocity min="0.2" max="0.8"/>
 		<direction min="280" max="350"/>
 		<angular min="-0.6" max="0.6"/>
 		<x>150</x>
-		<y>290</y>
+		<y>261</y>
 	</gib4>
 </explosion>
 </FTL>

@@ -28,8 +28,7 @@ DATA = MOD / "data"
 # The mod's English text files, and the vanilla file each appends to
 TEXT_EVENTS = DATA / "text_events.xml.append"
 TEXT_BLUEPRINTS = DATA / "text_blueprints.xml.append"
-TEXT_ACHIEVEMENTS = DATA / "text_achievements.xml.append"
-ENGLISH_FILES = [TEXT_EVENTS, TEXT_BLUEPRINTS, TEXT_ACHIEVEMENTS,
+ENGLISH_FILES = [TEXT_EVENTS, TEXT_BLUEPRINTS,
                  DATA / "text_misc.xml.append", DATA / "text_sectorname.xml.append"]
 
 # A new English text file's header

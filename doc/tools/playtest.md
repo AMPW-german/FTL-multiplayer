@@ -113,8 +113,7 @@ With `playerTactics`, the battle driver fights as a player would:
   fire together, so the shields can't come back up between the shots.
 - **Targets:** while the target's shields are up, everything fires at its
   shields room, but the bombs (which go through shields) at its weapons;
-  once they're down, everything fires at its weapons. A twin or triple
-  weapon's copies all fire at the same room.
+  once they're down, everything fires at its weapons.
 - **Beams** fire once the target's shields are down (or straight away, if
   it has nothing else), across its weapons room.
 - **Saving supplies:** against ships with at most one layer of shields,
