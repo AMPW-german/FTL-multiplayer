@@ -1342,6 +1342,12 @@ public class InGameState extends MainGame.GameState {
             Event event = fleetEventFor(currentBeacon);
             // The fleet's Anti-Ship Battery (see Beacon.fleetBatteryTarget)
             currentBeacon.setFleetBatteryTarget(event.getAntiShipBattery());
+            // The fleet's event is the beacon's now, so its ships show in
+            // the background (as when waiting out of fuel, see PlayerShipUI).
+            if (event.getFleetBackground() != null) {
+                currentBeacon.setEvent(event);
+                currentBeacon.clearEnvironment();
+            }
             showEventDialogue(event, Random.Default.nextInt());
         }
 

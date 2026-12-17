@@ -82,6 +82,7 @@ class CoopFinalSectorTest {
             val snapshot = runtime.snapshot(1)
             assertEquals(SnapshotAntiShipBatteryTarget.PLAYER, snapshot.environment.antiShipBattery?.target)
             assertTrue(snapshot.campaignMap.beacons.single { it.index == beaconIndex }.hasAntiShipBattery)
+            assertTrue(snapshot.environment.fleetShips.isNotEmpty())
         }
     }
 

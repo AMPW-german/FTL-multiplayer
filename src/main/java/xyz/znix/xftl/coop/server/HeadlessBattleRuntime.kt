@@ -1244,7 +1244,13 @@ class HeadlessBattleRuntime(
         val beacon = game.currentBeacon
         val environment = beacon.getEnvironment(game)
         val parts = environment.parts
-        val normal = parts.firstOrNull { it.type == Beacon.EnvironmentType.NORMAL }
+        val backdrop = parts.sortedBy {
+            when (it.type) {
+                Beacon.EnvironmentType.ASTEROID -> 2
+                Beacon.EnvironmentType.SUN, Beacon.EnvironmentType.PULSAR -> 1
+                else -> 0
+            }
+        }.firstOrNull { !it.type.isNebula } ?: parts.first()
         val asteroid = parts.filterIsInstance<AsteroidEnvironment>().firstOrNull()
         val sun = parts.filterIsInstance<SunEnvironment>().firstOrNull()
         val pulsar = parts.filterIsInstance<PulsarEnvironment>().firstOrNull()
@@ -1253,10 +1259,10 @@ class HeadlessBattleRuntime(
 
         return SnapshotEnvironment(
             parts.map { SnapshotEnvironmentType.valueOf(it.type.name) },
-            normal?.visualBackgroundPath,
-            normal?.visualPlanetPath,
+            backdrop.visualBackgroundPath,
+            backdrop.visualPlanetPath,
             environment.columnBackdrop,
-            normal?.visualFleetShips().orEmpty().map {
+            backdrop.visualFleetShips().map {
                 SnapshotEnvironmentShip(it.imagePath, it.gridX, it.gridY, it.offsetX, it.offsetY)
             },
             asteroid?.let { SnapshotAsteroidEnvironment(it.coopVisualAnimationTime) },

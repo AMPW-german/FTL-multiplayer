@@ -179,6 +179,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private val asbWarning = WarningFlasher(
         game, PULSAR_WARNING, "warning_pds_locked", false, alwaysOn = true
     )
+    private var batteryIconCentreX = BATTERY_ICON_CENTRE_X
 
     // Shown for a while after arriving in one of XFTL's own nebulas, so the
     // player knows what kind of nebula it is
@@ -2169,7 +2170,10 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // under that
         val batteryWarning = battery != null && (battery.showWarning || all && battery.targetsPlayer)
         val warningShift = iconShift + if (batteryWarning) BATTERY_WARNING_HEIGHT else 0
-        fun below(point: ConstPoint) = ConstPoint(point.x, point.y + warningShift)
+        fun below(point: ConstPoint) = ConstPoint(
+            if (battery != null) batteryIconCentreX else point.x,
+            point.y + warningShift,
+        )
 
         if (sunFlare) {
             sunWarning.centre = below(SUN_WARNING)
@@ -2180,7 +2184,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             pulsarWarning.draw(g)
         }
         if (batteryWarning) {
-            asbWarning.centre = BATTERY_WARNING
+            asbWarning.centre = ConstPoint(batteryIconCentreX, BATTERY_WARNING.y)
             asbWarning.draw(g)
         }
 
@@ -2532,7 +2536,13 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
      */
     private fun drawBatteryIcon(g: Graphics, battery: AntiShipBattery): Int {
         val icon = game.getImg(if (battery.targetsPlayer) "img/warnings/danger_pds.png" else "img/warnings/danger_pds_green.png")
-        val x = BATTERY_ICON_CENTRE_X - icon.width / 2
+        // Co-op's extra buttons can reach vanilla's place for this icon.
+        val buttonsRight = buttons.maxOfOrNull { it.pos.x + it.size.x } ?: 0
+        batteryIconCentreX = maxOf(
+            BATTERY_ICON_CENTRE_X,
+            buttonsRight + BATTERY_ICON_BUTTON_GAP + icon.width / 2,
+        )
+        val x = batteryIconCentreX - icon.width / 2
         val y = BATTERY_ICON_Y
         icon.draw(x, y)
 
@@ -4163,6 +4173,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         private const val BATTERY_ICON_CENTRE_X = 825
         private const val BATTERY_ICON_Y = 4
         private const val BATTERY_ICON_GAP = 6
+        private const val BATTERY_ICON_BUTTON_GAP = 10
         private const val WARNING_TEXT_HEIGHT = 14
 
         // The Anti-Ship Battery's two-line 'target locked' warning, a little
