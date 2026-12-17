@@ -34,6 +34,13 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
     private var runningAway: Boolean = false
     private var stage: Int = 1
 
+    /** Whether the player has driven the flagship away from its current beacon. */
+    private var beaconDefended: Boolean = false
+
+    /** How many consecutive player jumps the flagship has spent attacking the federation base. */
+    var baseTurns: Int = 0
+        private set
+
     private val mapIcon = BossMapIcon(game)
 
     // These track which crewmembers have been killed
@@ -63,6 +70,7 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
     constructor(sector: Sector, game: InGameState, start: Beacon) : this(sector, game) {
         realBeacon = start
 
+        captureOccupiedBeacon()
         updateNextBeacon()
     }
 
@@ -94,7 +102,7 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
         }
 
         val event: Event = game.eventManager["BOSS_TEXT_$stage"].resolve()
-        game.shipUI.showEventDialogue(event, nextInt())
+        game.showEventDialogue(event, nextInt())
 
         return flagship
     }
@@ -102,7 +110,20 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
     override fun drawMapIcon(g: Graphics, centre: IPoint) = mapIcon.drawCircling(g, centre)
 
     override fun advanceFleet() {
+        // If the player jumps away without driving the flagship off, the
+        // beacon it was occupying falls before it moves on.
+        if (!beaconDefended)
+            game.captureBeacon(beacon)
+
         if (!jumping) {
+            if (beacon == sector.finishBeacon) {
+                baseTurns++
+                if (baseTurns >= BASE_TURNS_TO_DESTROY)
+                    game.gameOver(GameOverWindow.Outcome.LOOSE_BASE_DESTROYED)
+            } else {
+                baseTurns = 0
+            }
+
             // Jump every second turn, this turn wasn't a jump.
             // (except if the flagship doesn't want to jump, when
             //  it's at the base - this is when the next beacon is null.)
@@ -110,19 +131,40 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
             jumping = nextBeacon != null
         } else {
             realBeacon = nextBeacon!!
+            beaconDefended = false
+            captureOccupiedBeacon()
             updateNextBeacon()
 
             // Don't jump again next turn
             jumping = false
+            baseTurns = 0
 
             // If we were running away, we're allowed to go back to the base again.
             runningAway = false
         }
     }
 
+    private fun captureOccupiedBeacon() {
+        // A beacon the player is already at doesn't fall while they fight
+        // the flagship: they can protect it by driving the flagship away.
+        if (beacon == game.currentBeacon)
+            return
+        game.captureBeacon(beacon)
+    }
+
     override fun drawJumpArc(g: Graphics, from: IPoint, to: IPoint) = mapIcon.drawJumpArc(g, from, to)
 
     override fun bossShipKilled(enemy: Ship) {
+        baseTurns = 0
+        beaconDefended = true
+
+        // The federation base returns to Federation control when the
+        // flagship is forced off it.
+        if (beacon.isBase) {
+            beacon.isOvertaken = false
+            beacon.fleetBatteryTarget = null
+        }
+
         updateNextBeacon()
 
         // If we're not at the base, continue on our path there.
@@ -139,13 +181,13 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
         }
 
         if (stage == 3) {
-            game.shipUI.showGameOverScreen(GameOverWindow.Outcome.WIN)
+            game.gameOver(GameOverWindow.Outcome.WIN)
         } else {
             stage++
 
             // The event when you defeat a stage
             val event: Event = game.eventManager["BOSS_ESCAPED"].resolve()
-            game.shipUI.showEventDialogue(event, nextInt())
+            game.showEventDialogue(event, nextInt())
         }
 
         // Update the remaining living crew
@@ -214,7 +256,9 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
         SaveUtil.addAttrRef(elem, "next", refs, nextBeacon)
         SaveUtil.addAttrBool(elem, "jumping", jumping)
         SaveUtil.addAttrBool(elem, "runningAway", runningAway)
+        SaveUtil.addAttrBool(elem, "beaconDefended", beaconDefended)
         SaveUtil.addAttrInt(elem, "stage", stage)
+        SaveUtil.addAttrInt(elem, "baseTurns", baseTurns)
 
         fun saveCrew(info: LivingCrewInfo?, name: String) {
             if (info == null)
@@ -244,7 +288,9 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
         SaveUtil.getAttrRef(elem, "next", refs, Beacon::class.java) { nextBeacon = it }
         jumping = SaveUtil.getAttrBool(elem, "jumping")
         runningAway = SaveUtil.getAttrBool(elem, "runningAway")
+        beaconDefended = elem.getAttributeValue("beaconDefended")?.toBoolean() ?: false
         stage = SaveUtil.getAttrInt(elem, "stage")
+        baseTurns = SaveUtil.getOptionalAttrInt(elem, "baseTurns") ?: 0
 
         val human = game.blueprintManager["human"] as CrewBlueprint
 
@@ -272,6 +318,8 @@ class FlagshipBoss private constructor(val sector: Sector, val game: InGameState
         fun createForDeserialisation(sector: Sector, game: InGameState): FlagshipBoss {
             return FlagshipBoss(sector, game)
         }
+
+        private const val BASE_TURNS_TO_DESTROY = 3
 
         private const val LASER_WEAPON_NAME = "ARTILLERY_BOSS_1"
         private const val MISSILE_WEAPON_NAME = "ARTILLERY_BOSS_2"

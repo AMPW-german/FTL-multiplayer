@@ -68,6 +68,34 @@ class BoardersTest {
     }
 
     @Test
+    fun testBoardersPassThroughDoorsWithoutDoorControl() {
+        val noDoorsKit = InGameTest().also {
+            it.state.debugFlags.noCrewAI.set = true
+        }
+        val ship = noDoorsKit.player
+        assertTrue(ship.doorsSystem == null)
+        val pilotRoom = ship.rooms.first { it.system?.blueprint?.name == "pilot" }
+        val largeRoom = ship.rooms.first { it.width == 5 && it.height == 5 }
+        val door = pilotRoom.doors.single { it.other(pilotRoom) == largeRoom }
+        val boarder = noDoorsKit.addCrew(ship, pilotRoom, AbstractCrew.SlotType.INTRUDER, null)
+        val point = RoomPoint(pilotRoom, ConstPoint(0, 0))
+        boarder.jumpTo(point)
+        boarder.setTargetRoom(pilotRoom, point)
+
+        assertFalse(door.isLockedFor(boarder))
+
+        boarder.setTargetRoom(largeRoom)
+        var attackedDoor = false
+        repeat(15 * 20) {
+            noDoorsKit.updateSingle(0.05f)
+            attackedDoor = attackedDoor || boarder.currentAction == AbstractCrew.Action.ATTACKING_DOOR
+        }
+        assertFalse("the boarder attacked the door", attackedDoor)
+        assertFalse(door.isBroken)
+        assertSame(largeRoom, boarder.room)
+    }
+
+    @Test
     fun testDoorsShutWithTheDoorsSystemDestroyed() {
         val door = player.doors.first()
         door.open = true

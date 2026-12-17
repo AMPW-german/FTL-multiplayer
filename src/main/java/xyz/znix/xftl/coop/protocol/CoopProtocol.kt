@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 59
+const val COOP_PROTOCOL_VERSION = 61
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -36,6 +36,7 @@ private const val MAX_CAMPAIGN_CHOICES = 64
 private const val MAX_CAMPAIGN_MAP_BEACONS = 64
 private const val MAX_CAMPAIGN_MAP_SECTORS = 255
 private const val MAX_CAMPAIGN_SECTOR_LINKS = 8
+private const val MAX_CAMPAIGN_MAP_BOSSES = 4
 private const val MAX_EVENT_CHOICES = 32
 private const val MAX_EVENT_REWARDS = 128
 private const val MAX_STORE_SLOTS = 24
@@ -185,6 +186,14 @@ data class SnapshotSystem(
     val hackedActive: Boolean = false,
     val cloakTimeRemaining: Float? = null,
     val cloakAnimationTimer: Float? = null,
+)
+data class SnapshotSubSystem(
+    val id: Long,
+    val name: String,
+    val maximumPower: Int,
+    val usablePower: Int,
+    val hackedPoweredUp: Boolean = false,
+    val hackedActive: Boolean = false,
 )
 enum class SnapshotCrewAction {
     IDLE,
@@ -488,6 +497,8 @@ data class SnapshotShip(
     val jumpAnimationProgress: Float? = null,
     val jumpAnimationArriving: Boolean = false,
     val backupBatteries: List<SnapshotBackupBattery> = emptyList(),
+    val usesBossUi: Boolean = false,
+    val subsystems: List<SnapshotSubSystem> = emptyList(),
 )
 data class SeatResources(
     val seatId: Int,
@@ -560,6 +571,12 @@ data class CampaignMapSector(
     val visited: Boolean,
 )
 
+data class CampaignMapBoss(
+    val beaconIndex: Int?,
+    val nextBeaconIndex: Int?,
+    val jumping: Boolean,
+)
+
 data class CampaignMapSnapshot(
     val sectorNumber: Int,
     val sectorType: String,
@@ -571,6 +588,7 @@ data class CampaignMapSnapshot(
     val currentFleetZoneX: Int? = null,
     val sectorMap: List<CampaignMapSector> = emptyList(),
     val currentSectorIndex: Int = -1,
+    val bosses: List<CampaignMapBoss> = emptyList(),
 )
 
 data class EventCrewReward(val raceBlueprintId: String, val name: String)
@@ -1112,6 +1130,17 @@ object CoopFrameCodec {
                             out.writeBoolean(system.cloakAnimationTimer != null)
                             system.cloakAnimationTimer?.let(out::writeFloat)
                         }
+                        require(ship.subsystems.size <= MAX_SNAPSHOT_SYSTEMS)
+                        require(ship.subsystems.map { it.id }.distinct().size == ship.subsystems.size)
+                        out.writeByte(ship.subsystems.size)
+                        ship.subsystems.forEach { subsystem ->
+                            out.writeLong(subsystem.id)
+                            out.writeString(subsystem.name)
+                            out.writeInt(subsystem.maximumPower)
+                            out.writeInt(subsystem.usablePower)
+                            out.writeBoolean(subsystem.hackedPoweredUp)
+                            out.writeBoolean(subsystem.hackedActive)
+                        }
                         require(ship.backupBatteries.size <= MAX_SNAPSHOT_SYSTEMS)
                         require(ship.backupBatteries.map { it.systemId }.distinct().size == ship.backupBatteries.size)
                         out.writeByte(ship.backupBatteries.size)
@@ -1288,6 +1317,7 @@ object CoopFrameCodec {
                         }
                         out.writeFloat(ship.clonebayProgress)
                         out.writeFloat(ship.clonebayDyingProgress)
+                        out.writeBoolean(ship.usesBossUi)
                     }
                     out.writeBoolean(message.campaignMap != null)
                     message.campaignMap?.let { map ->
@@ -1351,6 +1381,16 @@ object CoopFrameCodec {
                             out.writeByte(beacon.environmentTypes.size)
                             beacon.environmentTypes.forEach { out.writeByte(it.ordinal) }
                             out.writeBoolean(beacon.chorusHeld)
+                        }
+                        require(map.bosses.size <= MAX_CAMPAIGN_MAP_BOSSES)
+                        require(map.bosses.all { boss ->
+                            listOf(boss.beaconIndex, boss.nextBeaconIndex).all { it == null || it in map.beacons.indices }
+                        })
+                        out.writeByte(map.bosses.size)
+                        map.bosses.forEach { boss ->
+                            out.writeInt(boss.beaconIndex ?: -1)
+                            out.writeInt(boss.nextBeaconIndex ?: -1)
+                            out.writeBoolean(boss.jumping)
                         }
                     }
                     out.writeEnvironment(message.environment)
@@ -1959,6 +1999,27 @@ object CoopFrameCodec {
                             hackingPulseTimeRemaining, hackedPoweredUp, hackedActive, cloakTimeRemaining, cloakAnimationTimer,
                         )
                     }
+                    val subsystemCount = input.readUnsignedByte()
+                    if (subsystemCount > MAX_SNAPSHOT_SYSTEMS)
+                        throw IOException("Too many subsystems in ship snapshot")
+                    val subsystems = List(subsystemCount) {
+                        val subsystemId = input.readLong()
+                        val name = input.readString()
+                        val maximumPower = input.readInt()
+                        val usablePower = input.readInt()
+                        if (maximumPower < 0 || usablePower < 0 || usablePower > maximumPower)
+                            throw IOException("Invalid subsystem power")
+                        SnapshotSubSystem(
+                            subsystemId,
+                            name,
+                            maximumPower,
+                            usablePower,
+                            input.readBoolean(),
+                            input.readBoolean(),
+                        )
+                    }
+                    if (subsystems.map { it.id }.distinct().size != subsystems.size)
+                        throw IOException("Duplicate subsystem")
                     val backupBatteryCount = input.readUnsignedByte()
                     if (backupBatteryCount > MAX_SNAPSHOT_SYSTEMS)
                         throw IOException("Too many backup batteries in ship snapshot")
@@ -2204,6 +2265,7 @@ object CoopFrameCodec {
                     if (!clonebayProgress.isFinite() || clonebayProgress !in 0f..1f ||
                         !clonebayDyingProgress.isFinite() || clonebayDyingProgress !in 0f..1f)
                         throw IOException("Invalid clonebay progress")
+                    val usesBossUi = input.readBoolean()
                     SnapshotShip(
                         id, blueprintId, hull, maxHull, hostile, ally, rooms, doors, systems, crew,
                         reactorPower, powerReserve, blockedReactorPower, weapons, ownerSeatId,
@@ -2229,6 +2291,8 @@ object CoopFrameCodec {
                         jumpAnimationProgress = jumpAnimationProgress,
                         jumpAnimationArriving = jumpAnimationArriving,
                         backupBatteries = backupBatteries,
+                        usesBossUi = usesBossUi,
+                        subsystems = subsystems,
                     )
                 }
                 val campaignMap = if (input.readBoolean()) {
@@ -2338,6 +2402,20 @@ object CoopFrameCodec {
                             chorusHeld,
                         )
                     }
+                    val bossCount = input.readUnsignedByte()
+                    if (bossCount > MAX_CAMPAIGN_MAP_BOSSES)
+                        throw IOException("Too many bosses in campaign map")
+                    val bosses = List(bossCount) {
+                        CampaignMapBoss(
+                            input.readInt().takeIf { it >= 0 },
+                            input.readInt().takeIf { it >= 0 },
+                            input.readBoolean(),
+                        )
+                    }
+                    if (bosses.any { boss ->
+                            listOf(boss.beaconIndex, boss.nextBeaconIndex).any { it != null && it !in beacons.indices }
+                        })
+                        throw IOException("Invalid campaign boss beacon")
                     CampaignMapSnapshot(
                         sectorNumber,
                         sectorType,
@@ -2349,6 +2427,7 @@ object CoopFrameCodec {
                         currentFleetZoneX,
                         sectorMap,
                         currentSectorIndex,
+                        bosses,
                     )
                 } else null
                 val environment = input.readEnvironment()

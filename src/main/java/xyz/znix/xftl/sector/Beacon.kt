@@ -323,11 +323,18 @@ class Beacon(
         set(value) {
             field = value
             if (value) {
+                isOvertakeTargeted = false
                 hasStore = false
                 hasQuest = false
                 hasHiddenQuest = false
             }
         }
+
+    /**
+     * Whether the Last Stand's Rebel fleet has marked this beacon to be
+     * overtaken on its next advance, shown by its flashing red outline.
+     */
+    var isOvertakeTargeted: Boolean = false
 
     private var actualEnvironment: AbstractEnvironment? = null
     private var actualBattery: AntiShipBattery? = null
@@ -444,6 +451,7 @@ class Beacon(
         SaveUtil.addTagBoolIfTrue(elem, "hasQuest", hasQuest)
         SaveUtil.addTagBoolIfTrue(elem, "hasHiddenQuest", hasHiddenQuest)
         SaveUtil.addTagBoolIfTrue(elem, "overtaken", isOvertaken)
+        SaveUtil.addTagBoolIfTrue(elem, "overtakeTargeted", isOvertakeTargeted)
         fleetBatteryTarget?.let { SaveUtil.addAttr(elem, "fleetBattery", it.name) }
 
         // Save the event by name - events are immutable and are
@@ -536,6 +544,7 @@ class Beacon(
             // (an older save's overtaken beacons are taken again as the fleet
             // advances, besides the last stand's)
             beacon.isOvertaken = SaveUtil.getOptionalTagBool(elem, "overtaken") ?: false
+            beacon.isOvertakeTargeted = SaveUtil.getOptionalTagBool(elem, "overtakeTargeted") ?: false
             beacon.fleetBatteryTarget = elem.getAttributeValue("fleetBattery")?.let { AntiShipBattery.Target.valueOf(it) }
 
             // Load environment-specific data, if we've visited this beacon.

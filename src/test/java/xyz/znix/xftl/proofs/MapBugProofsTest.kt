@@ -262,9 +262,10 @@ class MapBugProofsTest {
         current.set(kit.state, sector.startBeacon)
 
         repeat(3) {
-            val before = sector.beacons.count { it.isOvertaken }
+            val targets = sector.beacons.filter { it.isOvertakeTargeted }
+            assertEquals(2, targets.size)
             kit.state.advanceFleet()
-            assertEquals(before + 2, sector.beacons.count { it.isOvertaken })
+            assertTrue(targets.all { it.isOvertaken })
         }
     }
 

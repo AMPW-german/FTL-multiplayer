@@ -3,10 +3,14 @@ package xyz.znix.xftl.sector
 import org.intellij.lang.annotations.Language
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.znix.xftl.game.FlagshipBoss
+import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.testkit.InGameTest
 
 /**
@@ -42,6 +46,206 @@ class LastStandTest {
             val sector = kit.state.gameMap.generateSector(info, kit.state)
             assertTrue(sector.finishBeacon.gridPos.x < Sector.GRID_SIZE.x - 1)
         }
+    }
+
+    @Test
+    fun flagshipIsAtLeastTwoJumpsBehindThePlayer() {
+        val (kit, info) = lastStand(false)
+        repeat(50) {
+            val sector = kit.state.gameMap.generateSector(info, kit.state)
+            val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+            val playerPath = sector.findShortestPath(sector.startBeacon, sector.finishBeacon)!!
+            val flagshipPath = sector.findShortestPath(boss.beacon, sector.finishBeacon)!!
+            assertTrue(flagshipPath.size in 3..5)
+            assertTrue(flagshipPath.size * 2 - playerPath.size >= 2)
+        }
+    }
+
+    @Test
+    fun flagshipOvertakesBeaconsItVisits() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+
+        val start = boss.beacon
+        assertTrue(start.isOvertaken)
+
+        val next = boss.nextBeacon!!
+        assertFalse(next.isOvertaken)
+        boss.advanceFleet()
+        assertSame(start, boss.beacon)
+        assertFalse(next.isOvertaken)
+
+        boss.advanceFleet()
+        assertSame(next, boss.beacon)
+        assertTrue(next.isOvertaken)
+    }
+
+    @Test
+    fun flagshipDoesNotOvertakeABeaconThePlayerIsAlreadyAt() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        val next = boss.nextBeacon!!
+
+        kit.state.currentBeacon = next
+        boss.advanceFleet()
+        boss.advanceFleet()
+
+        assertSame(next, boss.beacon)
+        assertFalse(next.isOvertaken)
+    }
+
+    @Test
+    fun drivingTheFlagshipOffProtectsABeacon() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        val next = boss.nextBeacon!!
+
+        kit.state.currentBeacon = next
+        boss.advanceFleet()
+        boss.advanceFleet()
+        boss.bossShipKilled(kit.state.player)
+        boss.advanceFleet()
+
+        assertNotEquals(next, boss.beacon)
+        assertFalse(next.isOvertaken)
+    }
+
+    @Test
+    fun jumpingAwayWithoutDrivingTheFlagshipOffLosesTheBeacon() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        val next = boss.nextBeacon!!
+
+        kit.state.currentBeacon = next
+        boss.advanceFleet()
+        boss.advanceFleet()
+        assertFalse(next.isOvertaken)
+
+        boss.advanceFleet()
+        assertTrue(next.isOvertaken)
+    }
+
+    @Test
+    fun fleetTargetsAreTelegraphedBeforeTheyFall() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        kit.state.currentBeacon = sector.startBeacon
+
+        val firstTargets = sector.beacons.filter { it.isOvertakeTargeted }
+        assertEquals(2, firstTargets.size)
+        assertTrue(firstTargets.none { it.isOvertaken || it.isBase })
+
+        kit.state.advanceFleet()
+
+        assertTrue(firstTargets.all { it.isOvertaken && !it.isOvertakeTargeted })
+        val nextTargets = sector.beacons.filter { it.isOvertakeTargeted }
+        assertEquals(2, nextTargets.size)
+        assertTrue(nextTargets.none { it in firstTargets })
+    }
+
+    @Test
+    fun onlyTheBaseIsSafeFromRandomFleetTargets() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        val next = boss.nextBeacon!!
+        kit.state.currentBeacon = next
+
+        for (beacon in sector.beacons) {
+            if (beacon != next && !beacon.isBase)
+                beacon.isOvertaken = true
+            beacon.isOvertakeTargeted = false
+        }
+
+        kit.state.advanceFleet()
+
+        assertTrue(next.isOvertakeTargeted)
+        assertFalse(sector.finishBeacon.isOvertakeTargeted)
+    }
+
+    @Test
+    fun fleetTargetsAreSaved() {
+        val (kit, _) = lastStand(false)
+        val info = kit.state.gameMap.sectors.last().single()
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        kit.state.currentBeacon = sector.startBeacon
+        val targets = sector.beacons.filter { it.isOvertakeTargeted }.toSet()
+        assertEquals(2, targets.size)
+
+        val loaded = InGameState(null, kit.state.content, kit.state.saveGameState())
+        val loadedTargets = loaded.currentBeacon.sector.beacons.filter { it.isOvertakeTargeted }.toSet()
+        assertEquals(targets.map { it.pos }.toSet(), loadedTargets.map { it.pos }.toSet())
+    }
+
+    @Test
+    fun flagshipDestroysTheBaseAfterThreeConsecutiveTurns() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+
+        while (boss.beacon != sector.finishBeacon) {
+            boss.advanceFleet()
+            assertFalse(kit.state.isFinished)
+        }
+        assertEquals(0, boss.baseTurns)
+        assertTrue(sector.finishBeacon.isOvertaken)
+
+        boss.advanceFleet()
+        assertEquals(1, boss.baseTurns)
+        assertFalse(kit.state.isFinished)
+        boss.advanceFleet()
+        assertEquals(2, boss.baseTurns)
+        assertFalse(kit.state.isFinished)
+        boss.advanceFleet()
+        assertEquals(3, boss.baseTurns)
+        assertTrue(kit.state.isFinished)
+        assertTrue(sector.finishBeacon.isOvertaken)
+    }
+
+    @Test
+    fun defeatingAFlagshipStageResetsTheBaseCountdown() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+
+        while (boss.beacon != sector.finishBeacon)
+            boss.advanceFleet()
+        boss.advanceFleet()
+        boss.advanceFleet()
+        assertEquals(2, boss.baseTurns)
+        assertTrue(sector.finishBeacon.isOvertaken)
+
+        boss.bossShipKilled(kit.state.player)
+        assertEquals(0, boss.baseTurns)
+        assertTrue(boss.jumping)
+        assertFalse(sector.finishBeacon.isOvertaken)
+
+        boss.advanceFleet()
+        assertNotEquals(sector.finishBeacon, boss.beacon)
+        assertEquals(0, boss.baseTurns)
+        assertFalse(kit.state.isFinished)
+    }
+
+    @Test
+    fun theBaseCountdownIsSaved() {
+        val (kit, _) = lastStand(false)
+        val info = kit.state.gameMap.sectors.last().single()
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        kit.state.currentBeacon = sector.startBeacon
+
+        while (boss.beacon != sector.finishBeacon)
+            boss.advanceFleet()
+        boss.advanceFleet()
+        assertEquals(1, boss.baseTurns)
+
+        val loaded = InGameState(null, kit.state.content, kit.state.saveGameState())
+        val loadedBoss = loaded.currentBeacon.sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        assertEquals(1, loadedBoss.baseTurns)
     }
 
     @Test
@@ -100,6 +304,7 @@ class LastStandTest {
     <event name="IN_NEBULA"><environment type="nebula"/></event>
     <event name="ASTEROIDS"><environment type="asteroid"/></event>
     <event name="TEST_BOSS"/>
+    <event name="BOSS_ESCAPED"/>
     <event name="LAST_STAND_START"/>
     <event name="FEDERATION_BASE"/>
 </FTL>

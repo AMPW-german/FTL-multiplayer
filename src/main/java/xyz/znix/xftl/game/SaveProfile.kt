@@ -141,16 +141,17 @@ class SaveProfile private constructor() {
             dirty = true
         }
 
-    /** Client-local allied hull panel placement and facing. */
-    var coopFleetPlacement: String = "RIGHT"
+    /** Client-local allied hull panel placement. */
+    var coopFleetPlacement: String = "BOTTOM"
         set(value) {
             field = value
             dirty = true
         }
 
-    var coopFleetFacing: String = "RIGHT"
+    /** Client-local allied hull rotation, in clockwise quarter-turns. */
+    var coopFleetRotation: Int = 0
         set(value) {
-            field = value
+            field = Math.floorMod(value, 4)
             dirty = true
         }
 
@@ -391,7 +392,7 @@ class SaveProfile private constructor() {
         coop.setAttribute("serverAddress", coopServerAddress)
         coop.setAttribute("serverPort", coopServerPort.toString())
         coop.setAttribute("fleetPlacement", coopFleetPlacement)
-        coop.setAttribute("fleetFacing", coopFleetFacing)
+        coop.setAttribute("fleetRotation", coopFleetRotation.toString())
         coop.setAttribute("fleetPanelScale", coopFleetPanelScale.toString())
         coopReconnectGameId?.let { coop.setAttribute("reconnectGameId", it) }
         if (coopReconnectSeatId != 0)
@@ -487,8 +488,8 @@ class SaveProfile private constructor() {
             coopPingColour = coop.getAttributeValue("pingColour") ?: "FF59BF"
             coopServerAddress = coop.getAttributeValue("serverAddress") ?: "127.0.0.1"
             coopServerPort = coop.getAttributeValue("serverPort")?.toIntOrNull() ?: 3035
-            coopFleetPlacement = coop.getAttributeValue("fleetPlacement") ?: "RIGHT"
-            coopFleetFacing = coop.getAttributeValue("fleetFacing") ?: "RIGHT"
+            coopFleetPlacement = coop.getAttributeValue("fleetPlacement") ?: "BOTTOM"
+            coopFleetRotation = coop.getAttributeValue("fleetRotation")?.toIntOrNull() ?: 0
             coopFleetPanelScale = coop.getAttributeValue("fleetPanelScale")?.toFloatOrNull() ?: 1f
             coopReconnectGameId = coop.getAttributeValue("reconnectGameId")
             coopReconnectSeatId = coop.getAttributeValue("reconnectSeatId")?.toIntOrNull() ?: 0

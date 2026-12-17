@@ -525,6 +525,14 @@ class GameMap private constructor(
             eventPool.remove(store)
         }
 
+        fun validFlagshipPlacements(candidateSector: Sector, playerJumps: Int): List<Pair<Beacon, List<Beacon>>> {
+            return candidateSector.beacons.filter { it.gridPos.x in Sector.LAST_TWO_COLUMNS }.mapNotNull { beacon ->
+                val path = candidateSector.findShortestPath(beacon, candidateSector.finishBeacon) ?: return@mapNotNull null
+                val flagshipJumpLead = path.size * 2 - playerJumps
+                if (path.size in 3..5 && flagshipJumpLead >= 2) beacon to path else null
+            }
+        }
+
         // Try ten times to generate a suitable sector
         var attemptCount = 0
         var sector: Sector
@@ -542,6 +550,13 @@ class GameMap private constructor(
 
             // Otherwise try and require at least a five-beacon path
             if (path.size < 5 && attemptCount < 10) {
+                attemptCount++
+                continue
+            }
+
+            if (sector.isLastStand && sectorInfo.type.finishEventName == null &&
+                validFlagshipPlacements(sector, path.size).isEmpty()
+            ) {
                 attemptCount++
                 continue
             }
@@ -567,27 +582,16 @@ class GameMap private constructor(
         // own boss at the base, its finish event, there's no flagship: see
         // doc/game/mainframe.md.)
         if (sector.isLastStand && sectorInfo.type.finishEventName == null) {
-            attemptCount = 0
-            while (true) {
-                attemptCount++
+            val playerPath = sector.findShortestPath(sector.startBeacon, sector.finishBeacon)
+                ?: error("Last stand has no path to the federation base")
 
-                // The flagship goes on one of the two right-most columns.
-                val flagshipBeacon = sector.beacons.filter { it.gridPos.x in Sector.LAST_TWO_COLUMNS }.random()
-
-                // Make sure we have a path to the base!
-                val path = sector.findShortestPath(flagshipBeacon, sector.finishBeacon) ?: continue
-
-                // Try and pick a flagship position that gives the player
-                // enough time to get there!
-                // Note that the path length doesn't include the first beacon,
-                // so the limits here are one lower than specified in the original XFTL's doc/sector-map.
-                if (path.size !in 3..5 && attemptCount < 10)
-                    continue
-
-                sector.bosses.add(FlagshipBoss(sector, game, flagshipBeacon))
-                break
-            }
+            // The flagship goes on one of the two right-most columns.
+            // Note that the path length doesn't include the first beacon,
+            // so the limits here are one lower than specified in the original XFTL's doc/sector-map.
+            val flagshipBeacon = validFlagshipPlacements(sector, playerPath.size).random().first
+            sector.bosses.add(FlagshipBoss(sector, game, flagshipBeacon))
         }
+        game.initialiseLastStandFleetTargets(sector)
 
         return sector
     }

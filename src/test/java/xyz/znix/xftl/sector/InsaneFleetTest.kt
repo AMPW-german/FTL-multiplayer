@@ -87,9 +87,10 @@ class InsaneFleetTest {
         current.set(kit.state, sector.startBeacon)
 
         val taken = (1..4).map {
-            val before = sector.beacons.count { it.isOvertaken }
+            val targets = sector.beacons.filter { it.isOvertakeTargeted }
             kit.state.advanceFleet()
-            sector.beacons.count { it.isOvertaken } - before
+            assertTrue(targets.all { it.isOvertaken })
+            targets.size
         }
         assertEquals(listOf(3, 2, 2, 3), taken)
     }

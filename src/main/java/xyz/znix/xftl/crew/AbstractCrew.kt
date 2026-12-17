@@ -1570,6 +1570,20 @@ abstract class AbstractCrew(
         target: RoomPoint?,
         forcePosition: Boolean = false,
     ) {
+        val authoritativeAction = coopProjectionAction
+        if (authoritativeAction != null && authoritativeAction != Action.MOVING) {
+            room = authoritativeRoom
+            pixelSpaceX = x
+            pixelSpaceY = y
+            if (pathingTarget != target)
+                pathingTarget = target
+            if (target == null) {
+                nextTargetPos = null
+                waitingForPath = false
+            }
+            return
+        }
+
         if (target == null) {
             if (pathingTarget != null)
                 pathingTarget = null
@@ -1631,9 +1645,13 @@ abstract class AbstractCrew(
             updateMovement()
         }
 
-        val moving = updateMovementStep(dt)
+        val authoritativeAction = coopProjectionAction
+        val moving = if (authoritativeAction != null && authoritativeAction != Action.MOVING) {
+            false
+        } else {
+            updateMovementStep(dt)
+        }
         if (!moving) {
-            val authoritativeAction = coopProjectionAction
             currentAction = if (authoritativeAction != null) {
                 authoritativeAction
             } else {

@@ -14,6 +14,34 @@ import kotlin.random.Random
 
 class StoreSizeTest {
     @Test
+    fun multiplayerStoresHaveAtLeastOneItemPagePerPlayer() {
+        val kit = InGameTest(extraBlueprints = listOf(BLUEPRINT_XML))
+
+        for (profile in StoreProfile.entries) {
+            for (fleetSize in 2..3) {
+                val store = (0 until 100).asSequence()
+                    .map { seed ->
+                        StoreData().also {
+                            it.generateRandomContents(
+                                kit.state,
+                                Random(seed),
+                                profile,
+                                fleetSize = fleetSize,
+                            )
+                        }
+                    }
+                    .firstOrNull { StoreData.Section.AUGMENTS in it.sections }
+                    ?: error("$profile never generated an augments section")
+                assertEquals(
+                    "$profile with $fleetSize players",
+                    StoreData.ITEMS_PER_SECTION * fleetSize,
+                    store.augments.size,
+                )
+            }
+        }
+    }
+
+    @Test
     fun testSectionsAreFull() {
         val kit = InGameTest(extraBlueprints = listOf(BLUEPRINT_XML))
         var sawAugments = false

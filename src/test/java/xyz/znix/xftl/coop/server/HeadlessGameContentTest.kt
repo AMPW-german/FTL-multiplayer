@@ -38,6 +38,7 @@ import xyz.znix.xftl.game.BlueOptions
 import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.ResourceSet
 import xyz.znix.xftl.game.SilentSoundManager
+import xyz.znix.xftl.game.StoreData
 import xyz.znix.xftl.sector.Beacon
 import xyz.znix.xftl.sector.Choice
 import xyz.znix.xftl.sector.EventText
@@ -141,6 +142,7 @@ class HeadlessGameContentTest {
                 listOf(
                     CoopSeatLoadout(1, loaded.defaultPlayerShipBlueprintId),
                     CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId),
+                    CoopSeatLoadout(3, loaded.defaultPlayerShipBlueprintId),
                 ),
                 finalRun = true,
             )
@@ -149,10 +151,22 @@ class HeadlessGameContentTest {
             val sector = runtime.game.currentBeacon.sector
             val stores = sector.beacons.filter { it.hasStore }
             assertTrue("Expected at least six stores, got ${stores.size}", stores.size >= 6)
-            stores.forEach { assertNotNull(it.getStore(runtime.game, 2)) }
+            stores.forEach { store ->
+                assertTrue("Store beacon has non-store event ${store.event.debugId}", store.event.isStore)
+                val inventory = store.getStore(runtime.game, 3)!!
+                val itemCount = maxOf(
+                    inventory.systems.size,
+                    inventory.weapons.size,
+                    inventory.drones.size,
+                    inventory.augments.size,
+                    inventory.crew.size,
+                )
+                val itemPages = (itemCount + StoreData.ITEMS_PER_SECTION - 1) / StoreData.ITEMS_PER_SECTION
+                assertTrue("Store has only $itemPages item pages", itemPages >= 3)
+            }
 
             val ships = runtime.game.headlessCoopPlayerShips
-            assertEquals(2, ships.size)
+            assertEquals(3, ships.size)
             ships.forEach { ship ->
                 assertEquals(100_000, ship.scrap)
                 val weaponSlots = ship.weaponSlots ?: ship.hardpoints.size
@@ -2371,7 +2385,7 @@ class HeadlessGameContentTest {
     }
 
     @Test
-    fun pausedTargetingAndPowerControlsCommitAndBroadcastImmediately() {
+    fun pausedTargetingPowerAndDoorControlsCommitAndBroadcastImmediately() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
 
@@ -2450,6 +2464,31 @@ class HeadlessGameContentTest {
                                 snapshot.encounterId,
                                 weapon.slot.toLong(),
                                 targetResult.revision,
+                                CoopCommandKind.SET_WEAPON_AUTO_FIRE,
+                                1,
+                            ),
+                        )
+
+                        val autofireResult = guest.receiveCommandResult()
+                        assertTrue("Paused autofire order rejected: ${autofireResult.reason}", autofireResult.accepted)
+                        val autofireUpdated = guest.receiveBattleSnapshot()
+                        assertEquals(autofireResult.revision, autofireUpdated.revision)
+                        assertTrue(
+                            autofireUpdated.ships.first { it.ownerSeatId == 2 }
+                                .weapons.first { it.slot == weapon.slot }.autofire,
+                        )
+                        val hostAutofireUpdated = host.receiveBattleSnapshot()
+                        assertTrue(
+                            hostAutofireUpdated.ships.first { it.ownerSeatId == 2 }
+                                .weapons.first { it.slot == weapon.slot }.autofire,
+                        )
+
+                        guest.send(
+                            CoopMessage.Command(
+                                3,
+                                snapshot.encounterId,
+                                weapon.slot.toLong(),
+                                autofireResult.revision,
                                 CoopCommandKind.SET_WEAPON_POWER,
                                 1,
                             ),
@@ -2472,7 +2511,7 @@ class HeadlessGameContentTest {
                         val poweredSystem = guestShip.systems.first { it.selectedPower > 0 }
                         guest.send(
                             redistributionCommand(
-                                3,
+                                4,
                                 snapshot.encounterId,
                                 weaponResult.revision,
                                 guestShip,
@@ -2492,6 +2531,35 @@ class HeadlessGameContentTest {
                         val hostSystem = hostUpdated.ships.first { it.ownerSeatId == 2 }
                             .systems.first { it.id == poweredSystem.id }
                         assertEquals(poweredSystem.selectedPower - 1, hostSystem.selectedPower)
+
+                        val door = guestShip.doors.first()
+                        val doorOpen = !door.open
+                        guest.send(
+                            CoopMessage.Command(
+                                5,
+                                snapshot.encounterId,
+                                door.id,
+                                result.revision,
+                                CoopCommandKind.SET_DOOR_OPEN,
+                                if (doorOpen) 1L else 0L,
+                            ),
+                        )
+
+                        val doorResult = guest.receiveCommandResult()
+                        assertTrue("Paused door order rejected: ${doorResult.reason}", doorResult.accepted)
+                        val doorUpdated = guest.receiveBattleSnapshot()
+                        assertEquals(doorResult.revision, doorUpdated.revision)
+                        assertEquals(
+                            doorOpen,
+                            doorUpdated.ships.first { it.ownerSeatId == 2 }
+                                .doors.first { it.id == door.id }.open,
+                        )
+                        val hostDoorUpdated = host.receiveBattleSnapshot()
+                        assertEquals(
+                            doorOpen,
+                            hostDoorUpdated.ships.first { it.ownerSeatId == 2 }
+                                .doors.first { it.id == door.id }.open,
+                        )
                     }
                 }
             }

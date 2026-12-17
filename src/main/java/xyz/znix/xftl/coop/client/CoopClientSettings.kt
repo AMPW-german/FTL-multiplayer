@@ -31,14 +31,6 @@ enum class CoopFleetPlacement {
     fun next(): CoopFleetPlacement = entries[(ordinal + 1) % entries.size]
 }
 
-/** The screen-facing direction used for allied hulls. */
-enum class CoopFleetFacing {
-    LEFT,
-    RIGHT;
-
-    fun next(): CoopFleetFacing = entries[(ordinal + 1) % entries.size]
-}
-
 object CoopFeatureFlags {
     /**
      * Co-op is additive and disabled only for emergency diagnosis. The default

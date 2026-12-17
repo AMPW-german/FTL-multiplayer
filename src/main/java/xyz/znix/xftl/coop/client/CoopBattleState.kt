@@ -17,6 +17,7 @@ import xyz.znix.xftl.coop.protocol.SnapshotCloningCrew
 import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotDoor
 import xyz.znix.xftl.coop.protocol.SnapshotShip
+import xyz.znix.xftl.coop.protocol.SnapshotSubSystem
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
 import xyz.znix.xftl.coop.protocol.SnapshotWeapon
 import xyz.znix.xftl.coop.protocol.SnapshotAntiShipBatteryTarget
@@ -66,6 +67,7 @@ import xyz.znix.xftl.systems.MindControl
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.Shields
 import xyz.znix.xftl.systems.SelectedTarget
+import xyz.znix.xftl.systems.SubSystem
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import xyz.znix.xftl.weapons.IProjectile
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
@@ -310,6 +312,37 @@ internal fun syncCoopProjectionPowerState(
     // Recalculate the reserve after installing the authoritative distribution;
     // the ship snapshot then replaces it with the server's exact reserve.
     ship.updateAvailablePower()
+}
+
+internal fun syncCoopProjectionSubsystemState(
+    ship: Ship,
+    subsystemSnapshots: List<SnapshotSubSystem>,
+    roomSnapshots: List<SnapshotRoom>,
+) {
+    val systemLocalRoomIds = roomSnapshots.mapNotNull { room ->
+        room.systemId?.let { it to room.localRoomId }
+    }.toMap()
+    var systemLayoutChanged = false
+    for (systemSnapshot in subsystemSnapshots) {
+        val roomId = systemLocalRoomIds[systemSnapshot.id] ?: continue
+        val room = ship.rooms.firstOrNull { it.id == roomId } ?: continue
+        val existing = room.system
+        val system = when {
+            existing?.codename == systemSnapshot.name -> existing
+            else -> {
+                val configuration = room.systemSlots.firstOrNull { it.system.type == systemSnapshot.name } ?: continue
+                room.setSystem(configuration)
+                systemLayoutChanged = true
+                room.system
+            }
+        } as? SubSystem ?: continue
+
+        system.energyLevels = systemSnapshot.maximumPower
+        system.setCoopProjectionPowerLimit(systemSnapshot.usablePower)
+        system.setCoopProjectionHackedState(systemSnapshot.hackedPoweredUp, systemSnapshot.hackedActive)
+    }
+    if (systemLayoutChanged)
+        ship.sys.shipUI?.shipModified()
 }
 
 internal fun coopDronePowerStates(ship: Ship): Map<Int, Boolean> {
@@ -565,7 +598,7 @@ class CoopBattleState(
     private var mouseY = 0
     private var uiMouseX = 0
     private var uiMouseY = 0
-    private var alliedViewRotation = 0
+    private val alliedViewRotation: Int get() = main.profile.coopFleetRotation
     private var leaveInProgress = false
     private var quitAfterLeave = false
     private var lastStoreBeaconKey: String? = null
@@ -1171,7 +1204,6 @@ class CoopBattleState(
         val uiScale = uiScale(container)
         InterfaceScale.drawScaled(container, uiScale) {
             if (!scene.shipUI.isWindowOpen) {
-                drawTopCoopButtons(g)
                 drawAlliedPanels(g, uiContainer)
                 drawEventAndBallots(uiContainer, g)
                 drawPauseAndReconnectStatus(uiContainer, g)
@@ -1285,14 +1317,6 @@ class CoopBattleState(
         session.send(CoopMessage.SetPingColour(colourRgb))
     }
 
-    private fun drawTopCoopButtons(g: Graphics) {
-        // Next to the stock jump button (x=531): additive, compact and out of
-        // the way of the existing ship/options buttons.
-        drawButton(g, 220, 34, 44, "<", true)
-        drawButton(g, 272, 34, 44, ">", true)
-        drawButton(g, 332, 34, 90, "VIEW ${main.profile.coopFleetPlacement}", true)
-    }
-
     private data class AlliedPanel(val projection: ProjectionShip, val x: Int, val y: Int, val w: Int, val h: Int)
 
     private fun alliedPanels(container: GameContainer): List<AlliedPanel> {
@@ -1361,9 +1385,6 @@ class CoopBattleState(
         g.translate(centreX, centreY)
         g.rotate(0f, 0f, alliedViewRotation * 90f)
         g.scale(scale, scale)
-        if (CoopFleetFacing.valueOf(main.profile.coopFleetFacing) == CoopFleetFacing.LEFT) {
-            g.scale(-1f, 1f)
-        }
         g.translate(-projection.width / 2f, -projection.height / 2f)
         projection.ship.render(g, true, null)
         g.popTransform()
@@ -1658,18 +1679,6 @@ class CoopBattleState(
         }
         val uiX = uiCoordinate(x)
         val uiY = uiCoordinate(y)
-        if (hit(uiX, uiY, 220, 34, 44)) {
-            rotateAlliedViews(-1)
-            return
-        }
-        if (hit(uiX, uiY, 272, 34, 44)) {
-            rotateAlliedViews(1)
-            return
-        }
-        if (hit(uiX, uiY, 332, 34, 90)) {
-            main.profile.coopFleetPlacement = CoopFleetPlacement.valueOf(main.profile.coopFleetPlacement).next().name
-            return
-        }
         if (handleOverlayClick(button, uiX, uiY)) return
         if (handleAlliedPanelClick(uiX, uiY)) return
 
@@ -2185,10 +2194,8 @@ class CoopBattleState(
         val inverseRotation = Math.toRadians((-alliedViewRotation * 90).toDouble())
         val dx = x - centreX
         val dy = y - centreY
-        var unflippedX = dx / scale
+        val unflippedX = dx / scale
         val unflippedY = dy / scale
-        if (CoopFleetFacing.valueOf(main.profile.coopFleetFacing) == CoopFleetFacing.LEFT)
-            unflippedX = -unflippedX
         val localX = (unflippedX * cos(inverseRotation) - unflippedY * sin(inverseRotation)).toFloat() +
             projection.width / 2f
         val localY = (unflippedX * sin(inverseRotation) + unflippedY * cos(inverseRotation)).toFloat() +
@@ -2233,11 +2240,6 @@ class CoopBattleState(
         val seat = projections[focusedShipId]?.snapshot?.ownerSeatId
         val name = session.lobby?.seats?.firstOrNull { it.seatId == seat }?.playerName
         status = if (name == null) "Focused allied ship" else "Focused $name"
-    }
-
-    private fun rotateAlliedViews(direction: Int) {
-        alliedViewRotation = (alliedViewRotation + direction + 4) % 4
-        status = "Other ship views: ${alliedViewRotation * 90} deg"
     }
 
     override fun keyPressed(key: Int, c: Char) {
@@ -2391,6 +2393,7 @@ class CoopBattleState(
             ship.jumpAnimationProgress = initial.jumpAnimationProgress
             ship.jumpAnimationArriving = initial.jumpAnimationArriving
             ship.coopFleetMember = initial.ally
+            ship.coopUseBossUIOverride = initial.usesBossUi
             ship.teleporterSystems.forEach { it.allowCoopFriendlyTargets = initial.ally }
             ship.droneSystems.forEach { it.deferDroneDeployment = true }
             ship.crew.clear()
@@ -2409,6 +2412,7 @@ class CoopBattleState(
             val jumpAnimationChanged = next.jumpAnimationProgress != snapshot.jumpAnimationProgress ||
                     next.jumpAnimationArriving != snapshot.jumpAnimationArriving
             snapshot = next
+            ship.coopUseBossUIOverride = next.usesBossUi
             syncCoopProjectionAugments(ship, next.augmentBlueprintIds, next.overflowAugmentBlueprintIds)
             ship.health = next.hull.toInt()
             ship.coopObservedBySensorPower = next.sensorPower
@@ -2445,6 +2449,7 @@ class CoopBattleState(
                     door.open = doorSnapshot.open
             }
             syncCoopProjectionPowerState(ship, next.systems, next.weapons, next.rooms)
+            syncCoopProjectionSubsystemState(ship, next.subsystems, next.rooms)
             for (door in ship.doors)
                 door.updateCoopProjectionHackState()
             syncCoopProjectionEquipment(

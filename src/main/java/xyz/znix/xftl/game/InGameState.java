@@ -1189,6 +1189,17 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * The current beacon's Anti-Ship Battery, except where the flagship's
+     * there: its fight replaces the fleet's usual overtaken-beacon event.
+     */
+    @Nullable
+    public AntiShipBattery getCurrentAntiShipBattery() {
+        if (mobileBossAt(currentBeacon) != null)
+            return null;
+        return currentBeacon.getAntiShipBattery(this);
+    }
+
+    /**
      * Update the in-game state.
      * <p>
      * This is only public so that automated tests can call it - it should
@@ -1197,7 +1208,7 @@ public class InGameState extends MainGame.GameState {
     public void updateGameState(float dt) {
         updatePlayerJump(dt);
         currentBeacon.getEnvironment(this).update(dt);
-        AntiShipBattery battery = currentBeacon.getAntiShipBattery(this);
+        AntiShipBattery battery = getCurrentAntiShipBattery();
         if (battery != null)
             battery.update(dt);
 
@@ -1326,28 +1337,9 @@ public class InGameState extends MainGame.GameState {
         // (Once it's beaten, the fleet's taken its other exits, see
         // exitHoldBroken, and they're the fleet's like any other.)
         boolean bossStillHolds = bossBeacon && !isExitBossBeaten(currentBeacon.getSector());
-        if (currentBeacon.getState() == Beacon.State.OVERTAKEN && !(bossStillHolds && (!currentBeacon.getVisited() || isHeldByBoss(currentBeacon)))) {
-            // See the original XFTL's doc/sector-map for information on these events
-
-            String eventName;
-
-            if (currentBeacon.isExit()) {
-                eventName = "FLEET_EASY_BEACON";
-                if (difficulty.atLeast(Difficulty.NORMAL)) {
-                    // This is correct - use _DLC for non-easy difficulties!
-                    eventName += "_DLC";
-                }
-            } else {
-                eventName = "FLEET_EASY";
-
-                if (currentBeacon.getEnvironmentType().isNebula()) {
-                    eventName += "_NEBULA";
-                } else if (enableAdvancedEdition) {
-                    eventName += "_DLC";
-                }
-            }
-
-            Event event = eventManager.get(eventName).resolve();
+        boolean mobileBossHere = mobileBossAt(currentBeacon) != null;
+        if (currentBeacon.getState() == Beacon.State.OVERTAKEN && !mobileBossHere && !(bossStillHolds && (!currentBeacon.getVisited() || isHeldByBoss(currentBeacon)))) {
+            Event event = fleetEventFor(currentBeacon);
             // The fleet's Anti-Ship Battery (see Beacon.fleetBatteryTarget)
             currentBeacon.setFleetBatteryTarget(event.getAntiShipBattery());
             showEventDialogue(event, Random.Default.nextInt());
@@ -1368,11 +1360,56 @@ public class InGameState extends MainGame.GameState {
         // Note: the new ship is loaded by loadShipEvent, which is called by the event dialogue window.
     }
 
-    private void trySpawnBoss() {
+    // See the original XFTL's doc/sector-map for information on these events
+    private Event fleetEventFor(Beacon beacon) {
+        String eventName;
+
+        if (beacon.isExit()) {
+            eventName = "FLEET_EASY_BEACON";
+            if (difficulty.atLeast(Difficulty.NORMAL)) {
+                // This is correct - use _DLC for non-easy difficulties!
+                eventName += "_DLC";
+            }
+        } else {
+            eventName = "FLEET_EASY";
+
+            if (beacon.getEnvironmentType().isNebula()) {
+                eventName += "_NEBULA";
+            } else if (enableAdvancedEdition) {
+                eventName += "_DLC";
+            }
+        }
+
+        return eventManager.get(eventName).resolve();
+    }
+
+    void captureBeacon(Beacon beacon) {
+        if (beacon.isOvertaken())
+            return;
+        beacon.setFleetBatteryTarget(fleetEventFor(beacon).getAntiShipBattery());
+        beacon.setOvertaken(true);
+    }
+
+    private BossManager mobileBossAt(Beacon beacon) {
         // (a hunting boss's ship comes from its event, see HunterBoss)
-        BossManager boss = currentBeacon.getSector().getBosses().stream()
-                .filter(thisBoss -> !(thisBoss instanceof HunterBoss) && thisBoss.getBeacon() == currentBeacon)
+        return beacon.getSector().getBosses().stream()
+                .filter(boss -> !(boss instanceof HunterBoss) && boss.getBeacon() == beacon)
                 .findFirst().orElse(null);
+    }
+
+    /**
+     * Spawn a mobile boss that has moved onto the player's current beacon
+     * while they waited there, rather than arriving there by a jump.
+     */
+    public boolean spawnMobileBossAtCurrentBeacon() {
+        if (mobileBossAt(currentBeacon) == null)
+            return false;
+        trySpawnBoss();
+        return true;
+    }
+
+    private void trySpawnBoss() {
+        BossManager boss = mobileBossAt(currentBeacon);
 
         // No boss at this beacon?
         if (boss == null) {
@@ -2461,7 +2498,7 @@ public class InGameState extends MainGame.GameState {
                 continue;
             boolean reached = beacon.getPos().distToSq(dangerZone) <= Sector.DANGER_ZONE_RADIUS_SQUARED;
             if (reached || beacon.isExit())
-                beacon.setOvertaken(true);
+                captureBeacon(beacon);
         }
 
         if (shipUI != null) {
@@ -3881,6 +3918,20 @@ public class InGameState extends MainGame.GameState {
     // Whether this game's record has gone in the profile (see recordGame)
     private boolean gameRecorded;
 
+    /**
+     * End the game with [outcome], showing its game-over screen where there
+     * is one. Headless games (automated tests and the co-op server) only need
+     * to be marked as finished.
+     */
+    public void gameOver(GameOverWindow.Outcome outcome) {
+        gameOverShown = true;
+        if (shipUI != null) {
+            shipUI.showGameOverScreen(outcome);
+        } else {
+            markFinished();
+        }
+    }
+
     public void markFinished() {
         finished = true;
         ContinueSave.delete();
@@ -4393,7 +4444,7 @@ public class InGameState extends MainGame.GameState {
 
         // The last stand works differently, capturing two beacons per jump.
         if (sector.isLastStand()) {
-            advanceFleetLastStand(extraStep);
+            advanceFleetLastStand();
             return;
         }
 
@@ -4426,7 +4477,7 @@ public class InGameState extends MainGame.GameState {
             if (distSq > Sector.DANGER_ZONE_RADIUS_SQUARED)
                 continue;
 
-            beacon.setOvertaken(true);
+            captureBeacon(beacon);
         }
 
         // The modifier is a counter of how long we apply no or double pursuit,
@@ -4499,35 +4550,74 @@ public class InGameState extends MainGame.GameState {
      */
     public static final int EXIT_HOLD_FLEET_LEAP = 4;
 
-    private void advanceFleetLastStand(boolean extraStep) {
-        Sector sector = currentBeacon.getSector();
+    /**
+     * Mark the beacons the Last Stand's fleet will overtake on its first
+     * advance, so their warning flashes are up when the player arrives.
+     */
+    public void initialiseLastStandFleetTargets(Sector sector) {
+        if (!sector.isLastStand())
+            return;
+        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector, true));
+    }
 
-        // The fleet takes two beacons a jump, wherever they are: not the
-        // player's, the base, or where the flagship is (or is going). On
-        // insane, it takes one more on the first jump, as it starts a jump
-        // closer, and one more on each extra step (see Difficulty).
-        int taken = LAST_STAND_BEACONS_TAKEN + (extraStep ? 1 : 0);
-        if (sector.getFleetJumps() == 1)
+    private int lastStandFleetTargetCount(Sector sector, boolean firstJump) {
+        // On insane, the fleet takes one more on the first jump, as it starts
+        // a jump closer, and one more on each extra step (see Difficulty).
+        int taken = LAST_STAND_BEACONS_TAKEN;
+        if (firstJump)
             taken += difficulty.getFleetHeadStartJumps();
-        Set<Beacon> spared = new HashSet<>();
-        spared.add(currentBeacon);
-        for (BossManager boss : sector.getBosses()) {
-            spared.add(boss.getBeacon());
-            spared.add(boss.getNextBeacon());
-        }
+        if (sector.isFleetExtraStep(difficulty))
+            taken++;
+
+        int modifier = sector.getFleetAdvanceModifier();
+        if (modifier < 0)
+            return 0;
+        if (modifier > 0)
+            return taken * 2;
+        return taken;
+    }
+
+    private void chooseLastStandFleetTargets(Sector sector, int count) {
+        // The fleet takes two beacons a jump, wherever they are: the base
+        // is the only beacon safe from being picked at random.
         List<Beacon> free = new ArrayList<>();
         for (Beacon beacon : sector.getBeacons()) {
-            if (!beacon.isOvertaken() && !beacon.isBase() && !spared.contains(beacon))
+            if (!beacon.isOvertaken() && !beacon.isBase() && !beacon.isOvertakeTargeted())
                 free.add(beacon);
         }
         Collections.shuffle(free);
-        for (Beacon beacon : free.subList(0, Math.min(taken, free.size())))
-            beacon.setOvertaken(true);
+        for (Beacon beacon : free.subList(0, Math.min(count, free.size())))
+            beacon.setOvertakeTargeted(true);
+    }
+
+    private void advanceFleetLastStand() {
+        Sector sector = currentBeacon.getSector();
+
+        // The beacons marked with a flashing warning fall.
+        for (Beacon beacon : sector.getBeacons()) {
+            if (!beacon.isOvertakeTargeted())
+                continue;
+            beacon.setOvertakeTargeted(false);
+            captureBeacon(beacon);
+        }
 
         // Make the flagship jump
         for (BossManager boss : sector.getBosses()) {
             boss.advanceFleet();
         }
+
+        // Mark the beacons that will fall next time. fleetJumps has already
+        // counted this jump, so isFleetExtraStep describes the next one.
+        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector, false));
+
+        // The modifier is a counter of how long we apply no or double pursuit,
+        // so we have to bring it back towards zero.
+        int modifier = sector.getFleetAdvanceModifier();
+        if (modifier < 0)
+            modifier++;
+        if (modifier > 0)
+            modifier--;
+        sector.setFleetAdvanceModifier(modifier);
 
         // The Mainframe, at the base, mends while the player's away from it
         // (see ColossalBoss)

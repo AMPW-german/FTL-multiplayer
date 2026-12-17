@@ -83,12 +83,15 @@ class HeadlessGameContent private constructor(
         if (missingStores <= 0)
             return
 
-        val eligible = sector.beacons.filter { !it.hasStore && !it.isExit }
+        val eligible = sector.beacons.filter { it != sector.startBeacon && !it.hasStore && !it.isExit }
         val safe = eligible.filter {
             !it.isDangerous && it.event.loadShipName == null && it.event.boarderRace == null
         }
         val rest = eligible - safe.toSet()
-        (safe.shuffled() + rest.shuffled()).take(missingStores).forEach { it.hasStore = true }
+        (safe.shuffled() + rest.shuffled()).take(missingStores).forEach { beacon ->
+            beacon.event = state.eventManager["STORE"].resolve()
+            beacon.hasStore = true
+        }
     }
 
     private fun applyFinalRunLoadout(ship: Ship) {

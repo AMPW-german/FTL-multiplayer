@@ -77,6 +77,7 @@ class JumpWindow(
 
     private val playerShip = game.getImg("img/map/map_icon_ship.png")
     private val playerShipNoFuel = game.getImg("img/map/map_icon_ship_fuel.png")
+    private val coopBossMapIcon by lazy { BossMapIcon(game) }
 
     private val noFuelImage = game.getImg("img/map/map_fuel_text_nofuel.png")
     private val waitDistressFrame = game.getImg("img/map/side_wait_distress.png")
@@ -397,7 +398,11 @@ class JumpWindow(
 
             // Draw the flashing background if this beacon
             // will be overtaken after this jump.
-            val willBeOvertaken = beacon.pos.distToSq(nextFleetPos) < Sector.DANGER_ZONE_RADIUS_SQUARED
+            val willBeOvertaken = if (sector.isLastStand) {
+                beacon.isOvertakeTargeted
+            } else {
+                beacon.pos.distToSq(nextFleetPos) < Sector.DANGER_ZONE_RADIUS_SQUARED
+            }
             if (willBeOvertaken && beacon.state != Beacon.State.OVERTAKEN) {
                 val baseTimer = (System.nanoTime() - flashTimerBase) / 1000000000f
                 val flashTimer = (baseTimer + beacon.overtakeFlashAnimationOffset).rem(2)
@@ -565,6 +570,24 @@ class JumpWindow(
                 }
             }
         }
+        for (boss in map.bosses) {
+            val current = boss.beaconIndex?.let(byIndex::get) ?: continue
+            val next = boss.nextBeaconIndex?.let(byIndex::get) ?: continue
+            if (!boss.jumping) {
+                drawBeaconLine(
+                    g,
+                    Point(current.x, current.y),
+                    Point(next.x, next.y),
+                    Constants.BEACON_LINE_FLAGSHIP,
+                )
+            } else {
+                coopBossMapIcon.drawJumpArc(
+                    g,
+                    mapBase + Point(current.x, current.y),
+                    mapBase + Point(next.x, next.y),
+                )
+            }
+        }
         drawCoopFleetForecast(g, map)
 
         val ballot = coopBallot?.takeIf { it.resolvedChoiceId == null }
@@ -608,6 +631,10 @@ class JumpWindow(
             beaconImg.draw(pos)
             if (beacon.index == map.currentBeaconIndex) {
                 playerShip.draw(centre.x - 8, centre.y - 32)
+            }
+            for (boss in map.bosses) {
+                if (boss.beaconIndex == beacon.index && !boss.jumping)
+                    coopBossMapIcon.drawCircling(g, centre)
             }
             if (beacon.distressBeacon && beacon.state == CampaignBeaconState.UNVISITED &&
                 beacon.basicInfoVisible && !beacon.willBeOvertaken && !beacon.deceptive)

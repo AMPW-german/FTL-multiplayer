@@ -39,11 +39,25 @@
             <widget type="label" class="main-label" text="xftl_options_map_fleet_forecast" pLeft="83" pTop="160" id="mapFleetForecastText"/>
         </widget>
 
-        <widget type="window" w="400" h="150" pLeft="450" pTop="300" pBottom="0" id="multiplayer">
+        <widget type="window" w="400" h="220" pLeft="450" pTop="300" pBottom="0" id="multiplayer">
             <title font="HL2" text="xftl_mainmenu_multiplayer" scale="2" colour="text-dark"/>
 
-            <widget type="label" class="main-label" text="xftl_options_fleet_scale" pLeft="15" pTop="125"/>
-            <widget type="slider" id="fleetPanelScale" pLeft="150" pTop="122" pRight="15"/>
+            <widget type="label" class="main-label" text="xftl_options_multiplayer_position" pLeft="15" pTop="122" id="fleetPlacementText"/>
+            <widget type="button" pTop="122" pLeft="150" w="100" id="fleetPlacement">
+                <widget type="label" text="noloc:BOTTOM" id="fleetPlacementLabel"/>
+            </widget>
+
+            <widget type="label" class="main-label" text="xftl_options_multiplayer_rotation" pLeft="15" pTop="152" id="fleetRotationText"/>
+            <widget type="button" pTop="152" pLeft="150" w="32" id="fleetRotationDecrease">
+                <widget type="label" text="noloc:&lt;"/>
+            </widget>
+            <widget type="label" class="main-label" text="noloc:0°" pLeft="197" pTop="152" id="fleetRotationLabel"/>
+            <widget type="button" pTop="152" pLeft="228" w="32" id="fleetRotationIncrease">
+                <widget type="label" text="noloc:&gt;"/>
+            </widget>
+
+            <widget type="label" class="main-label" text="xftl_options_fleet_scale" pLeft="15" pTop="188"/>
+            <widget type="slider" id="fleetPanelScale" pLeft="150" pTop="185" pRight="15"/>
         </widget>
 
         <widget type="window" w="400" h="150" pLeft="0" pTop="300" pBottom="0" id="audio">

@@ -1593,6 +1593,8 @@ class CoopServer(
                 message.kind == CoopCommandKind.MOVE_CREW ||
                 message.kind == CoopCommandKind.SET_SYSTEM_POWER ||
                 message.kind == CoopCommandKind.SET_WEAPON_POWER ||
+                message.kind == CoopCommandKind.SET_WEAPON_AUTO_FIRE ||
+                message.kind == CoopCommandKind.SET_DOOR_OPEN ||
                 message.kind == CoopCommandKind.SET_DRONE_POWER ||
                 isShipUpgradeCommand(message.kind)
         val result = if (gameplayHeld && !immediateHeldOrder)
@@ -2025,6 +2027,8 @@ class CoopServer(
                     jumpAnimationProgress = ship.jumpAnimationProgress,
                     jumpAnimationArriving = ship.jumpAnimationArriving,
                     backupBatteries = ship.backupBatteries,
+                    usesBossUi = ship.usesBossUi,
+                    subsystems = ship.subsystems,
                 )
             },
             state.campaignMap,

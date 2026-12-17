@@ -140,8 +140,9 @@ majority then selects the route. A successful jump charges fuel to every
 surviving hull and advances the fleet together. A successful wait resets every
 surviving hull as after a jump, advances the fleet without charging fuel, and
 opens the same hazard-escape or no-fuel event as single-player waiting
-(without the distress-beacon variant). Ballots time out and reopen without a
-majority. Stock events use
+(without the distress-beacon variant), unless a mobile boss has moved onto
+the beacon, in which case its encounter opens instead. Ballots time out and
+reopen without a majority. Stock events use
 XFTL's existing event evaluation, eligibility, resource resolution, and effect
 application through a headless dialogue path. Most events remain shared:
 ship-scoped event costs and effects are copied to every co-op hull, so each

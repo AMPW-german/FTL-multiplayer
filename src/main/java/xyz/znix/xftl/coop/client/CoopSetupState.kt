@@ -120,7 +120,6 @@ class CoopSetupState(
             drawButton(g, x + 50, y + 300, 150, "CREATE FLEET", !busy)
             drawButton(g, x + 220, y + 300, 150, "JOIN BY ID", !busy)
             drawButton(g, x + 50, y + 355, 100, "BACK", true)
-            drawButton(g, x + 390, y + 355, 170, "VIEW: ${main.profile.coopFleetPlacement}/${main.profile.coopFleetFacing}", true)
             val phaseText = when {
                 activeSessionError() != null -> status
                 client?.phase == CoopClient.Phase.CONNECTING -> "Connecting / checking game version..."
@@ -164,7 +163,6 @@ class CoopSetupState(
         if (hit(uiX, uiY, bx + 50, by + 300, 150) && !busy) connect(true)
         else if (hit(uiX, uiY, bx + 220, by + 300, 150) && !busy) connect(false)
         else if (hit(uiX, uiY, bx + 50, by + 355, 100)) main.switchToMainMenu()
-        else if (hit(uiX, uiY, bx + 390, by + 355, 170)) cycleLayout()
     }
 
     private fun hit(mx: Int, my: Int, x: Int, y: Int, w: Int, h: Int = 30) = mx in x until x + w && my in y until y + h
@@ -242,13 +240,6 @@ class CoopSetupState(
         val roomId = inviteField.text.trim()
         if (roomId.isNotEmpty() && normalizeInvite(roomId) == null)
             main.profile.coopContinuationGameId = roomId
-    }
-
-    private fun cycleLayout() {
-        val placement = CoopFleetPlacement.valueOf(main.profile.coopFleetPlacement).next()
-        if (placement == CoopFleetPlacement.LEFT)
-            main.profile.coopFleetFacing = CoopFleetFacing.valueOf(main.profile.coopFleetFacing).next().name
-        main.profile.coopFleetPlacement = placement.name
     }
 
     private fun updateContinuousBackspace(input: Input, delta: Float) {

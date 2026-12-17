@@ -18,6 +18,22 @@ class SaveProfileTest {
     }
 
     @Test
+    fun fleetViewSettingsDefaultToBottomAndPersist() {
+        val profile = SaveProfile.createBlank()
+        assertEquals("BOTTOM", profile.coopFleetPlacement)
+        val blankDocument = profile.save()
+        blankDocument.rootElement.getChild("coop").removeAttribute("fleetPlacement")
+        assertEquals("BOTTOM", SaveProfile.fromDocument(blankDocument).coopFleetPlacement)
+
+        profile.coopFleetPlacement = "LEFT"
+        profile.coopFleetRotation = -1
+
+        val loaded = SaveProfile.fromDocument(profile.save())
+        assertEquals("LEFT", loaded.coopFleetPlacement)
+        assertEquals(3, loaded.coopFleetRotation)
+    }
+
+    @Test
     fun windowModePersists() {
         val profile = SaveProfile.createBlank()
         profile.displayWindowMode = WindowMode.BORDERLESS

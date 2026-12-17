@@ -13,6 +13,7 @@ import xyz.znix.xftl.coop.protocol.CampaignChoice
 import xyz.znix.xftl.coop.protocol.CampaignBeaconHazardIcon
 import xyz.znix.xftl.coop.protocol.CampaignBeaconState
 import xyz.znix.xftl.coop.protocol.CampaignMapBeacon
+import xyz.znix.xftl.coop.protocol.CampaignMapBoss
 import xyz.znix.xftl.coop.protocol.CampaignMapSector
 import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
 import xyz.znix.xftl.coop.protocol.CampaignSectorClass
@@ -44,6 +45,7 @@ import xyz.znix.xftl.coop.protocol.SnapshotProjectileVisual
 import xyz.znix.xftl.coop.protocol.SnapshotPowerSource
 import xyz.znix.xftl.coop.protocol.SnapshotPulsarEnvironment
 import xyz.znix.xftl.coop.protocol.SnapshotSunEnvironment
+import xyz.znix.xftl.coop.protocol.SnapshotSubSystem
 import xyz.znix.xftl.coop.protocol.SnapshotSystemDamage
 import xyz.znix.xftl.coop.protocol.SnapshotUpgradeUndo
 import xyz.znix.xftl.coop.protocol.StoreCrewOffer
@@ -168,6 +170,8 @@ data class BattleShipSnapshot(
     val jumpAnimationProgress: Float? = null,
     val jumpAnimationArriving: Boolean = false,
     val backupBatteries: List<SnapshotBackupBattery> = emptyList(),
+    val usesBossUi: Boolean = false,
+    val subsystems: List<SnapshotSubSystem> = emptyList(),
 )
 
 data class BattleRoomSnapshot(
@@ -1022,6 +1026,11 @@ class HeadlessBattleRuntime(
         fleet.forEach { it.resetAfterJump() }
         game.advanceFleet()
 
+        if (game.spawnMobileBossAtCurrentBeacon()) {
+            fleet.forEach { it.ftlChargeProgress = 1f }
+            return
+        }
+
         val current = game.currentBeacon
         if (!current.isOvertaken) {
             val escape = game.escapeFromHazardEvent()
@@ -1240,7 +1249,7 @@ class HeadlessBattleRuntime(
         val sun = parts.filterIsInstance<SunEnvironment>().firstOrNull()
         val pulsar = parts.filterIsInstance<PulsarEnvironment>().firstOrNull()
         val nebula = parts.filterIsInstance<NebulaEnvironment>().firstOrNull()
-        val battery = beacon.getAntiShipBattery(game)
+        val battery = game.currentAntiShipBattery
 
         return SnapshotEnvironment(
             parts.map { SnapshotEnvironmentType.valueOf(it.type.name) },
@@ -1330,6 +1339,8 @@ class HeadlessBattleRuntime(
         val neighbourVisSet = sector.beacons.filter { it.visited }.flatMap { it.neighbours }.toSet()
         val nextFleetPos = Point(sector.dangerZoneCentre)
         nextFleetPos.x += nextAdvance
+        fun bossBeaconIndex(beacon: Beacon?): Int? =
+            beacon?.let { sector.beacons.indexOf(it).takeIf { index -> index >= 0 } }
         return CampaignMapSnapshot(
             sector.sectorNumber,
             sector.type.name,
@@ -1369,8 +1380,11 @@ class HeadlessBattleRuntime(
                     deceptive = scan.deceptive,
                     shipVisible = scan.shipVisible,
                     hazardIcon = hazardIcon,
-                    willBeOvertaken = beacon.pos.distToSq(nextFleetPos) < Sector.DANGER_ZONE_RADIUS_SQUARED &&
-                            beacon.state != Beacon.State.OVERTAKEN,
+                    willBeOvertaken = if (sector.isLastStand) {
+                        beacon.isOvertakeTargeted
+                    } else {
+                        beacon.pos.distToSq(nextFleetPos) < Sector.DANGER_ZONE_RADIUS_SQUARED
+                    } && beacon.state != Beacon.State.OVERTAKEN,
                     distressBeacon = beacon.event.isDistressBeacon,
                     lastStandRepair = beacon.event.isLastStandRepair,
                     isBase = beacon.isBase,
@@ -1385,6 +1399,13 @@ class HeadlessBattleRuntime(
             currentFleetZoneX,
             sectorMap,
             sectorIndices.getValue(sector.info),
+            bosses = sector.bosses.map { boss ->
+                CampaignMapBoss(
+                    bossBeaconIndex(boss.beacon),
+                    bossBeaconIndex(boss.nextBeacon),
+                    boss.jumping,
+                )
+            },
         )
     }
 
@@ -1645,6 +1666,19 @@ class HeadlessBattleRuntime(
                 val id = entityId(system)
                 systemsById[id] = system
                 SnapshotBackupBattery(id, system.timeRemaining)
+            },
+            usesBossUi = ship.isUsingBossUI,
+            subsystems = ship.subSystems.map { system ->
+                val id = entityId(system)
+                systemsById[id] = system
+                SnapshotSubSystem(
+                    id,
+                    system.codename,
+                    system.energyLevels,
+                    system.undamagedEnergy,
+                    system.isHackedPoweredUp,
+                    system.isHackActive,
+                )
             },
         )
 

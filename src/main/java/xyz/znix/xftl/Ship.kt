@@ -114,7 +114,7 @@ class Ship(
      */
     val hullScale: Int get() = if (type.isVariant) type.shape.strength else type.shipSize
     val isPlayerShip: Boolean get() = type.isPlayerShip
-    val isUsingBossUI: Boolean get() = boss?.useBossShipUI ?: false
+    val isUsingBossUI: Boolean get() = coopUseBossUIOverride ?: (boss?.useBossShipUI ?: false)
 
     /**
      * For one of the size 3 bosses (see doc/game/bosses.md), its mechanics.
@@ -293,6 +293,7 @@ class Ship(
     var coopFleetMember = false
     var coopObservedBySensorPower: Int? = null
     var coopLifeformScanned: Boolean? = null
+    var coopUseBossUIOverride: Boolean? = null
     val isFtlCharged get() = ftlChargeProgress >= 1f
     val isFtlReady get() = coopFtlReadyOverride ?: (isFtlCharged && engineSystems.any { it.powerSelected > 0 })
 

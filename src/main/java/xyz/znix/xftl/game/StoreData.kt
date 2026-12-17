@@ -83,7 +83,10 @@ class StoreData {
         // Generate the section types: the systems one (if there is one)
         // counts towards the store's sections
         val numSections = profile.sections.random(rand)
-        val itemsPerSection = profile.itemsPerSection.random(rand) * fleetSize
+        val itemsPerSectionPerShip = profile.itemsPerSection.random(rand).let {
+            if (fleetSize > 1) maxOf(it, ITEMS_PER_SECTION) else it
+        }
+        val itemsPerSection = itemsPerSectionPerShip * fleetSize
 
         val ship = game.player
         val numSystems = ship.systems.size

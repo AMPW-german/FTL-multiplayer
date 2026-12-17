@@ -2163,7 +2163,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
         // An Anti-Ship Battery's icon, as vanilla's, between the ships at the
         // top, with what it is under the mouse: the warnings go below it
-        val battery = game.currentBeacon.getAntiShipBattery(game)
+        val battery = game.currentAntiShipBattery
         val iconShift = if (battery != null) drawBatteryIcon(g, battery) else 0
         // Its 'target locked' warning goes right under it, and the others
         // under that
@@ -2893,6 +2893,13 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         ship.resetAfterJump()
 
         game.advanceFleet()
+
+        // If the flagship's come to the player, it fights them rather than
+        // the wait bringing its usual event.
+        if (game.spawnMobileBossAtCurrentBeacon()) {
+            ship.ftlChargeProgress = 1f
+            return
+        }
 
         // Waiting in a hazard (a sun, a pulsar, asteroids or an ion storm),
         // the ship gets away from it on its impulse engines, as in vanilla:

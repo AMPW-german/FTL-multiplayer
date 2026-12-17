@@ -1060,6 +1060,21 @@ class CoopTargetingTest {
     }
 
     @Test
+    fun shipSnapshotsIncludeSubsystemPowerState() {
+        val kit = coopBattleKit()
+        val piloting = kit.player.piloting!!
+        piloting.damagedEnergyLevels = 1
+        val runtime = HeadlessBattleRuntime(kit.state)
+
+        val shipSnapshot = runtime.snapshot(1).ships.single { it.id == runtime.entityId(kit.player) }
+        val pilotSnapshot = shipSnapshot.subsystems.single { it.id == runtime.entityId(piloting) }
+
+        assertEquals("pilot", pilotSnapshot.name)
+        assertEquals(piloting.energyLevels, pilotSnapshot.maximumPower)
+        assertEquals(0, pilotSnapshot.usablePower)
+    }
+
+    @Test
     fun ownerAndReceivingCaptainCanCommandVisitingCrewButOthersCannot() {
         val kit = coopBattleKit()
         val owner = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_COOP_TEST")

@@ -1,6 +1,7 @@
 package xyz.znix.xftl.game
 
 import xyz.znix.xftl.Constants
+import xyz.znix.xftl.coop.client.CoopFleetPlacement
 import xyz.znix.xftl.coop.client.coopPingColour
 import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.coop.client.formatCoopPingHex
@@ -31,6 +32,8 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
     private val musicSlider = widgetTree.byId["music"] as Slider
     private val uiScaleSlider = widgetTree.byId["uiScale"] as Slider
     private val fleetPanelScaleSlider = widgetTree.byId["fleetPanelScale"] as? Slider
+    private val fleetPlacementLabel = widgetTree.byId["fleetPlacementLabel"] as? Label
+    private val fleetRotationLabel = widgetTree.byId["fleetRotationLabel"] as? Label
     private val textFont = game.getFont("JustinFont12Bold")
     private val playerNameField = SettingField(
         90, 42, 160, 40,
@@ -94,6 +97,8 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
         val profile = game.mainGame.profile
         addToggle("mapAllConnections", profile::mapShowAllConnections)
         addToggle("mapFleetForecast", profile::mapShowFleetForecast)
+        if (widgetTree.byId.containsKey("multiplayer"))
+            addFleetViewControls()
 
         SaveTransfer.platform?.let(::addSaveTransfer)
     }
@@ -199,6 +204,39 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
             setting.set(!setting.get())
             updateLabel()
         }
+    }
+
+    private fun addFleetViewControls() {
+        val profile = game.mainGame.profile
+        updateFleetViewLabels()
+        centreLabelOnButton("fleetPlacementText", "fleetPlacement")
+        centreLabelOnButton("fleetRotationText", "fleetRotationDecrease")
+        centreLabelOnButton("fleetRotationLabel", "fleetRotationDecrease")
+
+        widgetTree.addButtonListener("fleetPlacement") {
+            profile.coopFleetPlacement = CoopFleetPlacement.valueOf(profile.coopFleetPlacement).next().name
+            updateFleetViewLabels()
+        }
+        widgetTree.addButtonListener("fleetRotationDecrease") {
+            profile.coopFleetRotation--
+            updateFleetViewLabels()
+        }
+        widgetTree.addButtonListener("fleetRotationIncrease") {
+            profile.coopFleetRotation++
+            updateFleetViewLabels()
+        }
+    }
+
+    private fun centreLabelOnButton(labelId: String, buttonId: String) {
+        val label = widgetTree.byId.getValue(labelId)
+        val button = widgetTree.byId.getValue(buttonId)
+        label.position.y = button.position.y + (button.size.y - label.size.y) / 2
+    }
+
+    private fun updateFleetViewLabels() {
+        val profile = game.mainGame.profile
+        fleetPlacementLabel?.text = profile.coopFleetPlacement
+        fleetRotationLabel?.text = "${profile.coopFleetRotation * 90}°"
     }
 
     override fun draw(g: Graphics) {

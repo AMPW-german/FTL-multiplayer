@@ -107,6 +107,25 @@ class CoopProjectionCrewTest {
     }
 
     @Test
+    fun projectionTargetIsKeptBeforeServerMovementStarts() {
+        val kit = InGameTest()
+        val ship = kit.player
+        val source = ship.rooms[0]
+        val targetRoom = ship.rooms[1]
+        val crew = kit.addCrew(ship, source)
+        crew.isCoopProjection = true
+        crew.setCoopProjectionAnimation(coopAnimation(AbstractCrew.Action.IDLE, ""))
+
+        crew.setCoopProjectionState(
+            source, crew.shipPixelX, crew.shipPixelY, RoomPoint(targetRoom, 0, 0),
+        )
+        ship.updateCoopProjectionCrewSlots()
+
+        assertEquals(RoomPoint(targetRoom, 0, 0), crew.pathingTarget)
+        assertTrue(targetRoom.isCrewAssigned(crew))
+    }
+
+    @Test
     fun projectionCrewUsesStockPathingMovement() {
         val kit = InGameTest()
         val ship = kit.player
@@ -178,6 +197,29 @@ class CoopProjectionCrewTest {
         )
         crew.updateCoopProjection(0f)
         assertEquals("human_fire_left", crew.icon.spec.name)
+    }
+
+    @Test
+    fun projectionAttackingDoorDoesNotKeepWalkingTowardsTarget() {
+        val kit = InGameTest()
+        val ship = kit.player
+        val source = ship.rooms[0]
+        val targetRoom = ship.rooms[1]
+        val crew = kit.addCrew(ship, source)
+        crew.isCoopProjection = true
+        val startX = crew.shipPixelX
+        val startY = crew.shipPixelY
+
+        crew.setCoopProjectionAnimation(
+            coopAnimation(AbstractCrew.Action.ATTACKING_DOOR, "human_shoot_right", loop = false, revision = 7),
+        )
+        crew.setCoopProjectionState(source, startX, startY, RoomPoint(targetRoom, 0, 0))
+        repeat(10) { crew.updateCoopProjection(1f / 60f) }
+
+        assertEquals(AbstractCrew.Action.ATTACKING_DOOR, crew.currentAction)
+        assertEquals(startX, crew.shipPixelX, 0.001f)
+        assertEquals(startY, crew.shipPixelY, 0.001f)
+        assertEquals("human_shoot_right", crew.icon.spec.name)
     }
 
     @Test

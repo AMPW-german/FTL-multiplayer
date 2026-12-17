@@ -8,9 +8,11 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.Ship
+import xyz.znix.xftl.crew.AbstractCrew
 import xyz.znix.xftl.coop.protocol.SnapshotBackupBattery
 import xyz.znix.xftl.coop.protocol.SnapshotPowerSource
 import xyz.znix.xftl.coop.protocol.SnapshotRoom
+import xyz.znix.xftl.coop.protocol.SnapshotSubSystem
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
 import xyz.znix.xftl.coop.protocol.SnapshotSystemDamage
 import xyz.znix.xftl.coop.protocol.SnapshotWeapon
@@ -20,6 +22,7 @@ import xyz.znix.xftl.systems.Hacking
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.MindControl
 import xyz.znix.xftl.testkit.InGameTest
+import xyz.znix.xftl.testkit.addCrew
 
 class CoopProjectionPowerTest {
     private fun systemRoomSnapshots(ship: Ship, systemSnapshots: List<SnapshotSystem>): List<SnapshotRoom> {
@@ -411,6 +414,41 @@ class CoopProjectionPowerTest {
     }
 
     @Test
+    fun subsystemSnapshotInstallsMissingDoorControlAndPowerState() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(DOORS_BLUEPRINT),
+            playerShip = "PLAYER_SHIP_PROJECTION_DOORS",
+        )
+        val ship = kit.player
+        assertNull(ship.doorsSystem)
+
+        syncCoopProjectionSubsystemState(
+            ship,
+            listOf(SnapshotSubSystem(42, "doors", 2, 2, hackedPoweredUp = true, hackedActive = false)),
+            listOf(SnapshotRoom(1, 1, 42)),
+        )
+
+        val doors = ship.doorsSystem!!
+        assertEquals(2, doors.energyLevels)
+        assertEquals(2, doors.undamagedEnergy)
+        assertEquals(2, doors.effectivePower)
+        assertTrue(doors.isHackedPoweredUp)
+        assertFalse(doors.isHackActive)
+
+        val boarder = kit.addCrew(ship, ship.rooms[1], AbstractCrew.SlotType.INTRUDER, null)
+        assertTrue(ship.doors.first().isLockedFor(boarder))
+
+        syncCoopProjectionSubsystemState(
+            ship,
+            listOf(SnapshotSubSystem(42, "doors", 2, 0)),
+            listOf(SnapshotRoom(1, 1, 42)),
+        )
+
+        assertEquals(0, doors.undamagedEnergy)
+        assertFalse(ship.doors.first().isLockedFor(boarder))
+    }
+
+    @Test
     fun authoritativePowerLimitAndReservePreventImpossibleProjectionIncreases() {
         val kit = InGameTest(
             extraBlueprints = listOf(BLUEPRINTS),
@@ -555,6 +593,27 @@ class CoopProjectionPowerTest {
         <rarity>1</rarity>
         <stackable>true</stackable>
     </augBlueprint>
+</FTL>
+"""
+
+        private const val DOORS_BLUEPRINT = """
+<FTL>
+    <systemBlueprint name="doors">
+        <type>doors</type>
+        <startPower>2</startPower>
+        <maxPower>2</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+
+    <shipBlueprint name="PLAYER_SHIP_PROJECTION_DOORS" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="10"/>
+        <systemList>
+            <pilot power="1" max="2" room="0"/>
+            <doors power="2" max="2" room="1" start="false"/>
+        </systemList>
+    </shipBlueprint>
 </FTL>
 """
 

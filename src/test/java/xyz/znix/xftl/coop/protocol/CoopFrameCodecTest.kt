@@ -178,6 +178,10 @@ class CoopFrameCodecTest {
                             SnapshotBackupBattery(14, 12.5f),
                             SnapshotBackupBattery(15, null),
                         ),
+                        usesBossUi = true,
+                        subsystems = listOf(
+                            SnapshotSubSystem(16, "doors", 1, 1, hackedPoweredUp = true),
+                        ),
                         projectiles = listOf(
                             SnapshotProjectile(
                                 21,
@@ -282,6 +286,7 @@ class CoopFrameCodecTest {
                         CampaignMapSector(1, 1, "NEBULA", CampaignSectorClass.NEBULA, emptyList(), visited = false),
                     ),
                     currentSectorIndex = 0,
+                    bosses = listOf(CampaignMapBoss(1, 0, true)),
                 ),
                 environment = SnapshotEnvironment(
                     types = listOf(
