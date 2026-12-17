@@ -58,7 +58,7 @@ class CoopFrameCodecTest {
             CoopMessage.Command(10, 4, 23, 7, CoopCommandKind.SET_DOOR_OPEN, 1),
             CoopMessage.Command(11, 4, 0, 7, CoopCommandKind.SAVE_CREW_POSITIONS, 0),
             CoopMessage.Command(12, 4, 0, 7, CoopCommandKind.RETURN_CREW_POSITIONS, 0),
-            CoopMessage.Command(14, 4, 1, 7, CoopCommandKind.SET_DRONE_POWER, 1),
+            CoopMessage.Command(14, 4, 1, 7, CoopCommandKind.SET_DRONE_POWER, 1, droneTargetShipId = 44),
             CoopMessage.Command(18, 4, 33, 7, CoopCommandKind.UPGRADE_SYSTEM, 1),
             CoopMessage.Command(19, 4, 33, 7, CoopCommandKind.UNDO_SYSTEM_UPGRADE, 1),
             CoopMessage.Command(20, 4, 0, 7, CoopCommandKind.UPGRADE_REACTOR, 1),
@@ -71,6 +71,7 @@ class CoopFrameCodecTest {
             CoopMessage.Command(25, 4, 11, 7, CoopCommandKind.ACTIVATE_HACKING, 0),
             CoopMessage.Command(26, 4, 12, 7, CoopCommandKind.ACTIVATE_LOCKDOWN, 0),
             CoopMessage.Command(27, 4, 13, 7, CoopCommandKind.ACTIVATE_CLOAKING, 0),
+            CoopMessage.Command(28, 4, 14, 7, CoopCommandKind.ACTIVATE_BATTERY, 0),
             CoopMessage.Command(
                 15, 4, 2, 7, CoopCommandKind.TARGET_BEAM, 3,
                 beamTarget = BeamTarget(17, 23, 0.25f, 60),
@@ -165,7 +166,7 @@ class CoopFrameCodecTest {
                         reactorPower = 8,
                         powerReserve = listOf(SnapshotPowerSource("reactor", 3), SnapshotPowerSource("battery", 1)),
                         blockedReactorPower = 2,
-                        weapons = listOf(SnapshotWeapon(0, "LASER_BURST_1", true, 0.5f, 2, true, true, 0.25f)),
+                        weapons = listOf(SnapshotWeapon(0, "LASER_BURST_1", true, 0.5f, 3, 2, true, true, 0.25f)),
                         dronePower = listOf(SnapshotDronePower(0, true), SnapshotDronePower(1, false)),
                         ownerSeatId = 1,
                         ftlChargeProgress = 0.45f,
@@ -173,6 +174,10 @@ class CoopFrameCodecTest {
                         canChargeFtl = true,
                         jumpAnimationProgress = 0.35f,
                         jumpAnimationArriving = true,
+                        backupBatteries = listOf(
+                            SnapshotBackupBattery(14, 12.5f),
+                            SnapshotBackupBattery(15, null),
+                        ),
                         projectiles = listOf(
                             SnapshotProjectile(
                                 21,

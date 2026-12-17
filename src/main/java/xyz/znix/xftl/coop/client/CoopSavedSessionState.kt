@@ -8,6 +8,7 @@ import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
@@ -30,26 +31,31 @@ class CoopSavedSessionState(
     }
 
     override fun update(container: GameContainer, delta: Float) {
-        mouseX = container.input.mouseX
-        mouseY = container.input.mouseY
+        val uiScale = InterfaceScale.effectiveScale(container, main.profile.uiScale)
+        mouseX = InterfaceScale.coordinate(container.input.mouseX, uiScale)
+        mouseY = InterfaceScale.coordinate(container.input.mouseY, uiScale)
     }
 
-    override fun render(container: GameContainer, g: Graphics) {
-        g.clear(Colour.black)
-        val width = 620
-        val height = 260
-        val x = (container.width - width) / 2
-        val y = (container.height - height) / 2
-        scene.windowRenderer.render(x, y, width, height)
-        titleFont.drawStringCentred(x.toFloat(), y + 42f, width.toFloat(), title, Colour.white)
-        smallFont.drawStringCentred(x.toFloat(), y + 72f, width.toFloat(), message.take(100), Colour.lightGray)
-        if (gameId != null) {
-            smallFont.drawStringCentred(x.toFloat(), y + 105f, width.toFloat(), "ROOM / SAVE ID", Colour.lightGray)
-            font.drawStringCentred(x.toFloat(), y + 136f, width.toFloat(), gameId, Colour.white)
-            drawButton(g, x + 50, y + 185, 130, if (copied) "COPIED" else "COPY ID", true)
+    override fun render(rawContainer: GameContainer, g: Graphics) {
+        val uiScale = InterfaceScale.effectiveScale(rawContainer, main.profile.uiScale)
+        val container = InterfaceScale.container(rawContainer, uiScale)
+        InterfaceScale.drawScaled(rawContainer, uiScale) {
+            g.clear(Colour.black)
+            val width = 620
+            val height = 260
+            val x = (container.width - width) / 2
+            val y = (container.height - height) / 2
+            scene.windowRenderer.render(x, y, width, height)
+            titleFont.drawStringCentred(x.toFloat(), y + 42f, width.toFloat(), title, Colour.white)
+            smallFont.drawStringCentred(x.toFloat(), y + 72f, width.toFloat(), message.take(100), Colour.lightGray)
+            if (gameId != null) {
+                smallFont.drawStringCentred(x.toFloat(), y + 105f, width.toFloat(), "ROOM / SAVE ID", Colour.lightGray)
+                font.drawStringCentred(x.toFloat(), y + 136f, width.toFloat(), gameId, Colour.white)
+                drawButton(g, x + 50, y + 185, 130, if (copied) "COPIED" else "COPY ID", true)
+            }
+            drawButton(g, x + 245, y + 185, 130, "MAIN MENU", true)
+            drawButton(g, x + 440, y + 185, 130, "QUIT", true)
         }
-        drawButton(g, x + 245, y + 185, 130, "MAIN MENU", true)
-        drawButton(g, x + 440, y + 185, 130, "QUIT", true)
     }
 
     private fun drawButton(g: Graphics, x: Int, y: Int, w: Int, text: String, enabled: Boolean) {
@@ -61,13 +67,17 @@ class CoopSavedSessionState(
 
     override fun mousePressed(button: Int, x: Int, y: Int) {
         if (button != Input.MOUSE_LEFT_BUTTON) return
-        val bx = (main.gameContainer.width - 620) / 2
-        val by = (main.gameContainer.height - 260) / 2
-        if (gameId != null && hit(x, y, bx + 50, by + 185, 130)) {
+        val uiScale = InterfaceScale.effectiveScale(main.gameContainer, main.profile.uiScale)
+        val container = InterfaceScale.container(main.gameContainer, uiScale)
+        val uiX = InterfaceScale.coordinate(x, uiScale)
+        val uiY = InterfaceScale.coordinate(y, uiScale)
+        val bx = (container.width - 620) / 2
+        val by = (container.height - 260) / 2
+        if (gameId != null && hit(uiX, uiY, bx + 50, by + 185, 130)) {
             copyId()
-        } else if (hit(x, y, bx + 245, by + 185, 130)) {
+        } else if (hit(uiX, uiY, bx + 245, by + 185, 130)) {
             main.switchToMainMenu()
-        } else if (hit(x, y, bx + 440, by + 185, 130)) {
+        } else if (hit(uiX, uiY, bx + 440, by + 185, 130)) {
             main.quitGame()
         }
     }

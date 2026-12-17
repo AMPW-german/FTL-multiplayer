@@ -46,10 +46,9 @@ It takes about half a minute.
 
 Each is saved as `<number>-<name>.png`, in this order:
 
-1. `new-game`: the main menu's new game window, as New Game opens it, with
-   the difficulty and the crew names, over the retail menu artwork. It's
-   taken in the main menu, which the screenshots go to first (the next scene
-   starts a new game again).
+1. `new-game`: the main menu New Game is clicked from, over the retail menu
+   artwork. It's taken in the main menu, which the screenshots go to first
+   (the next scene starts a new game again).
 2. `sector-map`: the sixteen-sector map, with the second act twice as big,
    and the hazardous sectors in dark purple.
 3. `beacon-map-mirage-expanse`: the beacon map of a Mirage Expanse sector,

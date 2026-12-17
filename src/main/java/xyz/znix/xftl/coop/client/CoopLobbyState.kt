@@ -12,6 +12,7 @@ import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 import xyz.znix.xftl.game.Buttons
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
@@ -21,7 +22,7 @@ class CoopLobbyState(
     datafile: Datafile,
     private val main: MainGame,
     val session: CoopClientSession,
-) : SelectShipState(datafile, main, Difficulty.NORMAL, null) {
+) : SelectShipState(datafile, main) {
     private var lastHullSent = currentBlueprint.name
     private var transfer = false
     private var notice = ""
@@ -31,6 +32,10 @@ class CoopLobbyState(
     private val inviteFont = SILFontLoader(fontHL2).apply { scale = 2f }
 
     init {
+        startGameButton.onDifficultySelected = { difficulty ->
+            if (session.lobby?.ownerSeatId == session.seatId)
+                session.send(CoopMessage.SetDifficulty(CoopDifficulty.valueOf(difficulty.name)))
+        }
         session.lobby?.seats?.firstOrNull { it.seatId == session.seatId }?.let { seat ->
             ships.firstOrNull { it.name == seat.shipBlueprintId }?.let { selectShip(it.real) }
             lastHullSent = seat.shipBlueprintId
@@ -83,7 +88,7 @@ class CoopLobbyState(
         }
     }
 
-    override fun render(container: GameContainer, g: Graphics) {
+    override fun render(rawContainer: GameContainer, g: Graphics) {
         val lobby = session.lobby
         val local = lobby?.seats?.firstOrNull { it.seatId == session.seatId }
         startGameButton.textOverride = when {
@@ -98,10 +103,16 @@ class CoopLobbyState(
             lobby.ownerSeatId != session.seatId -> true
             else -> connectedGuests.isNotEmpty() && connectedGuests.all { it.ready }
         }
-        super.render(container, g)
-        drawLobby(container, g)
-        if (confirmingLeave)
-            drawLeaveConfirmation(container, g)
+        startGameButton.difficultyEnabled = lobby?.ownerSeatId == session.seatId
+        lobby?.let { startGameButton.selected = Difficulty.valueOf(it.difficulty.name) }
+        super.render(rawContainer, g)
+        val uiScale = InterfaceScale.effectiveScale(rawContainer, main.profile.uiScale)
+        val uiContainer = InterfaceScale.container(rawContainer, uiScale)
+        InterfaceScale.drawScaled(rawContainer, uiScale) {
+            drawLobby(uiContainer, g)
+            if (confirmingLeave)
+                drawLeaveConfirmation(uiContainer, g)
+        }
     }
 
     private fun drawLobby(container: GameContainer, g: Graphics) {
@@ -136,8 +147,6 @@ class CoopLobbyState(
             font.drawStringCentred(0f, container.height - 4f, container.width.toFloat(), notice, Colour.red)
         lobby?.let {
             val connectedGuests = it.seats.filter { seat -> seat.connected && seat.seatId != it.ownerSeatId }
-            font.drawString((container.width - 360).toFloat(), container.height - 16f,
-                "Difficulty: ${it.difficulty} (owner: F1)  revision ${it.revision}", Colour.lightGray)
             if (it.ownerSeatId == session.seatId && !startGameButton.startEnabled) {
                 val reason = when {
                     connectedGuests.isEmpty() -> "Waiting for another captain"
@@ -226,17 +235,26 @@ class CoopLobbyState(
         }
     }
 
+    private fun uiScale(): Float = InterfaceScale.effectiveScale(main.gameContainer, main.profile.uiScale)
+
+    private fun interfaceContainer(): xyz.znix.xftl.sys.GameContainer =
+        InterfaceScale.container(main.gameContainer, uiScale())
+
+    private fun uiCoordinate(value: Int): Int = InterfaceScale.coordinate(value, uiScale())
+
     override fun mouseClicked(button: Int, x: Int, y: Int, clickCount: Int) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
         if (confirmingLeave) {
             if (button != Input.MOUSE_LEFT_BUTTON)
                 return
-            val (panelX, panelY, panelWidth) = leaveConfirmationPanel(main.gameContainer)
-            if (hit(x, y, panelX + 65, panelY + 105, 100)) {
+            val (panelX, panelY, panelWidth) = leaveConfirmationPanel(interfaceContainer())
+            if (hit(uiX, uiY, panelX + 65, panelY + 105, 100)) {
                 confirmingLeave = false
                 leaveInProgress = true
                 notice = "Leaving lobby..."
                 session.send(CoopMessage.LeaveGame)
-            } else if (hit(x, y, panelX + panelWidth - 165, panelY + 105, 100)) {
+            } else if (hit(uiX, uiY, panelX + panelWidth - 165, panelY + 105, 100)) {
                 confirmingLeave = false
             }
             return
@@ -244,11 +262,11 @@ class CoopLobbyState(
         if (leaveInProgress)
             return
         val invite = session.inviteCode
-        val (panelX, panelY, panelWidth) = invitePanel(main.gameContainer)
+        val (panelX, panelY, panelWidth) = invitePanel(interfaceContainer())
         val buttonWidth = 64
         val buttonX = panelX + panelWidth - buttonWidth - 12
         if (invite != null && button == Input.MOUSE_LEFT_BUTTON &&
-            x in buttonX until buttonX + buttonWidth && y in panelY + 15 until panelY + 47
+            uiX in buttonX until buttonX + buttonWidth && uiY in panelY + 15 until panelY + 47
         ) {
             copyInvite()
             return
@@ -281,14 +299,6 @@ class CoopLobbyState(
         }
         if (confirmingLeave)
             return
-        if (key == Input.KEY_F1) {
-            val lobby = session.lobby ?: return
-            if (lobby.ownerSeatId == session.seatId) {
-                val next = CoopDifficulty.entries[(lobby.difficulty.ordinal + 1) % CoopDifficulty.entries.size]
-                session.send(CoopMessage.SetDifficulty(next))
-            }
-            return
-        }
         super.keyReleased(key, c)
     }
 }

@@ -1,10 +1,9 @@
 package xyz.znix.xftl.game
 
 /**
- * How strange the game's events get, picked in the main menu's new game
- * window (see [NewGameWindow]), as Fallout: New Vegas' Wild Wasteland: the
- * Chonkestrel mod's wild events are only placed in a sector up to the level
- * picked (`xftlWild` on a sector's events, see [xyz.znix.xftl.sector.SectorType.EventInfo]).
+ * How strange the game's events get, as Fallout: New Vegas' Wild Wasteland:
+ * the Chonkestrel mod's wild events are only placed in a sector up to this
+ * level (`xftlWild` on a sector's events, see [xyz.znix.xftl.sector.SectorType.EventInfo]).
  *
  * It only changes what happens and how it's told, not how much it's worth:
  * a wild event's rewards and risks are the same as a normal one's, so the
@@ -13,7 +12,7 @@ package xyz.znix.xftl.game
 enum class WildSpace(
     /** The highest `xftlWild` of the events placed: 0 is only the normal ones. */
     val level: Int,
-    /** Its button's text in the new game window. */
+    /** Its name's text in the statistics. */
     val textKey: String
 ) {
     /** Only the normal events, as vanilla. */

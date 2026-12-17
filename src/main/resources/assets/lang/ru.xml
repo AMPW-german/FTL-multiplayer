@@ -35,11 +35,13 @@
 
     <!-- Options -->
     <text name="xftl_options_display">Настройки экрана</text>
+    <text name="xftl_options_ui_scale">Масштаб интерфейса</text>
+    <text name="xftl_options_fleet_scale">Панели флота</text>
     <text name="xftl_button_back">НАЗАД</text>
     <text name="xftl_button_reset">СБРОС</text>
     <text name="xftl_stats_reset_confirm">Вы уверены?\nВся статистика\nбудет удалена.</text>
     <text name="xftl_display_title">НАСТРОЙКИ ЭКРАНА</text>
-    <text name="xftl_display_desc">Интерфейсу нужно не меньше 1920x1080.</text>
+    <text name="xftl_display_desc">Игра масштабируется под окно и использует дополнительное пространство.</text>
     <text name="xftl_options_language">Сменить язык</text>
     <text name="xftl_options_export_save">ЭКСПОРТ СЕЙВА</text>
     <text name="xftl_options_import_save">ИМПОРТ СЕЙВА</text>
@@ -181,7 +183,6 @@
     <!-- Salvage, sectors, skills, hazards -->
     <text name="xftl_big_ship_salvage">В остальных обломках большого корабля есть чем поживиться.</text>
     <text name="xftl_hybrid_salvage">Гибрид был сварен из двух кораблей, и в его обломках есть чем поживиться.</text>
-    <text name="xftl_sector_legend_hazard">Опасный</text>
     <text name="xftl_sector_hazard">Неизвестный опасный сектор</text>
     <text name="xftl_artillery_skill">Зарядка орудий на \1% быстрее</text>
     <text name="xftl_drones_skill">Зарядка дронов на \1% быстрее</text>

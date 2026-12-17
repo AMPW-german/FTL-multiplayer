@@ -158,14 +158,8 @@ class SectorMapWindow<T : SectorMapNode<T>>(
 
         cutoutX += 3 // Margin between labels
         cutoutX += drawCutoutLabel(
-            g, cutoutX, cutoutY, false, false,
-            Constants.SECTOR_NEBULA, game.translator["sector_legend_nebula"]
-        )
-
-        cutoutX += 3 // Margin between labels
-        cutoutX += drawCutoutLabel(
             g, cutoutX, cutoutY, false, true,
-            Constants.SECTOR_HAZARD, game.translator["xftl_sector_legend_hazard"]
+            Constants.SECTOR_NEBULA, game.translator["sector_legend_nebula"]
         )
         drawCutoutBevel(g, cutoutX, cutoutY, false)
 

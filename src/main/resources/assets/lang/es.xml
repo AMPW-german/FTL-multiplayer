@@ -32,11 +32,13 @@
     <text name="xftl_edit_ship">EDITAR NAVE</text>
     <text name="xftl_clear_edit_ship">DESCARTAR CAMBIOS</text>
     <text name="xftl_options_display">Configurar pantalla</text>
+    <text name="xftl_options_ui_scale">Escala de IU</text>
+    <text name="xftl_options_fleet_scale">Paneles de flota</text>
     <text name="xftl_button_back">VOLVER</text>
     <text name="xftl_button_reset">BORRAR</text>
     <text name="xftl_stats_reset_confirm">¿Seguro?\nSe borrarán todas\ntus estadísticas.</text>
     <text name="xftl_display_title">PANTALLA</text>
-    <text name="xftl_display_desc">La interfaz necesita al menos 1920x1080.</text>
+    <text name="xftl_display_desc">El juego se escala para ajustarse a la ventana y usa el espacio extra.</text>
     <text name="xftl_options_language">Cambiar idioma</text>
     <text name="xftl_options_export_save">EXPORTAR PARTIDA</text>
     <text name="xftl_options_import_save">IMPORTAR PARTIDA</text>
@@ -166,7 +168,6 @@
     <text name="xftl_hotkeys_fast_forward">Avance rápido</text>
     <text name="xftl_big_ship_salvage">El resto del pecio de la nave grande da para rescatar más.</text>
     <text name="xftl_hybrid_salvage">La nave híbrida eran dos naves soldadas en una, y sus restos dan para rescatar más.</text>
-    <text name="xftl_sector_legend_hazard">Peligroso</text>
     <text name="xftl_sector_hazard">Sector peligroso no identificado</text>
     <text name="xftl_artillery_skill">Carga de artillería un \1% más rápida</text>
     <text name="xftl_drones_skill">Carga de drones un \1% más rápida</text>

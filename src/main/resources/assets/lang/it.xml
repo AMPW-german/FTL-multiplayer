@@ -31,11 +31,13 @@
     <text name="xftl_edit_ship">MODIFICA NAVE</text>
     <text name="xftl_clear_edit_ship">ANNULLA MODIFICHE</text>
     <text name="xftl_options_display">Impostazioni schermo</text>
+    <text name="xftl_options_ui_scale">Scala interfaccia</text>
+    <text name="xftl_options_fleet_scale">Pannelli flotta</text>
     <text name="xftl_button_back">INDIETRO</text>
     <text name="xftl_button_reset">AZZERA</text>
     <text name="xftl_stats_reset_confirm">Sei sicuro?\nTutte le statistiche\nverranno cancellate.</text>
     <text name="xftl_display_title">SCHERMO</text>
-    <text name="xftl_display_desc">L'interfaccia richiede almeno 1920x1080.</text>
+    <text name="xftl_display_desc">Il gioco viene ridimensionato nella finestra usando lo spazio extra.</text>
     <text name="xftl_options_language">Cambia lingua</text>
     <text name="xftl_options_export_save">ESPORTA SALVATAGGIO</text>
     <text name="xftl_options_import_save">IMPORTA SALVATAGGIO</text>
@@ -165,7 +167,6 @@
     <text name="xftl_hotkeys_fast_forward">Avanti veloce</text>
     <text name="xftl_big_ship_salvage">Il resto del relitto della nave più grande ha altro da recuperare.</text>
     <text name="xftl_hybrid_salvage">L'ibrido era due navi saldate in una, e il suo relitto ha altro da recuperare.</text>
-    <text name="xftl_sector_legend_hazard">Pericoloso</text>
     <text name="xftl_sector_hazard">Settore pericoloso non identificato</text>
     <text name="xftl_artillery_skill">Carica artiglieria +\1%</text>
     <text name="xftl_drones_skill">Carica droni +\1%</text>

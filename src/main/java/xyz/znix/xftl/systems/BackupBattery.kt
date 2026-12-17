@@ -70,7 +70,25 @@ class BackupBattery(blueprint: SystemBlueprint) : SubSystem(blueprint) {
         if (isHackActive)
             return
 
+        val coopHandler = ship.sys.shipUI?.coopBatteryActivationHandler
+        if (coopHandler != null) {
+            coopHandler(this)
+            return
+        }
+
         timeRemaining = DURATION
+    }
+
+    /** Install server-authoritative activation state in a co-op projection ship. */
+    fun setCoopProjectionState(remaining: Float?) {
+        timeRemaining = remaining?.takeIf { it > 0f }
+    }
+
+    /** Advance the projected activation timer between server snapshots. */
+    fun updateCoopProjection(dt: Float) {
+        val current = timeRemaining ?: return
+        val next = current - dt
+        timeRemaining = if (next <= 0f) null else next
     }
 
     override fun makeExtraButtons(powerPos: IPoint): List<Button> {

@@ -148,9 +148,9 @@ object Utils {
     fun startSlick(game: Game) {
         val gc = LWJGLGameContainer(game)
         // gc.setTargetFrameRate(120)
-        // By default the window is 1920x1080, the size the big ships' UI is
-        // laid out for, less whatever the title bar and taskbar take up if
-        // it doesn't fit on the screen with them (the game isn't scaled). Set
+        // By default the game is laid out for 1920x1080, the size the big
+        // ships' UI needs, and scaled into a window that fits with the title
+        // bar and taskbar. Set
         // XFTL_WINDOW_SIZE (or xftl.window-size) to a size like 1600x1000
         // for a window that size instead, or run with
         // -Dxftl.small-window=true for a 1440x900 window, the smallest that

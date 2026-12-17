@@ -34,6 +34,7 @@ import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.CampaignMapSnapshot
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 import xyz.znix.xftl.systems.*
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
 import xyz.znix.xftl.weapons.AbstractWeaponInstance
@@ -233,6 +234,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
     var coopCloakingActivationHandler: ((Cloaking) -> Unit)? = null
 
+    var coopBatteryActivationHandler: ((BackupBattery) -> Unit)? = null
+
     var coopLockdownHandler: ((CrewCrystal) -> Unit)? = null
 
     var coopShipUpgradeHandler: ShipUpgradeHandler? = null
@@ -273,9 +276,29 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     private var width: Int = 500
     private var height: Int = 500
 
-    // The last position of the cursor. Try to avoid using this if possible, there's
-    // usually a better way to do stuff with a button.
+    // The last position of the cursor in interface coordinates, for the
+    // scaled interface's hit tests and the weapon bar's drags. Try to avoid
+    // using this if possible, there's usually a better way to do stuff with
+    // a button. World interactions convert the coordinates passed to updateUI
+    // and mouseClick into the combat view's space.
     private val mousePos = Point(0, 0)
+
+    private val uiScale: Float
+        get() = InterfaceScale.effectiveScale(game.mainGame.gameContainer, game.mainGame.profile.uiScale)
+
+    // The escape menu follows the resolution scale, but not the player's
+    // interface adjustment. The menu scene's windows aren't the escape menu.
+    private val pauseScale: Float
+        get() = if (game.isMenuScene) uiScale else InterfaceScale.resolutionScale(game.mainGame.gameContainer)
+
+    private fun uiCoordinate(value: Int): Int = InterfaceScale.coordinate(value, uiScale)
+
+    private fun pauseCoordinate(value: Int): Int = InterfaceScale.coordinate(value, pauseScale)
+
+    private fun uiRectangle(rect: Rectangle): Rectangle {
+        val scale = uiScale
+        return Rectangle(rect.x / scale, rect.y / scale, rect.width / scale, rect.height / scale)
+    }
 
     // The time remaining on the insufficient scrap flash animation
     private var insufficientScrapTimer: Float = 0f
@@ -433,13 +456,18 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         mouseClick(button, x, y, playerShipPosition, shiftPressed = false)
 
     fun mouseClick(button: Int, x: Int, y: Int, playerShipPosition: IPoint, shiftPressed: Boolean) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
+        val viewX = game.toViewX(x)
+        val viewY = game.toViewY(y)
+
         pauseWindow?.let { win ->
-            win.mouseClick(button, x, y)
+            win.mouseClick(button, pauseCoordinate(x), pauseCoordinate(y))
             return
         }
 
         currentWindow?.let { win ->
-            win.mouseClick(button, x, y)
+            win.mouseClick(button, uiX, uiY)
             return
         }
 
@@ -456,10 +484,10 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // Pressing on a weapon or drone may be the start of dragging it to
         // another slot (see dropInBar)
         if (button == Input.MOUSE_LEFT_BUTTON) {
-            val slot = barSlotAt(x, y)
+            val slot = barSlotAt(uiX, uiY)
             if (slot != null && hasItem(slot)) {
                 barDrag = slot
-                barDragStart = ConstPoint(x, y)
+                barDragStart = ConstPoint(uiX, uiY)
 
                 // A drone's click waits until the mouse is released without
                 // dragging it
@@ -470,14 +498,14 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
 
         for (btn in buttons) {
-            val hit = btn.mouseDown(button, x, y)
+            val hit = btn.mouseDown(button, uiX, uiY)
             if (hit) return
         }
 
         // A Crystal's lockdown button, in its open skills panel
         val lockdown = lockdownButton
         if (button == Input.MOUSE_LEFT_BUTTON && lockdown != null && lockdown.first == skillsHoveredCrew &&
-            lockdown.second.contains(x.f, y.f)
+            lockdown.second.contains(uiX.f, uiY.f)
         ) {
             activateLockdown(lockdown.first)
             return
@@ -491,7 +519,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // clickEvent): no selection box, and the crew stay selected.
         if (button == Input.MOUSE_LEFT_BUTTON && game.clickEvent == null) {
             pressedDoor = if (coopShipInteriorInputEnabled)
-                ship.doors.firstOrNull { it.isUnderMouse(x - playerShipPosition.x, y - playerShipPosition.y) }
+                ship.doors.firstOrNull { it.isUnderMouse(viewX - playerShipPosition.x, viewY - playerShipPosition.y) }
             else null
             crewSelectionRectangle = Pair(ConstPoint(x, y), Point(x, y))
             crewSelectionAdditive = shiftPressed
@@ -500,7 +528,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
 
         // Move players if they're right-clicking somewhere
-        val shipMousePos = Point(x, y)
+        val shipMousePos = Point(viewX, viewY)
         shipMousePos -= playerShipPosition
 
         val roomPoint = Point(shipMousePos)
@@ -530,18 +558,23 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun mouseUp(button: Int, x: Int, y: Int, playerShipPosition: IPoint) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
+        val viewX = game.toViewX(x)
+        val viewY = game.toViewY(y)
+
         pauseWindow?.let { win ->
-            win.mouseReleased(button, x, y)
+            win.mouseReleased(button, pauseCoordinate(x), pauseCoordinate(y))
             return
         }
 
         currentWindow?.let { win ->
-            win.mouseReleased(button, x, y)
+            win.mouseReleased(button, uiX, uiY)
             return
         }
 
         if (button == Input.MOUSE_LEFT_BUTTON && barDrag != null) {
-            dropInBar(x, y)
+            dropInBar(uiX, uiY)
         }
 
         crewSelectionRectangle?.let {
@@ -557,9 +590,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 return@let
             }
 
-            updateHoveredCrew(x, y, playerShipPosition)
+            updateHoveredCrew(viewX, viewY, uiX, uiY, playerShipPosition)
 
-            val crewListClick = if (isCrewSelectionPoint) crewListCrewAt(x, y) else null
+            val crewListClick = if (isCrewSelectionPoint) crewListCrewAt(uiX, uiY) else null
             if (crewSelectionAdditive && crewListClick != null && selectedCrew.removeAll { it == crewListClick }) {
                 crewSelectionRectangle = null
                 return@let
@@ -682,9 +715,16 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         return ConstPoint(crew.screenX, crew.screenY) + game.getEnemyPosition(crew.room.ship)
     }
 
-    fun isCrewHovered(crew: AbstractCrew, mouseX: Int, mouseY: Int, crewPos: IPoint): Boolean {
+    fun isCrewHovered(
+        crew: AbstractCrew,
+        mouseX: Int,
+        mouseY: Int,
+        uiMouseX: Int,
+        uiMouseY: Int,
+        crewPos: IPoint,
+    ): Boolean {
         // Check if the crewmember's box is being hovered
-        if (crewListCrewAt(mouseX, mouseY) == crew) {
+        if (crewListCrewAt(uiMouseX, uiMouseY) == crew) {
             skillsHoveredCrew = crew
             return true
         }
@@ -830,7 +870,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             if (weapon is IRoomTargetingWeapon) {
                 weapons.selectedTargets.targetRoom(id, room, aimingWithAutofire)
             } else if (weapon is BeamBlueprint.BeamInstance) {
-                val mousePos = ConstPoint(gc.input.mouseX, gc.input.mouseY)
+                val mousePos = ConstPoint(game.toViewX(gc.input.mouseX), game.toViewY(gc.input.mouseY))
                 val shipPos = mousePos - game.getEnemyPosition(room.ship)
                 val beam = SelectedTarget.BeamAim(weapon, id, room.ship, shipPos)
                 beam.autofire = aimingWithAutofire
@@ -1811,13 +1851,21 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun renderMenus(container: GameContainer, g: Graphics) {
+        renderCurrentMenu(container, g)
+        renderPauseMenu(container, g)
+    }
+
+    fun renderCurrentMenu(container: GameContainer, g: Graphics) {
         currentWindow?.let { renderSingleMenu(container, g, it) }
+    }
+
+    fun renderPauseMenu(container: GameContainer, g: Graphics) {
         pauseWindow?.let { renderSingleMenu(container, g, it) }
     }
 
     private fun renderSingleMenu(container: GameContainer, g: Graphics, window: Window) {
         if (!window.appliesSelfTint) {
-            drawWindowBackgroundTint(g)
+            drawWindowBackgroundTint(g, container)
         }
 
         // Don't let tooltips show up through the tint
@@ -1836,6 +1884,11 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         // Add the tint over all the regular game stuff to make the window clearer.
         g.colour = Colour(0f, 0f, 0f, 0.65f)
         g.fillRect(0, 0, width, height)
+    }
+
+    fun drawWindowBackgroundTint(g: Graphics, container: GameContainer) {
+        g.colour = Colour(0f, 0f, 0f, 0.65f)
+        g.fillRect(0, 0, container.width, container.height)
     }
 
     private fun drawTopBar(g: Graphics) {
@@ -2627,7 +2680,11 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
      * There can be more than one: in a fight, the player's crew and an enemy
      * share a cell.
      */
-    private fun findHoveredUnits(mouseX: Int, mouseY: Int, playerShipPosition: IPoint): List<AbstractCrew> {
+    private fun findHoveredUnits(
+        mouseX: Int,
+        mouseY: Int,
+        playerShipPosition: IPoint,
+    ): List<AbstractCrew> {
         val candidates = if (coopShipInteriorInputEnabled) ArrayList<AbstractCrew>(ship.crew) else ArrayList<AbstractCrew>()
         for (opponent in game.opponents) {
             // (inside a ship it can't see into, only its own boarders)
@@ -2669,35 +2726,39 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun updateUI(x: Int, y: Int, playerShipPosition: IPoint) {
-        mousePos.set(x, y)
-        hoveredUnits = findHoveredUnits(x, y, playerShipPosition)
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
+        val viewX = game.toViewX(x)
+        val viewY = game.toViewY(y)
+        mousePos.set(uiX, uiY)
+        hoveredUnits = findHoveredUnits(viewX, viewY, playerShipPosition)
 
         pauseWindow?.let { win ->
-            win.updateUI(x, y)
+            win.updateUI(pauseCoordinate(x), pauseCoordinate(y))
             return
         }
 
         currentWindow?.let { win ->
-            win.updateUI(x, y)
+            win.updateUI(uiX, uiY)
             return
         }
 
         for (button in buttons) {
-            button.update(x, y)
+            button.update(uiX, uiY)
         }
 
         if (beamTargeting != null) {
-            updateBeamTargeting(x, y)
+            updateBeamTargeting(viewX, viewY)
         }
 
         crewSelectionRectangle?.second?.set(x, y)
 
-        updateHoveredCrew(x, y, playerShipPosition)
+        updateHoveredCrew(viewX, viewY, uiX, uiY, playerShipPosition)
 
         // Update the door hover markers
         for (door in ship.doors) {
             if (coopShipInteriorInputEnabled)
-                door.updateMouseHover(x - playerShipPosition.x, y - playerShipPosition.y)
+                door.updateMouseHover(viewX - playerShipPosition.x, viewY - playerShipPosition.y)
             else
                 door.clearMouseHover()
         }
@@ -3313,7 +3374,13 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }
     }
 
-    private fun updateHoveredCrew(mouseX: Int, mouseY: Int, playerShipPosition: IPoint) {
+    private fun updateHoveredCrew(
+        mouseX: Int,
+        mouseY: Int,
+        uiMouseX: Int,
+        uiMouseY: Int,
+        playerShipPosition: IPoint,
+    ) {
         hoveredCrew.clear()
         val previousSkillsCrew = skillsHoveredCrew
         skillsHoveredCrew = null
@@ -3327,6 +3394,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             val size = (csr.second - csr.first).abs()
             Rectangle(pos.x.f, pos.y.f, size.x.f, size.y.f)
         } else null
+        val uiRect = rect?.let(::uiRectangle)
 
         // Any intruders on the enemy ship should also be controllable,
         // including mind controlled enemies (once that's implemented).
@@ -3355,11 +3423,13 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
                 // centre of the crewmember's body, or their box in the crew
                 // list on the left (as vanilla's: drag over the names)
                 val physicalCrewVisible = coopShipInteriorInputEnabled || crew.room.ship != ship
-                (physicalCrewVisible && rect.contains(crewPos.x + ROOM_SIZE / 2f, crewPos.y + ROOM_SIZE / 2f)) ||
-                        crewListBoxTouches(crew, rect)
+                (physicalCrewVisible && rect.contains(
+                    (crewPos.x + ROOM_SIZE / 2f) * game.viewScale,
+                    (crewPos.y + ROOM_SIZE / 2f) * game.viewScale,
+                )) || crewListBoxTouches(crew, uiRect ?: rect)
             } else {
                 // Otherwise check the point overlaps the player
-                isCrewHovered(crew, mouseX, mouseY, crewPos)
+                isCrewHovered(crew, mouseX, mouseY, uiMouseX, uiMouseY, crewPos)
             }
 
             if (hovered) {
@@ -3378,11 +3448,11 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
             val index = game.playerCrew.indexOf(previousSkillsCrew)
             val boxY = crewBaseY + index * crewBoxSpacing
             val height = skillsPanelHeight() + if (hasLockdownButton(previousSkillsCrew)) LOCKDOWN_BOX_HEIGHT else 0
-            val inColumn = mouseX in crewX + CREW_BOX_WIDTH until crewX + SKILLS_PANEL_WIDTH &&
-                    mouseY in boxY until boxY + height
+            val inColumn = uiMouseX in crewX + CREW_BOX_WIDTH until crewX + SKILLS_PANEL_WIDTH &&
+                    uiMouseY in boxY until boxY + height
             // (and the panel's top row, beside the box it's for)
-            val inTopRow = mouseX in crewX until crewX + SKILLS_PANEL_WIDTH &&
-                    mouseY in boxY until boxY + CREW_BOX_HEIGHT
+            val inTopRow = uiMouseX in crewX until crewX + SKILLS_PANEL_WIDTH &&
+                    uiMouseY in boxY until boxY + CREW_BOX_HEIGHT
             if (index != -1 && (inColumn || inTopRow)) {
                 skillsHoveredCrew = previousSkillsCrew
             }
@@ -3886,8 +3956,9 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
 
         override fun getCursor(): Cursor {
             val room = game.hoveredRoom
+            val fleetTarget = room != null && ship.coopFleetMember && room.ship.coopFleetMember
             return when {
-                room != null && game.isEnemyOf(ship, room.ship) && ship.canSeeInto(room) -> cursorMindValid
+                room != null && (game.isEnemyOf(ship, room.ship) || fleetTarget) && ship.canSeeInto(room) -> cursorMindValid
                 else -> cursorMindInvalid
             }
         }

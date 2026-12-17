@@ -8,6 +8,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.Ship
+import xyz.znix.xftl.coop.protocol.SnapshotBackupBattery
 import xyz.znix.xftl.coop.protocol.SnapshotPowerSource
 import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
@@ -110,6 +111,67 @@ class CoopProjectionPowerTest {
         val weapon = ship.hardpoints[0].weapon!!
         assertEquals("TEST_PROJECTION_LASER", weapon.type.name)
         assertTrue(weapon.isPowered)
+    }
+
+    @Test
+    fun projectionWeaponChargeOnlyAdvancesWhenAllowed() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINTS),
+            playerShip = "PLAYER_SHIP_PROJECTION_POWER",
+        )
+        val ship = Ship(
+            kit.state.blueprintManager.getShip("PLAYER_SHIP_PROJECTION_POWER"),
+            kit.state,
+            null,
+            null,
+            null,
+        )
+        ship.loadDefaultContents()
+        val weapon = ship.hardpoints[0].weapon!!
+        weapon.setCoopProjectionState(true, 0.25f)
+
+        weapon.updateCoopProjectionWeaponState(0.5f, canCharge = false)
+        assertEquals(2.5f, weapon.timeCharged, 0.0001f)
+        weapon.updateCoopProjectionWeaponState(0.5f, canCharge = true)
+        assertEquals(3f, weapon.timeCharged, 0.0001f)
+    }
+
+    @Test
+    fun chainWeaponSnapshotInstallsCountBeforeChargeProgress() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINTS),
+            playerShip = "PLAYER_SHIP_PROJECTION_POWER",
+        )
+        val ship = Ship(
+            kit.state.blueprintManager.getShip("PLAYER_SHIP_PROJECTION_POWER"),
+            kit.state,
+            null,
+            null,
+            null,
+        )
+        ship.loadDefaultContents()
+
+        syncCoopProjectionPowerState(
+            ship,
+            emptyList(),
+            listOf(
+                SnapshotWeapon(
+                    slot = 0,
+                    blueprintId = "TEST_PROJECTION_LASER",
+                    powered = true,
+                    chargeProgress = 0.5f,
+                    chainCount = 2,
+                    targetRoomId = null,
+                    autofire = false,
+                ),
+            ),
+            emptyList(),
+        )
+
+        val weapon = ship.hardpoints[0].weapon!!
+        assertEquals(2, weapon.chainCount)
+        assertEquals(6f, weapon.chargeTime, 0.0001f)
+        assertEquals(3f, weapon.timeCharged, 0.0001f)
     }
 
     @Test
@@ -229,6 +291,35 @@ class CoopProjectionPowerTest {
         assertEquals(0.75f, ship.interiorAlpha, 0.0001f)
     }
 
+    @Test
+    fun backupBatteryStateInstallsAndAdvancesInProjectionShips() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BATTERY_BLUEPRINT),
+            playerShip = "PLAYER_SHIP_PROJECTION_BATTERY",
+        )
+        val ship = kit.player
+        assertNull(ship.backupBattery)
+
+        fun apply(remaining: Float?) {
+            syncCoopProjectionBackupBatteries(
+                ship,
+                listOf(SnapshotBackupBattery(42, remaining)),
+                listOf(SnapshotRoom(1, 2, 42)),
+            )
+        }
+
+        apply(12f)
+        val battery = ship.backupBattery!!
+        assertEquals(12f, battery.timeRemaining!!, 0.0001f)
+        assertEquals(2, battery.contributedPower)
+
+        battery.updateCoopProjection(0.25f)
+        assertEquals(11.75f, battery.timeRemaining!!, 0.0001f)
+
+        apply(null)
+        assertNull(battery.timeRemaining)
+        assertEquals(0, battery.contributedPower)
+    }
 
     @Test
     fun hackingStateInstallsAndClearsFromSnapshots() {
@@ -467,6 +558,27 @@ class CoopProjectionPowerTest {
 </FTL>
 """
 
+        private const val BATTERY_BLUEPRINT = """
+<FTL>
+    <systemBlueprint name="battery">
+        <type>battery</type>
+        <startPower>1</startPower>
+        <maxPower>2</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+
+    <shipBlueprint name="PLAYER_SHIP_PROJECTION_BATTERY" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="10"/>
+        <systemList>
+            <pilot power="1" max="2" room="1"/>
+            <battery power="1" max="2" room="2" start="false"/>
+        </systemList>
+    </shipBlueprint>
+</FTL>
+"""
+
         private const val CLOAKING_BLUEPRINT = """
 <FTL>
     <systemBlueprint name="cloaking">
@@ -516,6 +628,11 @@ class CoopProjectionPowerTest {
         <damage>1</damage>
         <shots>1</shots>
         <cooldown>10</cooldown>
+        <boost>
+            <type>cooldown</type>
+            <amount>2</amount>
+            <count>3</count>
+        </boost>
         <power>2</power>
         <cost>10</cost>
         <rarity>0</rarity>

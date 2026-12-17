@@ -3,6 +3,7 @@ package xyz.znix.xftl.hangar
 import org.jdom2.JDOMException
 import org.jdom2.input.SAXBuilder
 import xyz.znix.xftl.*
+import xyz.znix.xftl.crew.CrewNameManager
 import xyz.znix.xftl.game.Difficulty
 import xyz.znix.xftl.game.MainGame
 import xyz.znix.xftl.game.ShipBlueprint
@@ -15,21 +16,18 @@ import xyz.znix.xftl.rendering.Image
 import xyz.znix.xftl.rendering.WindowRenderer
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 import xyz.znix.xftl.sys.ResourceContext
 import xyz.znix.xftl.ui.*
 import java.io.IOException
 
 /**
- * The hangar, where the player picks the ship to start with. From the main
- * menu's new game window, it's opened with the [difficulty] picked there
- * (picked here to start with) and the crew names [namePreset] the game uses;
+ * The hangar, where the player picks the ship and difficulty to start with;
  * escape goes back to the menu.
  */
-open class SelectShipState @JvmOverloads constructor(
+open class SelectShipState(
     private val datafile: Datafile,
     private val main: MainGame,
-    val difficulty: Difficulty = Difficulty.NORMAL,
-    private val namePreset: String? = null,
 ) : MainGame.GameState() {
     private val resourceContext = ResourceContext()
 
@@ -176,79 +174,91 @@ open class SelectShipState @JvmOverloads constructor(
         resourceContext.freeAll()
     }
 
-    override fun render(container: GameContainer, g: Graphics) {
-        g.clear(Colour.darkGray)
+    override fun render(rawContainer: GameContainer, g: Graphics) {
+        val uiScale = InterfaceScale.effectiveScale(rawContainer, main.profile.uiScale)
+        val container = InterfaceScale.container(rawContainer, uiScale)
+        InterfaceScale.drawScaled(rawContainer, uiScale) {
+            g.clear(Colour.darkGray)
 
-        screenSize.x = container.width
-        screenSize.y = container.height
+            screenSize.x = container.width
+            screenSize.y = container.height
 
-        // The hangar's background, covering the screen
-        val background = getImgOrNull(VANILLA_BACKGROUND)
-        var padCentreX = 250
-        var padCentreY = 100
-        if (background != null) {
-            val scale = maxOf(container.width.f / background.width, container.height.f / background.height)
-            val left = (container.width - background.width * scale) / 2
-            val top = (container.height - background.height * scale) / 2
-            background.draw(
-                left, top, left + background.width * scale, top + background.height * scale,
-                0f, 0f, background.width.f, background.height.f, 1f, Colour.white
-            )
-            val padCentre = VANILLA_PAD_CENTRE
-            padCentreX = (left + padCentre.x * scale).toInt()
-            padCentreY = (top + padCentre.y * scale).toInt()
-        }
+            // The hangar's background, covering the screen
+            val background = getImgOrNull(VANILLA_BACKGROUND)
+            var padCentreX = 250
+            var padCentreY = 100
+            if (background != null) {
+                val scale = maxOf(container.width.f / background.width, container.height.f / background.height)
+                val left = (container.width - background.width * scale) / 2
+                val top = (container.height - background.height * scale) / 2
+                background.draw(
+                    left, top, left + background.width * scale, top + background.height * scale,
+                    0f, 0f, background.width.f, background.height.f, 1f, Colour.white
+                )
+                val padCentre = VANILLA_PAD_CENTRE
+                padCentreX = (left + padCentre.x * scale).toInt()
+                padCentreY = (top + padCentre.y * scale).toInt()
+            }
 
-        g.pushTransform()
-        g.translate(shipSelectorPos.x.f, shipSelectorPos.y.f)
-        shipSelector.draw(g)
-        g.popTransform()
+            g.pushTransform()
+            g.translate(shipSelectorPos.x.f, shipSelectorPos.y.f)
+            shipSelector.draw(g)
+            g.popTransform()
 
-        startGameButton.draw(g)
+            startGameButton.draw(g)
 
-        // Editing ships is for debugging (and not shown in the screenshots)
-        if (XftlDebug.enabled && !XftlDebug.recording)
-            editFileControls.draw(g)
+            // Editing ships is for debugging (and not shown in the screenshots)
+            if (XftlDebug.enabled && !XftlDebug.recording)
+                editFileControls.draw(g)
 
-        g.pushTransform()
-        // The ship's in the middle of the landing pad, or where it always
-        // was without the background
-        val hull = currentBlueprint.hullImage.firstNotNullOfOrNull { getImgOrNull(it) }
-        if (background != null && hull != null) {
-            shipOffset.x = padCentreX - hull.width / 2 - currentBlueprint.hullOffset.x
-            shipOffset.y = padCentreY - hull.height / 2 - currentBlueprint.hullOffset.y
-        } else {
-            shipOffset.x = 250 - currentBlueprint.hullOffset.x
-            shipOffset.y = 100 - currentBlueprint.hullOffset.y
-        }
-        g.translate(shipOffset.x.f, shipOffset.y.f)
-        val hideRooms = roomsHidden && !isShipEdited
-        current.draw(g, this, false, hideRooms)
-        editor.editorWidth = container.width - shipOffset.x
-        editor.editorHeight = container.height - shipOffset.y
-        if (!hideRooms)
-            editor.draw(g)
-        // The crew it starts with, where they'll be when the game starts
-        // (not while it's being edited, when they'd be in the way)
-        if (!hideRooms && !isShipEdited)
-            StartingCrew.draw(this, current, StartingCrew.spots(currentBlueprint, current), crewTime)
-        g.popTransform()
+            g.pushTransform()
+            // The ship's in the middle of the landing pad, or where it always
+            // was without the background
+            val hull = currentBlueprint.hullImage.firstNotNullOfOrNull { getImgOrNull(it) }
+            if (background != null && hull != null) {
+                shipOffset.x = padCentreX - hull.width / 2 - currentBlueprint.hullOffset.x
+                shipOffset.y = padCentreY - hull.height / 2 - currentBlueprint.hullOffset.y
+            } else {
+                shipOffset.x = 250 - currentBlueprint.hullOffset.x
+                shipOffset.y = 100 - currentBlueprint.hullOffset.y
+            }
+            g.translate(shipOffset.x.f, shipOffset.y.f)
+            val hideRooms = roomsHidden && !isShipEdited
+            current.draw(g, this, false, hideRooms)
+            editor.editorWidth = container.width - shipOffset.x
+            editor.editorHeight = container.height - shipOffset.y
+            if (!hideRooms)
+                editor.draw(g)
+            // The crew it starts with, where they'll be when the game starts
+            // (not while it's being edited, when they'd be in the way)
+            if (!hideRooms && !isShipEdited)
+                StartingCrew.draw(this, current, StartingCrew.spots(currentBlueprint, current), crewTime)
+            g.popTransform()
 
-        if (shipListVisible) {
-            shipList.draw(container, g)
+            if (shipListVisible) {
+                shipList.draw(container, g)
+            }
         }
     }
+
+    private fun uiScale(container: GameContainer = main.gameContainer): Float =
+        InterfaceScale.effectiveScale(container, main.profile.uiScale)
+
+    private fun uiCoordinate(value: Int, container: GameContainer = main.gameContainer): Int =
+        InterfaceScale.coordinate(value, uiScale(container))
 
     override fun update(container: GameContainer, delta: Float) {
         crewTime += delta
         val input = container.input
-        mousePos.x = input.mouseX
-        mousePos.y = input.mouseY
+        mousePos.x = uiCoordinate(input.mouseX, container)
+        mousePos.y = uiCoordinate(input.mouseY, container)
 
         shipSelector.updateMouse(mousePos.x - shipSelectorPos.x, mousePos.y - shipSelectorPos.y)
     }
 
     override fun mouseClicked(button: Int, x: Int, y: Int, clickCount: Int) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
         if (shipListVisible) {
             shipList.mouseClicked(button)
             return
@@ -256,7 +266,7 @@ open class SelectShipState @JvmOverloads constructor(
 
         // Block editor interactions if we're only inspecting a ship
         if (isShipEdited) {
-            editor.mouseClicked(button, x - shipOffset.x, y - shipOffset.y, clickCount)
+            editor.mouseClicked(button, uiX - shipOffset.x, uiY - shipOffset.y, clickCount)
         }
 
         startGameButton.mouseClicked(button)
@@ -268,38 +278,48 @@ open class SelectShipState @JvmOverloads constructor(
     }
 
     override fun mousePressed(button: Int, x: Int, y: Int) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
         if (shipListVisible)
             return
 
         if (isShipEdited) {
-            editor.mousePressed(button, x - shipOffset.x, y - shipOffset.y)
+            editor.mousePressed(button, uiX - shipOffset.x, uiY - shipOffset.y)
         }
     }
 
     override fun mouseReleased(button: Int, x: Int, y: Int) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
         if (shipListVisible)
             return
 
         if (isShipEdited) {
-            editor.mouseReleased(button, x - shipOffset.x, y - shipOffset.y)
+            editor.mouseReleased(button, uiX - shipOffset.x, uiY - shipOffset.y)
         }
     }
 
     override fun mouseDragged(oldX: Int, oldY: Int, newX: Int, newY: Int) {
+        val uiOldX = uiCoordinate(oldX)
+        val uiOldY = uiCoordinate(oldY)
+        val uiNewX = uiCoordinate(newX)
+        val uiNewY = uiCoordinate(newY)
         if (shipListVisible)
             return
 
         if (isShipEdited) {
-            editor.mouseDragged(oldX - shipOffset.x, oldY - shipOffset.y, newX - shipOffset.x, newY - shipOffset.y)
+            editor.mouseDragged(uiOldX - shipOffset.x, uiOldY - shipOffset.y, uiNewX - shipOffset.x, uiNewY - shipOffset.y)
         }
     }
 
     override fun mouseMoved(oldX: Int, oldY: Int, newX: Int, newY: Int) {
+        val uiNewX = uiCoordinate(newX)
+        val uiNewY = uiCoordinate(newY)
         if (shipListVisible)
             return
 
         if (isShipEdited) {
-            editor.mouseMoved(newX - shipOffset.x, newY - shipOffset.y)
+            editor.mouseMoved(uiNewX - shipOffset.x, uiNewY - shipOffset.y)
         }
     }
 
@@ -361,7 +381,7 @@ open class SelectShipState @JvmOverloads constructor(
 
     open fun startGame(selected: Difficulty) {
         val editedShip = if (isShipEdited) editor.ship else null
-        main.startNewGame(currentBlueprint.name, selected, editedShip, namePreset)
+        main.startNewGame(currentBlueprint.name, selected, editedShip, CrewNameManager.DEFAULT_PRESET)
     }
 
     fun startEditingShip() {

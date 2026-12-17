@@ -118,25 +118,38 @@ public class MainGame implements Game {
         Language savedLanguage = Language.fromCode(profile.getLanguage());
         language = Language.getOverride() != null ? Language.getOverride() : savedLanguage;
 
-        // Use the size the player picked in the display options, if this
-        // screen still has it. Otherwise (on a smaller screen, say) it stays
-        // at the recommended size, and that's what's remembered instead.
+        // Use the presentation mode and resolution the player picked in
+        // the display options. An explicit window-size override (used by
+        // the recorder and tests) always stays windowed.
         if (gc.isDefaultSize() && profile.getDisplayWindowSize() != null) {
             kotlin.Pair<Integer, Integer> size = profile.getDisplayWindowSize();
             DisplayMode saved = null;
             for (DisplayMode mode : gc.getDisplayModes()) {
-                if (mode.getWindowWidth() == size.getFirst() && mode.getWindowHeight() == size.getSecond()) {
+                if (mode.getPixelWidth() == size.getFirst() && mode.getPixelHeight() == size.getSecond()) {
                     saved = mode;
                     break;
+                }
+            }
+            if (saved == null) {
+                // Older profiles stored the window's size rather than the
+                // resolution it was scaling for.
+                for (DisplayMode mode : gc.getDisplayModes()) {
+                    if (mode.getWindowWidth() == size.getFirst() && mode.getWindowHeight() == size.getSecond()) {
+                        saved = mode;
+                        break;
+                    }
                 }
             }
             if (saved != null) {
                 gc.setDisplay(saved);
             } else {
-                System.out.println("The saved display size (a " + size.getFirst() + "x" + size.getSecond()
-                        + " window) doesn't fit this screen, using the recommended size");
+                System.out.println("The saved display resolution (" + size.getFirst() + "x" + size.getSecond()
+                        + ") isn't available on this screen, using the recommended size");
                 profile.setDisplayWindowSize(null);
             }
+        }
+        if (gc.isDefaultSize()) {
+            gc.setWindowMode(profile.getDisplayWindowMode());
         }
 
         // If the screen is too small for the big ships' interface, say so
@@ -239,23 +252,17 @@ public class MainGame implements Game {
         }
     }
 
-    public void switchToShipSelect() {
-        switchToShipSelect(Difficulty.NORMAL, null);
-    }
-
     /**
-     * Go to the hangar to pick a ship, with {@code difficulty} picked to
-     * start with, and the game it starts using the crew names from
-     * {@code namePreset} (see CrewNameManager), as the main menu's new game
-     * window chose them.
+     * Go to the hangar to pick a ship and difficulty for a new game.
      */
-    public void switchToShipSelect(Difficulty difficulty, @Nullable String namePreset) {
+    public void switchToShipSelect() {
         // This may have been called by DatafileSelectState
         if (vanillaDatafile == null) {
             loadDatafile();
         }
 
-        SelectShipState state = new SelectShipState(datafile, this, difficulty, namePreset);
+        newGameWildSpace = WildSpace.OFF;
+        SelectShipState state = new SelectShipState(datafile, this);
         setCurrentState(state);
     }
 
@@ -352,19 +359,8 @@ public class MainGame implements Game {
         startNewGame(content.blueprintManager.getDefaultPlayerShip(), Difficulty.NORMAL, null);
     }
 
-    /**
-     * Go on from the main menu's new game window to the hangar, to pick the
-     * ship to start with, on {@code difficulty}, with the crew names from
-     * {@code namePreset}, and {@code wildSpace}'s events.
-     */
-    public void startNewGameFromMenu(Difficulty difficulty, String namePreset, WildSpace wildSpace) {
-        newGameWildSpace = wildSpace;
-        switchToShipSelect(difficulty, namePreset);
-    }
-
-    // How strange the next new game's events get (see WildSpace): what the
-    // new game window picked, for the game the hangar starts; off for any
-    // other (from the command line, say), and a restarted game's own
+    // How strange the next new game's events get (see WildSpace): a restarted
+    // game's own, and off for any other
     private WildSpace newGameWildSpace = WildSpace.OFF;
 
     /** How strange a new game started now gets (see {@link WildSpace}). */

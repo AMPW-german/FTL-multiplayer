@@ -215,6 +215,16 @@ public class WebGameContainer implements GameContainer {
         return null;
     }
 
+    @NotNull
+    @Override
+    public xyz.znix.xftl.sys.WindowMode getCurrentWindowMode() {
+        return xyz.znix.xftl.sys.WindowMode.WINDOWED;
+    }
+
+    @Override
+    public void setWindowMode(@NotNull xyz.znix.xftl.sys.WindowMode mode) {
+    }
+
     @Override
     public void setDisplay(@NotNull xyz.znix.xftl.sys.DisplayMode mode) {
     }

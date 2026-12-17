@@ -45,4 +45,12 @@ class ScreenTooSmallTest {
     fun ignoresTheScreenForAChosenWindowSize() {
         assertNull(ScreenTooSmallState.screensIfTooSmall(FakeContainer(listOf(laptop), isDefaultSize = false)))
     }
+
+    @Test
+    fun gameSizeUsesOnlyIntegerScaling() {
+        assertEquals(2560 to 1440, LWJGLGameContainer.gameSizeFor(2560, 1440))
+        assertEquals(3440 to 1440, LWJGLGameContainer.gameSizeFor(3440, 1440))
+        assertEquals(1920 to 1080, LWJGLGameContainer.gameSizeFor(3840, 2160))
+        assertEquals(2560 to 1440, LWJGLGameContainer.gameSizeFor(5120, 2880))
+    }
 }

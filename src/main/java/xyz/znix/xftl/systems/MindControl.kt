@@ -62,6 +62,9 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     var pendingRoom: Room? = null
         internal set
 
+    private fun isCoopFleetTarget(target: Ship): Boolean =
+        ship.coopFleetMember && target.coopFleetMember
+
     override fun update(dt: Float) {
         super.update(dt)
 
@@ -74,9 +77,9 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         }
 
         pendingRoom?.let { room ->
-            if (!ship.sys.isShipPresent(room.ship) || !ready ||
-                (ship.coopFleetMember && room.ship != ship && !ship.sys.isEnemyOf(ship, room.ship))
-            ) {
+            val invalidCoopTarget = ship.coopFleetMember && room.ship != ship &&
+                    !ship.sys.isEnemyOf(ship, room.ship) && !isCoopFleetTarget(room.ship)
+            if (!ship.sys.isShipPresent(room.ship) || !ready || invalidCoopTarget) {
                 pendingRoom = null
             } else if (room.ship == ship || !room.ship.isCloakActive) {
                 pendingRoom = null
@@ -231,7 +234,9 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         // Block mind-control on enemy ships with a super shield, unless
         // this ship has the Zoltan Shield Bypass
-        if (room.ship != ship && room.ship.superShield > 0 && !ship.hasAugment(AugmentBlueprint.ZOLTAN_BYPASS))
+        if (room.ship != ship && !isCoopFleetTarget(room.ship) &&
+            room.ship.superShield > 0 && !ship.hasAugment(AugmentBlueprint.ZOLTAN_BYPASS)
+        )
             return
 
         // Only rooms it can see the crew in (with its sensors, or everywhere
@@ -247,10 +252,10 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         if (otherSystems.any { it.controlledCrew?.room == room })
             return
 
-        // If we're attacking a room on the player's ship, look for intruders.
+        // If we're attacking a room on a friendly ship, look for intruders.
         // Otherwise, look for crewmembers on enemy ships.
-        val targetMode = when (room.ship) {
-            ship -> AbstractCrew.SlotType.INTRUDER
+        val targetMode = when {
+            room.ship == ship || isCoopFleetTarget(room.ship) -> AbstractCrew.SlotType.INTRUDER
             else -> AbstractCrew.SlotType.CREW
         }
 
@@ -359,11 +364,12 @@ class MindControl(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             if (disabled)
                 return
 
-            // If the enemy ship has a zoltan shield but there are intruders
-            // on the player's ship, they can activate mind control and place
-            // it on the enemy ship - it just doesn't do anything once un-paused.
-            // (The Zoltan Shield Bypass gets through, see selectRoom.)
-            val hasIntruders = ship.intruders.any { (it as? LivingCrew)?.isMindControlResistant == false }
+            // If every enemy ship has a zoltan shield, mind control is usually
+            // useless. With intruders on a friendly ship, though, it can still
+            // be used on them. (The Zoltan Shield Bypass gets through, see selectRoom.)
+            val hasIntruders = listOfNotNull(ship, game.coopFocusedProjection).distinct().any { fleetShip ->
+                fleetShip.intruders.any { (it as? LivingCrew)?.isMindControlResistant == false }
+            }
             val enemyShips = game.getOpponentShips(ship)
             val bypass = ship.hasAugment(AugmentBlueprint.ZOLTAN_BYPASS)
             if (!bypass && !hasIntruders && enemyShips.isNotEmpty() && enemyShips.all { it.superShield > 0 }) {

@@ -33,11 +33,13 @@
     <text name="xftl_edit_ship">SCHIFF ÄNDERN</text>
     <text name="xftl_clear_edit_ship">VERWERFEN</text>
     <text name="xftl_options_display">Anzeige einstellen</text>
+    <text name="xftl_options_ui_scale">UI-Skalierung</text>
+    <text name="xftl_options_fleet_scale">Flottenpanels</text>
     <text name="xftl_button_back">ZURÜCK</text>
     <text name="xftl_button_reset">LÖSCHEN</text>
     <text name="xftl_stats_reset_confirm">Bist du sicher?\nDeine ganze Statistik\nwird gelöscht.</text>
     <text name="xftl_display_title">ANZEIGE</text>
-    <text name="xftl_display_desc">Die Oberfläche braucht mindestens 1920x1080.</text>
+    <text name="xftl_display_desc">Das Spiel wird in das Fenster skaliert; zusätzlicher Platz wird genutzt.</text>
     <text name="xftl_options_language">Sprache ändern</text>
     <text name="xftl_options_export_save">SPIELSTAND EXPORTIEREN</text>
     <text name="xftl_options_import_save">SPIELSTAND IMPORTIEREN</text>
@@ -167,7 +169,6 @@
     <text name="xftl_hotkeys_fast_forward">Vorspulen</text>
     <text name="xftl_big_ship_salvage">Das restliche Wrack des größeren Schiffs gibt noch mehr her.</text>
     <text name="xftl_hybrid_salvage">Der Hybrid war aus zwei Schiffen zusammengeschweißt, und sein Wrack gibt noch mehr her.</text>
-    <text name="xftl_sector_legend_hazard">Gefährlich</text>
     <text name="xftl_sector_hazard">Unbekannter Gefahrensektor</text>
     <text name="xftl_artillery_skill">\1 % schnelleres Geschützladen</text>
     <text name="xftl_drones_skill">\1 % schnelleres Drohnenladen</text>

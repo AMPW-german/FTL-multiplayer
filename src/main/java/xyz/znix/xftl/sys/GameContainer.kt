@@ -29,9 +29,7 @@ interface GameContainer {
     val isDefaultSize: Boolean get() = false
 
     /**
-     * The connected screens, the main one first, with their sizes in the
-     * same units as the game's (so a Retina screen's size is what it looks
-     * like, not its pixels).
+     * The connected screens, the main one first, with their sizes in pixels.
      */
     val screens: List<Screen> get() = emptyList()
 
@@ -52,31 +50,52 @@ interface GameContainer {
     val currentDisplayMode: DisplayMode? get() = null
 
     /**
+     * How the game is shown on the screen.
+     */
+    val currentWindowMode: WindowMode get() = WindowMode.WINDOWED
+
+    /**
+     * Change between a normal window, borderless fullscreen and exclusive
+     * fullscreen, keeping the current resolution.
+     */
+    fun setWindowMode(mode: WindowMode) {}
+
+    /**
      * Change the game's size and its window's, straight away.
      */
     fun setDisplay(mode: DisplayMode) {}
+}
+
+/** How the game is presented on the screen. */
+enum class WindowMode(val translationKey: String) {
+    WINDOWED("xftl_window_mode_windowed"),
+    BORDERLESS("xftl_window_mode_borderless"),
+    EXCLUSIVE("xftl_window_mode_exclusive"),
 }
 
 /**
  * A size the game can be shown at: the game's own size (what it lays its
  * interface out in, at least 1920x1080: bigger screens scale it up), its
  * window's size on the screen (in the screen's units: points, on a Retina
- * screen), and how many screen pixels that is. [recommended] is the size
- * it started with.
+ * screen), and the screen-pixel resolution that's scaled into it.
+ * [recommended] is the size it started with, and [suggested] the main
+ * screen's own size.
  */
 data class DisplayMode(
     val gameWidth: Int, val gameHeight: Int,
     val windowWidth: Int, val windowHeight: Int,
     val pixelWidth: Int, val pixelHeight: Int,
     val retina: Boolean, val recommended: Boolean,
+    val suggested: Boolean = false,
 ) {
     val label: String
         get() = "${pixelWidth}x$pixelHeight" +
                 (if (retina) " (Retina)" else "") +
-                (if (recommended) " (Recommended)" else "")
+                (if (recommended) " (Recommended)" else "") +
+                (if (suggested) " (Monitor)" else "")
 
-    fun sameAs(other: DisplayMode?): Boolean = other != null && gameWidth == other.gameWidth &&
-            gameHeight == other.gameHeight && windowWidth == other.windowWidth && windowHeight == other.windowHeight
+    fun sameAs(other: DisplayMode?): Boolean = other != null &&
+            pixelWidth == other.pixelWidth && pixelHeight == other.pixelHeight
 }
 
 data class Screen(val name: String, val width: Int, val height: Int) {

@@ -1148,7 +1148,8 @@ class CoopServer(
     }
 
     private fun openEventBallot(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
-        if (game.campaignBallot != null || game.reconnectHold || game.reconnectVoteOpen || game.pauseOwner != null)
+        if ((game.campaignBallot != null && game.campaignBallotKind == CampaignBallotKind.EVENT) ||
+            game.reconnectHold || game.reconnectVoteOpen || game.pauseOwner != null)
             return
         val (_, event) = activeRuntime.headlessEventState() ?: return
         val choices = event.choices.filter { it.enabled }.map {
@@ -1579,8 +1580,12 @@ class CoopServer(
             return
         }
         val gameplayHeld = game.pauseOwner != null || game.reconnectHold
+        val weaponTargetCancellation = message.kind == CoopCommandKind.CANCEL_ORDER &&
+                (message.value == CoopCommandKind.TARGET_ENEMY.ordinal.toLong() ||
+                    message.value == CoopCommandKind.TARGET_BEAM.ordinal.toLong())
         val immediateHeldOrder = message.kind == CoopCommandKind.TARGET_ENEMY ||
                 message.kind == CoopCommandKind.TARGET_BEAM ||
+                weaponTargetCancellation ||
                 message.kind == CoopCommandKind.TARGET_MIND_CONTROL ||
                 message.kind == CoopCommandKind.TARGET_HACKING ||
                 message.kind == CoopCommandKind.ACTIVATE_HACKING ||
@@ -1860,7 +1865,7 @@ class CoopServer(
                 val activeRuntime = game.runtime ?: return@submit
                 if (!game.started || game.ended)
                     return@submit
-                val dronePartsBefore = activeRuntime.dronePartCounts()
+                val resourcesBefore = activeRuntime.resourceCounts()
                 val advanced = activeRuntime.advance(elapsed)
                 val navigationJumpCompleted = activeRuntime.consumeNavigationJumpCompleted()
                 val jumpArrivalCompleted = activeRuntime.consumeJumpArrivalCompleted()
@@ -1878,7 +1883,7 @@ class CoopServer(
                 }
                 val snapshotRequired = musicChanged || navigationJumpCompleted || jumpArrivalCompleted
                 if (advanced > 0) {
-                    if (activeRuntime.dronePartCounts() != dronePartsBefore)
+                    if (activeRuntime.resourceCounts() != resourcesBefore)
                         broadcastFleetResources(game, activeRuntime)
                     if (activeRuntime.tick % 4L == 0L || snapshotRequired)
                         broadcastBattleSnapshot(game)
@@ -1908,9 +1913,9 @@ class CoopServer(
         if (activeRuntime.hasActiveHeadlessEvent()) {
             if (!activeRuntime.isPersonalHeadlessEventActive()) {
                 val ballot = game.campaignBallot
-                if (ballot == null) {
+                if (ballot == null || game.campaignBallotKind != CampaignBallotKind.EVENT) {
                     openEventBallot(game, activeRuntime)
-                } else if (game.campaignBallotKind == CampaignBallotKind.EVENT) {
+                } else {
                     advanceCampaignBallot(game, ballot, simulationAdvanced)
                 }
             }
@@ -1988,7 +1993,7 @@ class CoopServer(
                     ship.powerReserve,
                     ship.blockedReactorPower,
                     ship.weapons.map {
-                        SnapshotWeapon(it.slot, it.blueprintId, it.powered, it.chargeProgress, it.targetRoomId, it.autofire, it.firing, it.firingProgress)
+                        SnapshotWeapon(it.slot, it.blueprintId, it.powered, it.chargeProgress, it.chainCount, it.targetRoomId, it.autofire, it.firing, it.firingProgress)
                     },
                     ship.ownerSeatId,
                     ship.ftlChargeProgress,
@@ -2019,6 +2024,7 @@ class CoopServer(
                     overflowItemBlueprintIds = ship.overflowItemBlueprintIds,
                     jumpAnimationProgress = ship.jumpAnimationProgress,
                     jumpAnimationArriving = ship.jumpAnimationArriving,
+                    backupBatteries = ship.backupBatteries,
                 )
             },
             state.campaignMap,

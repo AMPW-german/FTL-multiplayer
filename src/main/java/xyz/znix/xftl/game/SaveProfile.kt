@@ -5,6 +5,8 @@ import org.jdom2.Element
 import org.jdom2.JDOMException
 import org.jdom2.input.SAXBuilder
 import xyz.znix.xftl.XftlDebug
+import xyz.znix.xftl.sys.InterfaceScale
+import xyz.znix.xftl.sys.WindowMode
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -58,12 +60,27 @@ class SaveProfile private constructor() {
     var soundVolume: Float = 1f
 
     /**
-     * The size of the game's window the player picked in the display
-     * options (in the screen's units), or null for the size it starts at.
+     * The resolution the player picked in the display options for the game
+     * to scale for, or null for the size it starts at. Older profiles used
+     * this for the window's size instead.
      */
     var displayWindowSize: Pair<Int, Int>? = null
         set(value) {
             field = value
+            dirty = true
+        }
+
+    /** How the game is presented on the screen. */
+    var displayWindowMode: WindowMode = WindowMode.WINDOWED
+        set(value) {
+            field = value
+            dirty = true
+        }
+
+    /** The player's adjustment of the resolution-scaled interface, with ship/world art unaffected. */
+    var uiScale: Float = 1f
+        set(value) {
+            field = value.coerceIn(InterfaceScale.MIN, InterfaceScale.MAX)
             dirty = true
         }
 
@@ -134,6 +151,13 @@ class SaveProfile private constructor() {
     var coopFleetFacing: String = "RIGHT"
         set(value) {
             field = value
+            dirty = true
+        }
+
+    /** The scale of other captains' ship panels in co-op battles. */
+    var coopFleetPanelScale: Float = 1f
+        set(value) {
+            field = value.coerceIn(InterfaceScale.MIN, InterfaceScale.MAX)
             dirty = true
         }
 
@@ -338,9 +362,13 @@ class SaveProfile private constructor() {
         volumes.setAttribute("sfx", soundVolume.toString())
         volumes.setAttribute("music", musicVolume.toString())
 
+        val display = Element("display")
+        root.addContent(display)
+        display.setAttribute("uiScale", uiScale.toString())
+        display.setAttribute("windowMode", displayWindowMode.name)
         displayWindowSize?.let { (width, height) ->
-            val display = Element("display")
-            root.addContent(display)
+            display.setAttribute("resolutionWidth", width.toString())
+            display.setAttribute("resolutionHeight", height.toString())
             display.setAttribute("windowWidth", width.toString())
             display.setAttribute("windowHeight", height.toString())
         }
@@ -364,6 +392,7 @@ class SaveProfile private constructor() {
         coop.setAttribute("serverPort", coopServerPort.toString())
         coop.setAttribute("fleetPlacement", coopFleetPlacement)
         coop.setAttribute("fleetFacing", coopFleetFacing)
+        coop.setAttribute("fleetPanelScale", coopFleetPanelScale.toString())
         coopReconnectGameId?.let { coop.setAttribute("reconnectGameId", it) }
         if (coopReconnectSeatId != 0)
             coop.setAttribute("reconnectSeatId", coopReconnectSeatId.toString())
@@ -433,8 +462,14 @@ class SaveProfile private constructor() {
         }
 
         val display = root.getChild("display")
-        val displayWidth = display?.getAttributeValue("windowWidth")?.toIntOrNull()
-        val displayHeight = display?.getAttributeValue("windowHeight")?.toIntOrNull()
+        uiScale = display?.getAttributeValue("uiScale")?.toFloatOrNull() ?: 1f
+        displayWindowMode = display?.getAttributeValue("windowMode")?.let {
+            runCatching { WindowMode.valueOf(it) }.getOrNull()
+        } ?: WindowMode.WINDOWED
+        val displayWidth = display?.getAttributeValue("resolutionWidth")?.toIntOrNull()
+            ?: display?.getAttributeValue("windowWidth")?.toIntOrNull()
+        val displayHeight = display?.getAttributeValue("resolutionHeight")?.toIntOrNull()
+            ?: display?.getAttributeValue("windowHeight")?.toIntOrNull()
         if (displayWidth != null && displayHeight != null) {
             displayWindowSize = displayWidth to displayHeight
         }
@@ -454,6 +489,7 @@ class SaveProfile private constructor() {
             coopServerPort = coop.getAttributeValue("serverPort")?.toIntOrNull() ?: 3035
             coopFleetPlacement = coop.getAttributeValue("fleetPlacement") ?: "RIGHT"
             coopFleetFacing = coop.getAttributeValue("fleetFacing") ?: "RIGHT"
+            coopFleetPanelScale = coop.getAttributeValue("fleetPanelScale")?.toFloatOrNull() ?: 1f
             coopReconnectGameId = coop.getAttributeValue("reconnectGameId")
             coopReconnectSeatId = coop.getAttributeValue("reconnectSeatId")?.toIntOrNull() ?: 0
             coopReconnectCredential = coop.getAttributeValue("reconnectCredential")

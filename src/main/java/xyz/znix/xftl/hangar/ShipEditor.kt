@@ -52,6 +52,7 @@ class ShipEditor(val state: SelectShipState, val ship: EditableShip) {
     val titleFont = SILFontLoader(state.fontHL2).apply { scale = 2f }
 
     private val systemPalette = SystemPaletteObject(this)
+    private val augmentPanel = AugmentPanel(this)
     private val weaponPanel = WeaponPanel(this)
     private val dronePanel = DronePanel(this)
 
@@ -87,8 +88,11 @@ class ShipEditor(val state: SelectShipState, val ship: EditableShip) {
     fun draw(g: Graphics) {
         updateObjects()
 
-        // Set the X values for the stuff at the bottom
+        // Set the positions for the stuff at the bottom
         systemPalette.x = editorWidth - systemPalette.width - 10
+        val systemPaletteY = editorHeight - systemPalette.height - 10
+        augmentPanel.baseX = systemPalette.x + systemPalette.width - augmentPanel.width
+        augmentPanel.baseY = systemPaletteY - augmentPanel.height - 10
         weaponPanel.baseX = systemPalette.x - weaponPanel.width - 10
         dronePanel.baseX = weaponPanel.baseX - dronePanel.width - 10
 
@@ -144,6 +148,7 @@ class ShipEditor(val state: SelectShipState, val ship: EditableShip) {
      * selected variable to refer to an object in a stable way.
      */
     private fun updateObjects() {
+        systemPalette.update()
         newObjects.clear()
 
         val remainingRooms = HashSet(ship.rooms)
@@ -151,6 +156,7 @@ class ShipEditor(val state: SelectShipState, val ship: EditableShip) {
 
         newObjects += systemPalette
         newObjects.addAll(systemPalette.systems)
+        newObjects += augmentPanel
         weaponPanel.addObjects(newObjects)
         dronePanel.addObjects(newObjects)
         creatingDoor?.let { newObjects += it }

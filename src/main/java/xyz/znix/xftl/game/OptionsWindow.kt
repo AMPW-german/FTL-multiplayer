@@ -11,6 +11,7 @@ import xyz.znix.xftl.math.IPoint
 import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 import xyz.znix.xftl.ui.Label
 import xyz.znix.xftl.ui.Slider
 import xyz.znix.xftl.ui.UIKitButton
@@ -28,6 +29,8 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
 
     private val soundSlider = widgetTree.byId["sound"] as Slider
     private val musicSlider = widgetTree.byId["music"] as Slider
+    private val uiScaleSlider = widgetTree.byId["uiScale"] as Slider
+    private val fleetPanelScaleSlider = widgetTree.byId["fleetPanelScale"] as? Slider
     private val textFont = game.getFont("JustinFont12Bold")
     private val playerNameField = SettingField(
         90, 42, 160, 40,
@@ -52,15 +55,30 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
     override val size: IPoint get() = widgetTree.root.size
 
     init {
+        val multiplayer = widgetTree.byId["multiplayer"]
+        if (multiplayer != null) {
+            val gameplay = widgetTree.byId.getValue("gameplay")
+            val back = widgetTree.byId.getValue("back")
+            val rowGap = multiplayer.position.y - (gameplay.position.y + gameplay.size.y)
+            back.parentTop = multiplayer.position.y + multiplayer.size.y + rowGap
+            multiplayer.parentBottom = null
+            widgetTree.byId.getValue("audio").parentBottom = null
+            widgetTree.updateLayout()
+        }
+
         if (SaveTransfer.platform != null)
             layOutSaveTransfer()
         buttons += widgetTree.buildButtons(game, this, ConstPoint.ZERO)
 
         soundSlider.value = game.mainGame.profile.soundVolume
         musicSlider.value = game.mainGame.profile.musicVolume
+        uiScaleSlider.value = InterfaceScale.toSlider(game.mainGame.profile.uiScale)
+        fleetPanelScaleSlider?.value = InterfaceScale.toSlider(game.mainGame.profile.coopFleetPanelScale)
 
         soundSlider.changeListener = this::updateVolumes
         musicSlider.changeListener = this::updateVolumes
+        uiScaleSlider.changeListener = this::updateScaleSettings
+        fleetPanelScaleSlider?.changeListener = this::updateScaleSettings
 
         widgetTree.addButtonListener("keybinds") {
             game.shipUI.showKeybindWindow()
@@ -336,6 +354,12 @@ class OptionsWindow(val game: InGameState, val close: () -> Unit) : Window() {
         game.mainGame.profile.markDirty()
 
         close()
+    }
+
+    private fun updateScaleSettings() {
+        val profile = game.mainGame.profile
+        profile.uiScale = InterfaceScale.fromSlider(uiScaleSlider.value)
+        fleetPanelScaleSlider?.let { profile.coopFleetPanelScale = InterfaceScale.fromSlider(it.value) }
     }
 
     private fun updateVolumes() {

@@ -783,9 +783,8 @@ class ScreenshotDirector(
          * The screenshots to take, showing off the big new features.
          */
         fun defaultScenarios(): List<Scenario> = listOf(
-            // The main menu's new game window, as New Game opens it: the
-            // difficulty and the crew names, over the retail menu artwork
-            Scenario("new-game", menu = MainMenuState::showNewGameWindow),
+            // The main menu New Game is clicked from
+            Scenario("new-game", menu = {}),
 
             // The menus added since, numbered after the site's 18 (taken
             // here, while debug mode's on, as the store's turns it off):

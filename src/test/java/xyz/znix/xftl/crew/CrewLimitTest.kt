@@ -2,10 +2,14 @@ package xyz.znix.xftl.crew
 
 import org.intellij.lang.annotations.Language
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.Animations
+import xyz.znix.xftl.Ship
 import xyz.znix.xftl.layout.Room
 import xyz.znix.xftl.testkit.InGameTest
+import xyz.znix.xftl.testkit.addCrew
 
 class CrewLimitTest {
     @Test
@@ -35,6 +39,33 @@ class CrewLimitTest {
 
         addCrew(kit, 1)
         assertEquals(true, kit.state.playerHasTooManyCrew())
+    }
+
+    @Test
+    fun testCoopCapacityCountsOwnedCrewWhereverTheyAre() {
+        val kit = InGameTest()
+        val ally = Ship(kit.state.blueprintManager.getShip("TEST_SHIP"), kit.state, null, null, null)
+        ally.loadDefaultContents()
+        kit.player.coopFleetMember = true
+        ally.coopFleetMember = true
+        kit.state.setCoopTargetingShips(listOf(kit.player, ally), listOf(ally))
+
+        val room = kit.player.rooms.first { it.width == 5 && it.height == 5 }
+        val allyRoom = ally.rooms.first { it.width == 5 && it.height == 5 }
+        val owned = List(7) { kit.addCrew(kit.player, room) }
+        owned.last().teleportInstantlyTo(allyRoom)
+        repeat(2) { kit.addCrew(kit.player, room, owner = ally) }
+        kit.state.updatePlayerCrew()
+
+        assertFalse(kit.state.isPlayerCrewFull)
+        assertFalse(kit.state.playerHasTooManyCrew())
+
+        kit.addCrew(ally, allyRoom, owner = kit.player)
+        assertTrue(kit.state.isPlayerCrewFull)
+        assertFalse(kit.state.playerHasTooManyCrew())
+
+        kit.addCrew(ally, allyRoom, owner = kit.player)
+        assertTrue(kit.state.playerHasTooManyCrew())
     }
 
     private fun addCrew(kit: InGameTest, count: Int) {

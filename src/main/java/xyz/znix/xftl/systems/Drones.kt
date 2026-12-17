@@ -12,6 +12,7 @@ import xyz.znix.xftl.drones.AbstractDrone
 import xyz.znix.xftl.drones.AbstractExternalDrone
 import xyz.znix.xftl.drones.AbstractIndoorsDrone
 import xyz.znix.xftl.drones.BoardingDrone
+import xyz.znix.xftl.drones.HullRepairDrone
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.savegame.ObjectRefs
 import xyz.znix.xftl.savegame.RefLoader
@@ -170,15 +171,26 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
      *
      * @return True if the given change was made.
      */
-    fun setDronePower(slot: Int, power: Boolean, deferDeployment: Boolean = false): Boolean {
+    fun setDronePower(
+        slot: Int,
+        power: Boolean,
+        deferDeployment: Boolean = false,
+        hullRepairTarget: Ship? = null,
+    ): Boolean {
         val info = drones[slot]
+        val updateTarget = power && info?.type?.type == DroneBlueprint.DroneType.SHIP_REPAIR && info.instance == null
+        if (updateTarget)
+            info?.hullRepairLaunchTarget = hullRepairTarget
         allowDroneDeploy = info
         deferDroneDeploymentFor = if (deferDeployment) info else null
-        return try {
+        val result = try {
             powerManager.setItemPower(slot, power)
         } finally {
             deferDroneDeploymentFor = null
         }
+        if (!result && updateTarget)
+            info?.hullRepairLaunchTarget = null
+        return result
     }
 
     /**
@@ -203,6 +215,7 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         if (!power) {
             info.powered = false
             info.deploymentPending = false
+            info.hullRepairLaunchTarget = null
             for (copy in info.liveCopies)
                 copy.isPowered = false
             return
@@ -248,6 +261,9 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     }
 
     private fun launchCopies(info: DroneInfo) {
+        val hullRepairTarget = info.hullRepairLaunchTarget
+        info.hullRepairLaunchTarget = null
+
         // Launch it if it isn't out, for a drone part.
         if (info.type.type == DroneBlueprint.DroneType.BOARDER && BoardingDrone.boardableShips(ship).isEmpty())
             return
@@ -262,6 +278,8 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
         }
 
         val drone = info.type.makeInstance()
+        if (drone is HullRepairDrone)
+            drone.launchTarget = hullRepairTarget
         info.instance = drone
         drone.init(ship)
         drone.onLaunched()
@@ -339,6 +357,7 @@ class Drones(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     class DroneInfo(val type: DroneBlueprint, instance: AbstractDrone? = null) {
         var powered = instance?.isPowered == true
         var deploymentPending = false
+        var hullRepairLaunchTarget: Ship? = null
 
         /** Its drone, or null if it isn't out. */
         var instance: AbstractDrone? = instance

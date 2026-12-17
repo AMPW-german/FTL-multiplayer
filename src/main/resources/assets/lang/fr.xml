@@ -32,11 +32,13 @@
     <text name="xftl_edit_ship">MODIFIER</text>
     <text name="xftl_clear_edit_ship">ANNULER MODIFS</text>
     <text name="xftl_options_display">Configurer l'affichage</text>
+    <text name="xftl_options_ui_scale">Échelle de l’interface</text>
+    <text name="xftl_options_fleet_scale">Panneaux de flotte</text>
     <text name="xftl_button_back">RETOUR</text>
     <text name="xftl_button_reset">EFFACER</text>
     <text name="xftl_stats_reset_confirm">Êtes-vous sûr ?\nToutes vos statistiques\nseront effacées.</text>
     <text name="xftl_display_title">AFFICHAGE</text>
-    <text name="xftl_display_desc">L'interface nécessite au moins 1920x1080.</text>
+    <text name="xftl_display_desc">Le jeu est mis à l’échelle dans la fenêtre et utilise l’espace supplémentaire.</text>
     <text name="xftl_options_language">Changer de langue</text>
     <text name="xftl_options_export_save">EXPORTER LA PARTIE</text>
     <text name="xftl_options_import_save">IMPORTER UNE PARTIE</text>
@@ -166,7 +168,6 @@
     <text name="xftl_hotkeys_fast_forward">Avance rapide</text>
     <text name="xftl_big_ship_salvage">Le reste de l'épave du grand vaisseau a de quoi récupérer davantage.</text>
     <text name="xftl_hybrid_salvage">L'hybride était fait de deux vaisseaux soudés en un seul : son épave a de quoi récupérer davantage.</text>
-    <text name="xftl_sector_legend_hazard">Dangereux</text>
     <text name="xftl_sector_hazard">Secteur dangereux non identifié</text>
     <text name="xftl_artillery_skill">Artillerie rechargée \1% plus vite</text>
     <text name="xftl_drones_skill">Drones rechargés \1% plus vite</text>

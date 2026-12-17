@@ -14,6 +14,8 @@ import xyz.znix.xftl.weapons.DroneBlueprint
 class HullRepairDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false) {
     override val flightController = CombatFlightController(this)
 
+    internal var launchTarget: Ship? = null
+
     override val coopPaused: Boolean get() = flightController.paused
     override val coopAnimationProgress: Float get() = animationProgress
 
@@ -30,6 +32,14 @@ class HullRepairDrone(type: DroneBlueprint) : AbstractExternalDrone(type, false)
 
     // The hull points this drone will provide before being destroyed.
     private var remainingRepairs = (3..5).random()
+
+    override fun initialFriendlyTargetShip(ownerShip: Ship): Ship {
+        val target = launchTarget ?: return ownerShip
+        launchTarget = null
+        val valid = !target.isDead && game.isShipPresent(target) &&
+                (target === game.player || game.isAlly(target))
+        return if (valid) target else ownerShip
+    }
 
     override fun onInit() {
         offImage = game.getImg("img/ship/drones/${type.droneImage}_base.png")

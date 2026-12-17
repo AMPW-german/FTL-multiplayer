@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 56
+const val COOP_PROTOCOL_VERSION = 59
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -100,6 +100,7 @@ enum class CoopCommandKind {
     ACTIVATE_HACKING,
     ACTIVATE_LOCKDOWN,
     ACTIVATE_CLOAKING,
+    ACTIVATE_BATTERY,
 }
 
 enum class CoopDifficulty {
@@ -156,6 +157,7 @@ data class SnapshotDoor(
 )
 data class SnapshotPowerSource(val type: String, val amount: Int)
 data class SnapshotPowerLevel(val systemId: Long, val level: Int)
+data class SnapshotBackupBattery(val systemId: Long, val timeRemaining: Float?)
 data class SnapshotUpgradeUndo(val systemId: Long, val count: Int)
 
 data class BeamTarget(
@@ -245,6 +247,7 @@ data class SnapshotWeapon(
     val blueprintId: String,
     val powered: Boolean,
     val chargeProgress: Float,
+    val chainCount: Int = 0,
     val targetRoomId: Long?,
     val autofire: Boolean,
     val firing: Boolean = false,
@@ -484,6 +487,7 @@ data class SnapshotShip(
     val overflowItemBlueprintIds: List<String> = emptyList(),
     val jumpAnimationProgress: Float? = null,
     val jumpAnimationArriving: Boolean = false,
+    val backupBatteries: List<SnapshotBackupBattery> = emptyList(),
 )
 data class SeatResources(
     val seatId: Int,
@@ -685,6 +689,7 @@ sealed interface CoopMessage {
         val value: Long,
         val powerLevels: List<SnapshotPowerLevel> = emptyList(),
         val beamTarget: BeamTarget? = null,
+        val droneTargetShipId: Long? = null,
     ) : CoopMessage
     data class Ping(val surface: CoopPingSurface, val x: Float, val y: Float) : CoopMessage
     data class SetPingColour(val colourRgb: Int) : CoopMessage
@@ -907,6 +912,8 @@ object CoopFrameCodec {
                         out.writeFloat(beamTarget.angle)
                         out.writeInt(beamTarget.length)
                     }
+                    out.writeBoolean(message.droneTargetShipId != null)
+                    message.droneTargetShipId?.let(out::writeLong)
                 }
                 is CoopMessage.Ping -> {
                     out.writeByte(24)
@@ -1105,6 +1112,15 @@ object CoopFrameCodec {
                             out.writeBoolean(system.cloakAnimationTimer != null)
                             system.cloakAnimationTimer?.let(out::writeFloat)
                         }
+                        require(ship.backupBatteries.size <= MAX_SNAPSHOT_SYSTEMS)
+                        require(ship.backupBatteries.map { it.systemId }.distinct().size == ship.backupBatteries.size)
+                        out.writeByte(ship.backupBatteries.size)
+                        ship.backupBatteries.forEach { battery ->
+                            require(battery.timeRemaining?.let { it.isFinite() && it >= 0f } != false)
+                            out.writeLong(battery.systemId)
+                            out.writeBoolean(battery.timeRemaining != null)
+                            battery.timeRemaining?.let(out::writeFloat)
+                        }
                         out.writeInt(ship.reactorPower)
                         require(ship.powerReserve.size <= MAX_SNAPSHOT_POWER_SOURCES)
                         out.writeByte(ship.powerReserve.size)
@@ -1119,6 +1135,7 @@ object CoopFrameCodec {
                             out.writeString(weapon.blueprintId)
                             out.writeBoolean(weapon.powered)
                             out.writeFloat(weapon.chargeProgress)
+                            out.writeInt(weapon.chainCount)
                             out.writeLong(weapon.targetRoomId ?: 0L)
                             out.writeBoolean(weapon.autofire)
                             out.writeBoolean(weapon.firing)
@@ -1756,7 +1773,11 @@ object CoopFrameCodec {
                         throw IOException("Invalid beam target angle")
                     BeamTarget(startX, startY, angle, length)
                 } else null
-                CoopMessage.Command(commandId, encounterId, entityId, expectedRevision, kind, value, powerLevels, beamTarget)
+                val droneTargetShipId = if (input.readBoolean()) input.readLong() else null
+                CoopMessage.Command(
+                    commandId, encounterId, entityId, expectedRevision, kind, value,
+                    powerLevels, beamTarget, droneTargetShipId,
+                )
             }
             32 -> CoopMessage.HelloAccepted(input.readString(), input.readString())
             33 -> CoopMessage.LobbyCreated(input.readString(), input.readInt(), input.readString(), input.readString())
@@ -1938,6 +1959,18 @@ object CoopFrameCodec {
                             hackingPulseTimeRemaining, hackedPoweredUp, hackedActive, cloakTimeRemaining, cloakAnimationTimer,
                         )
                     }
+                    val backupBatteryCount = input.readUnsignedByte()
+                    if (backupBatteryCount > MAX_SNAPSHOT_SYSTEMS)
+                        throw IOException("Too many backup batteries in ship snapshot")
+                    val backupBatteries = List(backupBatteryCount) {
+                        val systemId = input.readLong()
+                        val timeRemaining = if (input.readBoolean()) input.readFloat() else null
+                        if (timeRemaining?.let { !it.isFinite() || it < 0f } == true)
+                            throw IOException("Invalid backup battery time remaining")
+                        SnapshotBackupBattery(systemId, timeRemaining)
+                    }
+                    if (backupBatteries.map { it.systemId }.distinct().size != backupBatteries.size)
+                        throw IOException("Duplicate backup battery system")
                     val reactorPower = input.readInt()
                     val powerSourceCount = input.readUnsignedByte()
                     if (powerSourceCount > MAX_SNAPSHOT_POWER_SOURCES)
@@ -1955,6 +1988,7 @@ object CoopFrameCodec {
                             input.readString(),
                             input.readBoolean(),
                             input.readFloat(),
+                            input.readInt(),
                             input.readLong().takeIf { it != 0L },
                             input.readBoolean(),
                             input.readBoolean(),
@@ -2194,6 +2228,7 @@ object CoopFrameCodec {
                         overflowItemBlueprintIds = overflowItemBlueprintIds,
                         jumpAnimationProgress = jumpAnimationProgress,
                         jumpAnimationArriving = jumpAnimationArriving,
+                        backupBatteries = backupBatteries,
                     )
                 }
                 val campaignMap = if (input.readBoolean()) {

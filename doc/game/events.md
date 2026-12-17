@@ -109,9 +109,9 @@ hybrid sectors.
 
 ## Wild Space
 
-Some of the mod's events are wild, and only placed in games with Wild
-Space turned up to them (the new game window's choice, see the game's
-`WildSpace`): a sector's event with `xftlWild="1"` is strange (odd, but it
+Some of the mod's events are wild, and only placed in games started with
+Wild Space turned up to them (see the game's `WildSpace`); new games start
+with it off. A sector's event with `xftlWild="1"` is strange (odd, but it
 could happen), and with `xftlWild="2"` unhinged (anything goes). Games
 with it off (the default) get neither, Strange gets the strange ones, and
 Unhinged both. They're in `events.xml.append` (`XFTL_WILD_STRANGE` and

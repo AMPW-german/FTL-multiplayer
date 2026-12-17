@@ -35,8 +35,7 @@ runs. Most have a `Makefile` target too.
   menus, to pick another ship. They're hidden otherwise (and always with
   `XFTL_SKIP_MENU`).
 - `XFTL_NAMES=<preset>` (or `-Dxftl.names`): use a different set of crew
-  names (in games not started from the main menu's new game window, which
-  has its own choice of them), one of `american`, `english`, `irish`,
+  names in games started outside the menu flow, one of `american`, `english`, `irish`,
   `scottish`, `french`, `spanish`, `italian`, `german`, `russian`, `arabic`,
   `turkish`, `indian`, `chinese`, `japanese`, `korean`, `starwars`,
   `startrek` or `masseffect`, with 100 male and 100 female names each, or

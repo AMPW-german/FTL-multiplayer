@@ -12,6 +12,7 @@ import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.rendering.ITooltipProvider
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 
 /**
  * The main menu, which the game starts in, as in FTL: the stock menu artwork
@@ -70,7 +71,8 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
         }
 
         val input = container.input
-        mousePos.set(input.mouseX, input.mouseY)
+        val uiScale = InterfaceScale.effectiveScale(container, main.profile.uiScale)
+        mousePos.set(InterfaceScale.coordinate(input.mouseX, uiScale), InterfaceScale.coordinate(input.mouseY, uiScale))
 
         credits?.let { rolling ->
             rolling.update(delta)
@@ -83,7 +85,7 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
 
         if (ui.isWindowOpen) {
             hoveredItem = null
-            ui.updateUI(mousePos.x, mousePos.y, shipOffset)
+            ui.updateUI(input.mouseX, input.mouseY, shipOffset)
         } else {
             hoveredItem = items.firstOrNull { it.enabled && it.contains(mousePos.x, mousePos.y) }
         }
@@ -93,27 +95,31 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
         g.clear(Colour.black)
         g.tooltip = null
 
-        drawMenuBackground(container)
+        val uiScale = InterfaceScale.effectiveScale(container, main.profile.uiScale)
+        val uiContainer = InterfaceScale.container(container, uiScale)
+        InterfaceScale.drawScaled(container, uiScale) {
+            drawMenuBackground(uiContainer)
 
-        // The credits rolling, over just the stars, with Back in the
-        // bottom-left corner
-        credits?.let { rolling ->
-            rolling.render(container)
-            drawCreditsBack(container)
-            return
+            // The credits rolling, over just the stars, with Back in the
+            // bottom-left corner
+            val rolling = credits
+            if (rolling != null) {
+                rolling.render(uiContainer)
+                drawCreditsBack(uiContainer)
+            } else {
+                drawItems(uiContainer)
+
+                ui.renderMenuWindows(uiContainer, g)
+
+                g.tooltip?.let { tooltip ->
+                    tooltip.drawTooltip(
+                        g, mousePos.x, mousePos.y, tooltip != lastTooltip,
+                        uiContainer.width, uiContainer.height
+                    )
+                }
+                lastTooltip = g.tooltip
+            }
         }
-
-        drawItems(container)
-
-        ui.renderMenuWindows(container, g)
-
-        g.tooltip?.let { tooltip ->
-            tooltip.drawTooltip(
-                g, mousePos.x, mousePos.y, tooltip != lastTooltip,
-                container.width, container.height
-            )
-        }
-        lastTooltip = g.tooltip
     }
 
     // The stock menu artwork, scaled to cover the window, with the glow of
@@ -161,8 +167,12 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
 
     override fun mousePressed(button: Int, x: Int, y: Int) {
         // The credits' Back button, back to the menu
+        val uiScale = InterfaceScale.effectiveScale(main.gameContainer, main.profile.uiScale)
+        val uiX = InterfaceScale.coordinate(x, uiScale)
+        val uiY = InterfaceScale.coordinate(y, uiScale)
+
         if (credits != null) {
-            if (button == Input.MOUSE_LEFT_BUTTON && creditsBack.contains(x, y))
+            if (button == Input.MOUSE_LEFT_BUTTON && creditsBack.contains(uiX, uiY))
                 credits = null
             return
         }
@@ -174,7 +184,7 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
 
         if (button != Input.MOUSE_LEFT_BUTTON)
             return
-        items.firstOrNull { it.enabled && it.contains(x, y) }?.action?.invoke()
+        items.firstOrNull { it.enabled && it.contains(uiX, uiY) }?.action?.invoke()
     }
 
     override fun mouseReleased(button: Int, x: Int, y: Int) {
@@ -215,12 +225,6 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
         if (!main.continueFromMainMenu())
             main.switchToMainMenu()
     }
-
-    /**
-     * Open the new game window, as New Game does (for the screenshots, see
-     * [xyz.znix.xftl.devutil.ScreenshotDirector]).
-     */
-    fun showNewGameWindow() = newGameClicked(ContinueSave.exists())
 
     /** Open the options window, as Options does (and once another language is picked in it). */
     fun showOptions() = ui.showOptionsWindow()
@@ -264,22 +268,17 @@ class MainMenuState(private val main: MainGame, content: InGameState.GameContent
     }
 
     /**
-     * Pick the difficulty and crew names, then go on to the hangar to pick
-     * the ship, after asking first if a new game would replace the saved
-     * one (no goes back to the choices).
+     * Go on to the hangar to pick the ship and difficulty, after asking first
+     * if a new game would replace the saved one.
      */
     private fun newGameClicked(hasSave: Boolean) {
-        lateinit var setup: NewGameWindow
-        setup = NewGameWindow(scene, { difficulty, namePreset, wildSpace ->
-            val start = { main.startNewGameFromMenu(difficulty, namePreset, wildSpace) }
-            if (hasSave) {
-                val message = scene.translator["xftl_confirm_overwrite_save"]
-                ui.showMenuWindow(ConfirmWindow(scene, message, start) { ui.showMenuWindow(setup) })
-            } else {
-                start()
-            }
-        }, ui::closeMenuWindow)
-        ui.showMenuWindow(setup)
+        val start = { main.switchToShipSelect() }
+        if (hasSave) {
+            val message = scene.translator["xftl_confirm_overwrite_save"]
+            ui.showMenuWindow(ConfirmWindow(scene, message, start) { ui.closeMenuWindow() })
+        } else {
+            start()
+        }
     }
 
     private class Item(val key: String, val enabled: Boolean, val action: () -> Unit) {

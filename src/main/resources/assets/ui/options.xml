@@ -8,9 +8,12 @@
             <widget type="button" pTop="45" pLeft="15" id="display">
                 <widget type="label" text="xftl_options_display"/>
             </widget>
+
+            <widget type="label" class="main-label" text="xftl_options_ui_scale" pLeft="30" pTop="95"/>
+            <widget type="slider" id="uiScale" pLeft="200" pTop="92" pRight="30"/>
         </widget>
 
-        <widget type="window" w="400" h="250" pLeft="450" pRight="0">
+        <widget type="window" w="400" h="250" pLeft="450" pRight="0" id="gameplay">
             <title font="HL2" text="options_frame_gameplay" scale="2" colour="text-dark"/>
 
             <!-- TODO gameplay options -->
@@ -36,8 +39,11 @@
             <widget type="label" class="main-label" text="xftl_options_map_fleet_forecast" pLeft="83" pTop="160" id="mapFleetForecastText"/>
         </widget>
 
-        <widget type="window" w="270" h="150" pLeft="450" pTop="300" pBottom="0" id="multiplayer">
+        <widget type="window" w="400" h="150" pLeft="450" pTop="300" pBottom="0" id="multiplayer">
             <title font="HL2" text="xftl_mainmenu_multiplayer" scale="2" colour="text-dark"/>
+
+            <widget type="label" class="main-label" text="xftl_options_fleet_scale" pLeft="15" pTop="125"/>
+            <widget type="slider" id="fleetPanelScale" pLeft="150" pTop="122" pRight="15"/>
         </widget>
 
         <widget type="window" w="400" h="150" pLeft="0" pTop="300" pBottom="0" id="audio">

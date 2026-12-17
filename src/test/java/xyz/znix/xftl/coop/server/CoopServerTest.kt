@@ -660,6 +660,50 @@ class CoopServerTest {
     }
 
     @Test
+    fun pausedWeaponTargetCancellationAppliesImmediately() {
+        val handled = AtomicInteger()
+        withServer(commandHandler = { _, _, command ->
+            handled.incrementAndGet()
+            CoopMessage.CommandResult(
+                command.commandId, true, 9, command.expectedRevision + 1, "applied"
+            )
+        }) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            start(host, guest)
+
+            host.send(CoopMessage.RequestPause)
+            val paused = host.receive<CoopMessage.PauseState>()
+            guest.receive<CoopMessage.PauseState>()
+
+            host.send(
+                CoopMessage.Command(
+                    1, 1, 0, paused.revision, CoopCommandKind.CANCEL_ORDER,
+                    CoopCommandKind.TARGET_ENEMY.ordinal.toLong(),
+                )
+            )
+            val cancelResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(cancelResult.accepted)
+            assertEquals("applied", cancelResult.reason)
+            assertEquals(1, handled.get())
+
+            host.send(
+                CoopMessage.Command(
+                    2, 1, 0, cancelResult.revision, CoopCommandKind.CANCEL_ORDER,
+                    CoopCommandKind.TARGET_BEAM.ordinal.toLong(),
+                )
+            )
+            val beamCancelResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(beamCancelResult.accepted)
+            assertEquals("applied", beamCancelResult.reason)
+            assertEquals(2, handled.get())
+        }
+    }
+
+    @Test
     fun slowReceiverIsDisconnectedWithoutBlockingOtherSeats() {
         val largeReason = "x".repeat(4000)
         withServer(maxConnections = 6, maxSessions = 2, outboundQueueCapacity = 2, commandHandler = { _, _, command ->

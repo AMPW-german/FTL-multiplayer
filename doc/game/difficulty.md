@@ -1,11 +1,11 @@
 # Difficulty
 
 The four difficulties: vanilla's Easy, Normal and Hard, and XFTL's own
-Insane after them, picked in the main menu's new game window
-(`NewGameWindow`). Every value is a property of `Difficulty`
-(`game/Difficulty.kt`), so the rest of the game asks the difficulty rather
-than checking which one it is. Where Insane does what Hard does, the code
-asks `Difficulty.atLeast(HARD)`.
+Insane after them. New games offer the retail three in the hangar; Insane
+remains for games already started with it. Every value is a property of
+`Difficulty` (`game/Difficulty.kt`), so the rest of the game asks the
+difficulty rather than checking which one it is. Where Insane does what
+Hard does, the code asks `Difficulty.atLeast(HARD)`.
 
 The difficulty's saved by its name, in the game, the profile's unlocks and
 the statistics, so older saves load as they were.
@@ -33,7 +33,7 @@ the statistics, so older saves load as they were.
 | The fleet's head start, in jumps (`fleetHeadStartJumps`) | 0 | 0 | 0 | 1 | `Sector` (`dangerZoneCentre`), `Sector.startFleetPursuit`, `InGameState.advanceFleetLastStand` |
 | The fleet's extra step, every so many jumps (`fleetExtraStepEvery`) | never | never | never | 4 | `Sector.isFleetExtraStep`, `InGameState.advanceFleet` |
 | Enemies aim at the key systems (`enemiesTargetKeySystems`) | no | no | no | yes | `ShipAI.keySystemTarget` |
-| Name (`startButtonKey`) | `easy_button` | `normal_button` | `hard_button` | `xftl_insane_button` | `NewGameWindow`, `PauseWindow`, `StatisticsWindow` |
+| Name (`startButtonKey`) | `easy_button` | `normal_button` | `hard_button` | `xftl_insane_button` | `StartGameButton`, `PauseWindow`, `StatisticsWindow` |
 | Achievement unlocked on it (`achievementUnlockKey`) | `ach_easy` | `ach_normal` | `ach_hard` | `xftl_ach_insane` | `PauseWindow`, `AchievementsWindow` |
 
 ## Insane's Rebel fleet

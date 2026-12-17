@@ -131,7 +131,7 @@ abstract class AbstractExternalDrone(
                 onEnemy -> ownerShip.sys.pickDroneTarget(ownerShip)
                     ?: error("Cannot deploy drone '${type.name}' with no enemy present!")
 
-                else -> ownerShip
+                else -> initialFriendlyTargetShip(ownerShip)
             }
         }
 
@@ -141,6 +141,8 @@ abstract class AbstractExternalDrone(
 
         onInit()
     }
+
+    protected open fun initialFriendlyTargetShip(ownerShip: Ship): Ship = ownerShip
 
     protected abstract fun onInit()
 

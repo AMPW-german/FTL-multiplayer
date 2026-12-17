@@ -6,6 +6,7 @@ import xyz.znix.xftl.math.ConstPoint
 import xyz.znix.xftl.math.IPoint
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.DisplayMode
+import xyz.znix.xftl.sys.WindowMode
 
 /**
  * The display options, from the options window: the sizes the game can be
@@ -20,11 +21,21 @@ class DisplayWindow(private val game: InGameState, private val close: () -> Unit
     private val textFont = game.getFont("JustinFont12Bold")
     private val buttonFont = game.getFont("JustinFont12Bold")
 
-    override val size: IPoint = ConstPoint(WIDTH, TOP + (modes.size + 1) * ROW + PADDING)
+    override val size: IPoint = ConstPoint(WIDTH, TOP + (modes.size + 2) * ROW + PADDING)
+
+    private val windowModeButtons = WindowMode.values().mapIndexed { i, windowMode ->
+        val slotWidth = (WIDTH - 2 * PADDING) / WindowMode.values().size
+        object : Buttons.BasicButton(
+            game, ConstPoint(PADDING + i * slotWidth, TOP), ConstPoint(slotWidth - 6, ROW - 4),
+            game.translator[windowMode.translationKey], 4, buttonFont, BUTTON_TEXT_Y, { chooseWindowMode(windowMode) }
+        ) {
+            override val disabled: Boolean get() = container.currentWindowMode == windowMode
+        }
+    }
 
     private val modeButtons = modes.mapIndexed { i, mode ->
         object : Buttons.BasicButton(
-            game, ConstPoint(PADDING, TOP + i * ROW), ConstPoint(WIDTH - 2 * PADDING, ROW - 4),
+            game, ConstPoint(PADDING, TOP + (i + 1) * ROW), ConstPoint(WIDTH - 2 * PADDING, ROW - 4),
             mode.label, 4, buttonFont, BUTTON_TEXT_Y, { choose(mode) }
         ) {
             // The size it's at now can't be picked again
@@ -33,13 +44,19 @@ class DisplayWindow(private val game: InGameState, private val close: () -> Unit
     }
 
     private val closeButton = Buttons.BasicButton(
-        game, ConstPoint(PADDING, TOP + modes.size * ROW + 6), ConstPoint(WIDTH - 2 * PADDING, ROW - 4),
+        game, ConstPoint(PADDING, TOP + (modes.size + 1) * ROW + 6), ConstPoint(WIDTH - 2 * PADDING, ROW - 4),
         game.translator["xftl_button_back"], 4, buttonFont, BUTTON_TEXT_Y, close
     )
 
     init {
+        buttons += windowModeButtons
         buttons += modeButtons
         buttons += closeButton
+    }
+
+    private fun chooseWindowMode(windowMode: WindowMode) {
+        container.setWindowMode(windowMode)
+        game.mainGame.profile.displayWindowMode = windowMode
     }
 
     private fun choose(mode: DisplayMode) {
@@ -47,7 +64,7 @@ class DisplayWindow(private val game: InGameState, private val close: () -> Unit
         // Remember it for next time; the one it started at needn't be, so it
         // still fits if the screen changes
         game.mainGame.profile.displayWindowSize =
-            if (mode.recommended) null else mode.windowWidth to mode.windowHeight
+            if (mode.recommended) null else mode.pixelWidth to mode.pixelHeight
     }
 
     override fun draw(g: Graphics) {

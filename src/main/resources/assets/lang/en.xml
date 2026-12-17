@@ -25,11 +25,16 @@
     <text name="xftl_select_datafile_invalid">That isn't FTL's ftl.dat file, and there's no ftl.dat next to it: \1</text>
 
     <text name="xftl_options_display">Configure Display Settings</text>
+    <text name="xftl_options_ui_scale">UI scale</text>
+    <text name="xftl_options_fleet_scale">Fleet panels</text>
     <text name="xftl_button_back">BACK</text>
     <text name="xftl_button_reset">RESET</text>
     <text name="xftl_stats_reset_confirm">Are you sure?\nThis will erase all\nyour statistics.</text>
     <text name="xftl_display_title">DISPLAY SETTINGS</text>
-    <text name="xftl_display_desc">The interface needs at least 1920x1080.</text>
+    <text name="xftl_display_desc">Choose how the game is shown, then the resolution it renders at.</text>
+    <text name="xftl_window_mode_windowed">WINDOWED</text>
+    <text name="xftl_window_mode_borderless">BORDERLESS</text>
+    <text name="xftl_window_mode_exclusive">EXCLUSIVE</text>
     <!-- The language options (LanguageWindow), which show each language's name in itself -->
     <text name="xftl_options_language">Change Language</text>
     <text name="xftl_options_export_save">EXPORT SAVE</text>
@@ -198,7 +203,6 @@
     <!-- XFTL's own nebulas, see doc/game/nebulas.md -->
     <text name="xftl_big_ship_salvage">The rest of the bigger ship's wreckage has more to salvage.</text>
     <text name="xftl_hybrid_salvage">The hybrid was two ships welded into one, and its wreckage has more to salvage.</text>
-    <text name="xftl_sector_legend_hazard">Hazardous</text>
     <text name="xftl_sector_hazard">Unidentified Hazardous Sector</text>
     <text name="xftl_artillery_skill">\1% faster artillery charge</text>
     <text name="xftl_drones_skill">\1% faster drone charge</text>

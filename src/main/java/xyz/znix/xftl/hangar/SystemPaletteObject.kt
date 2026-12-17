@@ -5,6 +5,9 @@ import xyz.znix.xftl.systems.Artillery
 
 /**
  * This is a palette containing all the systems not present on the ship.
+ *
+ * Outside the editor, where the palette isn't usable, this instead shows the
+ * systems the ship starts with.
  */
 class SystemPaletteObject(val editor: ShipEditor) : UIObject {
     override val selectPriority: Int get() = -1
@@ -17,12 +20,18 @@ class SystemPaletteObject(val editor: ShipEditor) : UIObject {
     var x: Int = 0
 
     init {
-        updateSystems()
+        update()
+    }
+
+    fun update() {
+        if (editor.state.isShipEdited) {
+            updateSystems()
+        } else {
+            updateInstalledSystems()
+        }
     }
 
     override fun draw(g: Graphics) {
-        updateSystems()
-
         val y = editor.editorHeight - height - 10
         val title = "SYSTEMS"
         editor.state.windowRenderer.renderWithTitleTab(g, editor.titleTab, editor.titleFont, x, y, width, height, title)
@@ -55,6 +64,20 @@ class SystemPaletteObject(val editor: ShipEditor) : UIObject {
 
     override fun canSelectFrom(mouseX: Int, mouseY: Int): Boolean {
         return false
+    }
+
+    private fun updateInstalledSystems() {
+        val installed = editor.ship.rooms.mapNotNull { room ->
+            room.system?.takeIf { it.startingPower > 0 }
+        }
+
+        if (systems.map { it.system } == installed)
+            return
+
+        systems.clear()
+        for (system in installed) {
+            systems += SystemObject(editor, null, 0, 0, system)
+        }
     }
 
     fun updateSystems() {

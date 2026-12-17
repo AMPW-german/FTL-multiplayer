@@ -36,6 +36,8 @@ import xyz.znix.xftl.shipgen.ShipGenerator;
 import xyz.znix.xftl.shipgen.ShipScaling;
 import xyz.znix.xftl.sys.GameContainer;
 import xyz.znix.xftl.sys.Input;
+import xyz.znix.xftl.sys.InterfaceScale;
+import xyz.znix.xftl.sys.ResizedContainer;
 import xyz.znix.xftl.sys.ResourceContext;
 import xyz.znix.xftl.systems.*;
 import xyz.znix.xftl.ui.SpecDeserialiser;
@@ -184,10 +186,15 @@ public class InGameState extends MainGame.GameState {
 
     private final Point playerShipOffset = new Point(0, 0);
 
-    // The size of the screen, set while rendering, for the projectiles
-    // flying across it (see getPlayerSpaceScreen)
-    private int screenWidth = 1920;
-    private int screenHeight = 1080;
+    // The size of the combat view, set while rendering. Projectiles use it
+    // for flying across the screen (see getPlayerSpaceScreen).
+    private float viewScale = 1.0f;
+    private float viewWidth = 1920;
+    private float viewHeight = 1080;
+
+    // The layer for drawing the combat view. Shared between all games,
+    // the same as the matrices.
+    private static final ViewLayer VIEW_LAYER = new ViewLayer();
 
     /**
      * The quest events that couldn't be fit in the current sector,
@@ -812,8 +819,8 @@ public class InGameState extends MainGame.GameState {
      */
     @Nullable
     private Room roomUnderMouse(GameContainer container, Ship ship, IPoint shipPos) {
-        tempPoint.setX(container.getInput().getMouseX());
-        tempPoint.setY(container.getInput().getMouseY());
+        tempPoint.setX(toViewX(container.getInput().getMouseX()));
+        tempPoint.setY(toViewY(container.getInput().getMouseY()));
         tempPoint.minusAssign(shipPos);
         ship.screenPosToShipPos(tempPoint);
 
@@ -836,8 +843,9 @@ public class InGameState extends MainGame.GameState {
                 hoveredRoom = room;
         }
 
-        // Hovering over the player
-        Room playerRoom = roomUnderMouse(container, player, playerShipOffset);
+        // Hovering over the primary ship
+        Ship primaryShip = coopFocusedProjection == null ? player : coopFocusedProjection;
+        Room playerRoom = roomUnderMouse(container, primaryShip, playerShipOffset);
         if (playerRoom != null)
             hoveredRoom = playerRoom;
 
@@ -871,11 +879,67 @@ public class InGameState extends MainGame.GameState {
         shipUI.hotkeyPressed(key, in);
     }
 
+    private float getResolutionScale(GameContainer container) {
+        return InterfaceScale.INSTANCE.resolutionScale(container);
+    }
+
+    private float getUiScale(GameContainer container) {
+        float userScale = mainGame == null ? 1f : mainGame.getProfile().getUiScale();
+        return InterfaceScale.INSTANCE.effectiveScale(container, userScale);
+    }
+
+    private int uiCoordinate(GameContainer container, int value) {
+        return InterfaceScale.INSTANCE.coordinate(value, getUiScale(container));
+    }
+
+    private int pauseCoordinate(GameContainer container, int value) {
+        return InterfaceScale.INSTANCE.coordinate(value, getResolutionScale(container));
+    }
+
+    /**
+     * How much the combat view - the ships, their windows and projectiles
+     * flying between them - is scaled up, using extra space on larger
+     * screens. The interface outside them is unaffected, except for moving
+     * out of their way.
+     */
+    public float getViewScale() {
+        return viewScale;
+    }
+
+    /** Convert an X coordinate from the game's space to the combat view's (see viewScale). */
+    public int toViewX(int x) {
+        return (int) Math.floor(x / viewScale);
+    }
+
+    /** Convert a Y coordinate from the game's space to the combat view's (see viewScale). */
+    public int toViewY(int y) {
+        return (int) Math.floor(y / viewScale);
+    }
+
+    // Draw [draw] in the combat view's space, scaled up (see viewScale)
+    private void drawInView(Runnable draw) {
+        if (viewScale == 1f) {
+            draw.run();
+            return;
+        }
+        VIEW_LAYER.draw(viewWidth, viewHeight, () -> {
+            draw.run();
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
     @Override
     public void render(@NotNull GameContainer container, @NotNull Graphics g) throws SlickException {
         g.clear(Colour.black);
-        screenWidth = container.getWidth();
-        screenHeight = container.getHeight();
+
+        // The interface gets all the space there is, but the combat view
+        // is blown up to the interface's size when there's enough space that
+        // doing so doesn't make it too small.
+        viewScale = Math.max(1f, Math.min(container.getWidth() / 1920f, container.getHeight() / 1080f));
+        viewWidth = container.getWidth() / viewScale;
+        viewHeight = container.getHeight() / viewScale;
+        GameContainer viewContainer = viewScale == 1f ? container
+                : new ResizedContainer(container, (int) viewWidth, (int) viewHeight);
 
         currentBeacon.getEnvironment(this).renderBackground(container, g);
 
@@ -886,7 +950,7 @@ public class InGameState extends MainGame.GameState {
         // middle of the screen.
         if (getEnemy() == null && getWingmen().isEmpty()) {
             int hullCentre = primaryShip.getHullOffset().getX() + primaryShip.getHullImage().getWidth() / 2;
-            playerShipOffset.setX(container.getWidth() / 2 - hullCentre);
+            playerShipOffset.setX((int) viewWidth / 2 - hullCentre);
         } else if (primaryShip.getType().getShipSize() > 1) {
             // Ships bigger than vanilla can fight several enemy ships at
             // once, so they stay in the same place to leave room for their
@@ -901,93 +965,136 @@ public class InGameState extends MainGame.GameState {
         }
         playerShipOffset.setY(170);
 
-        // Get the primary ship away from the top UI
-        g.pushTransform();
-        g.translate(playerShipOffset.getX(), playerShipOffset.getY());
-        primaryShip.render(g, true, hoveredRoom);
-        renderWeaponTargeting(g, primaryShip);
-        if (coopFocusedProjection != null)
-            primaryShip.renderPendingTargets(player);
-        g.popTransform();
+        drawInView(() -> {
+            // Get the primary ship away from the top UI
+            g.pushTransform();
+            g.translate(playerShipOffset.getX(), playerShipOffset.getY());
+            primaryShip.render(g, true, hoveredRoom);
+            renderWeaponTargeting(g, primaryShip);
+            if (coopFocusedProjection != null)
+                primaryShip.renderPendingTargets(player);
+            g.popTransform();
+        });
 
-        shipUI.render(container, g);
+        float uiScale = getUiScale(container);
+        GameContainer uiContainer = InterfaceScale.INSTANCE.container(container, uiScale);
 
-        // The windows of the ships the player's facing. If one's neutral but
-        // the player still has crew inside, they can see inside, to control
-        // and recover them.
-        for (Opponent opponent : opponents) {
-            opponent.getUi().render(container, g, hoveredRoom, opponent.isInteriorVisible(player), opponent.getHostile(),
-                    opponent.getAlly());
-        }
+        InterfaceScale.INSTANCE.drawScaled(container, uiScale, () -> {
+            shipUI.render(uiContainer, g);
+            return kotlin.Unit.INSTANCE;
+        });
 
-        // The ships jumping away (see JumpAwayEffect)
-        for (JumpAwayEffect effect : jumpAwayEffects) {
-            effect.update(renderingDeltaTime);
-            effect.render(g);
-        }
-        jumpAwayEffects.removeIf(JumpAwayEffect::isFinished);
+        drawInView(() -> {
+            // The windows of the ships the player's facing. If one's neutral but
+            // the player still has crew inside, they can see inside, to control
+            // and recover them.
+            for (Opponent opponent : opponents) {
+                opponent.getUi().render(viewContainer, g, hoveredRoom, opponent.isInteriorVisible(player), opponent.getHostile(),
+                        opponent.getAlly());
+            }
+
+            // The ships jumping away (see JumpAwayEffect)
+            for (JumpAwayEffect effect : jumpAwayEffects) {
+                effect.update(renderingDeltaTime);
+                effect.render(g);
+            }
+            jumpAwayEffects.removeIf(JumpAwayEffect::isFinished);
+        });
 
         shipUI.renderCrewSelection(g);
 
-        // Draw the paused text before the UI, so the UI goes on top.
+        // Draw the paused text before the UI's windows, so they go on top.
         // It goes above the weapons boxes, however many rows of them there are.
-        if (paused) {
+        if (paused) InterfaceScale.INSTANCE.drawScaled(container, uiScale, () -> {
             Image pauseImg = getImg("img/Text_pause2.png");
-            int imgY = container.getHeight() - 193 - shipUI.getWeaponBoxStackHeight();
-            int imgX = container.getWidth() / 2 - pauseImg.getWidth() / 2;
+            int imgY = uiContainer.getHeight() - 193 - shipUI.getWeaponBoxStackHeight();
+            int imgX = uiContainer.getWidth() / 2 - pauseImg.getWidth() / 2;
             pauseImg.draw(imgX, imgY);
 
             String pauseKey = getButtonNameForHotkey(VanillaHotkeys.PAUSE, "<unbound>");
             String pauseText = getTranslator().get("paused_text").replace("\\1", pauseKey);
             pauseFont.drawStringCentred(
-                    container.getWidth() / 2f, imgY + 11 + 53,
+                    uiContainer.getWidth() / 2f, imgY + 11 + 53,
                     0,
                     pauseText, Constants.PAUSE_TEXT_COLOUR
             );
-        }
+            return kotlin.Unit.INSTANCE;
+        });
 
-        // Draw solar flares and pulsar pulses
+        // Draw solar flares and pulsar pulses over the ships and the main
+        // interface, but beneath any windows.
         currentBeacon.getEnvironment(this).renderOverlay(container, g);
 
-        shipUI.renderMenus(container, g);
+        Input input = container.getInput();
+        boolean mouseShown = !XftlDebug.INSTANCE.getRecording() || XftlDebug.INSTANCE.getRecordingMouse() != null;
+        String autoplayStatusValue = AutoplayDirector.getStatus();
+        // (or the events viewer's, which event it's on)
+        if (autoplayStatusValue == null)
+            autoplayStatusValue = EventsDemo.getStatus();
+        if (autoplayStatusValue == null && XftlDebug.INSTANCE.getEnabled() && !XftlDebug.INSTANCE.getRecording()) {
+            autoplayStatusValue = debugStatus();
+        }
+        final String autoplayStatus = autoplayStatusValue;
+        boolean overlayInterfaceNeeded = shipUI.getOpenWindow() != null || autoplayStatus != null ||
+                (!shipUI.isPauseWindowOpen() && g.getTooltip() != null && mouseShown);
+        if (overlayInterfaceNeeded) InterfaceScale.INSTANCE.drawScaled(container, uiScale, () -> {
+            shipUI.renderCurrentMenu(uiContainer, g);
+
+            // Render the tooltip, except in screenshots, where it would just be
+            // wherever the mouse happens to be. The escape menu's tooltip is
+            // drawn in its own scale below.
+            ITooltipProvider tooltip = g.getTooltip();
+            if (!shipUI.isPauseWindowOpen() && tooltip != null && mouseShown) {
+                tooltip.drawTooltip(g,
+                        uiCoordinate(container, input.getMouseX()), uiCoordinate(container, input.getMouseY()),
+                        tooltip != lastFameTooltip,
+                        uiContainer.getWidth(), uiContainer.getHeight()
+                );
+            }
+            lastFameTooltip = tooltip;
+
+            // The automatic playtest's progress, in the top right corner
+            // (in the same small font as the build's version, in the bottom right),
+            // or in debug mode, where the player is
+            if (autoplayStatus != null) {
+                getFont("JustinFont8").drawStringLeftAligned(uiContainer.getWidth() - 4f, 10f, autoplayStatus,
+                        new Colour(1f, 1f, 1f, 0.5f));
+            }
+            return kotlin.Unit.INSTANCE;
+        });
+        if (!overlayInterfaceNeeded)
+            lastFameTooltip = g.getTooltip();
+
+        // The escape menu uses only the automatic resolution scale, not the
+        // player's interface adjustment, so it stays consistent while that
+        // adjustment is changed in its options window.
+        if (shipUI.isPauseWindowOpen()) {
+            float pauseScale = getResolutionScale(container);
+            GameContainer pauseContainer = InterfaceScale.INSTANCE.container(container, pauseScale);
+            InterfaceScale.INSTANCE.drawScaled(container, pauseScale, () -> {
+                shipUI.renderPauseMenu(pauseContainer, g);
+
+                ITooltipProvider tooltip = g.getTooltip();
+                if (tooltip != null && mouseShown) {
+                    tooltip.drawTooltip(g,
+                            pauseCoordinate(container, input.getMouseX()), pauseCoordinate(container, input.getMouseY()),
+                            tooltip != lastFameTooltip,
+                            pauseContainer.getWidth(), pauseContainer.getHeight()
+                    );
+                }
+                lastFameTooltip = tooltip;
+                return kotlin.Unit.INSTANCE;
+            });
+        }
 
         if (debugConsoleVisible) {
             g.setTooltip(null);
             getDebugConsole().render(container, g);
         }
 
-        // Render the tooltip, except in screenshots, where it would just be
-        // wherever the mouse happens to be
-        ITooltipProvider tooltip = g.getTooltip();
-        boolean mouseShown = !XftlDebug.INSTANCE.getRecording() || XftlDebug.INSTANCE.getRecordingMouse() != null;
-        if (tooltip != null && mouseShown) {
-            Input in = container.getInput();
-            tooltip.drawTooltip(g,
-                    in.getMouseX(), in.getMouseY(),
-                    tooltip != lastFameTooltip,
-                    container.getWidth(), container.getHeight()
-            );
-        }
-        lastFameTooltip = tooltip;
-
         String caption = XftlDebug.INSTANCE.getRecordingCaption();
         if (caption != null) {
             drawRecordingCaption(g, caption);
-        }
-
-        // The automatic playtest's progress, in the top right corner
-        // (in the same small font as the build's version, in the bottom right),
-        // or in debug mode, where the player is
-        String autoplayStatus = AutoplayDirector.getStatus();
-        // (or the events viewer's, which event it's on)
-        if (autoplayStatus == null)
-            autoplayStatus = EventsDemo.getStatus();
-        if (autoplayStatus == null && XftlDebug.INSTANCE.getEnabled() && !XftlDebug.INSTANCE.getRecording()) {
-            autoplayStatus = debugStatus();
-        }
-        if (autoplayStatus != null) {
-            getFont("JustinFont8").drawStringLeftAligned(container.getWidth() - 4f, 10f, autoplayStatus,
-                    new Colour(1f, 1f, 1f, 0.5f));
         }
     }
 
@@ -1111,7 +1218,7 @@ public class InGameState extends MainGame.GameState {
         // Show any rewards kept for the end of the fight, once it's over
         // some other way (such as the last ship escaping, or the player
         // jumping away)
-        if (!fleetRewards.isEmpty() && !hasHostileShipsOtherThan(null) && shipUI != null) {
+        if (!fleetRewards.isEmpty() && !hasHostileShipsOtherThan(null)) {
             kotlin.Pair<Ship, Event> special = fleetRewards.takeSpecial();
             if (special != null)
                 showFullRewards(special.getFirst(), special.getSecond());
@@ -1120,13 +1227,7 @@ public class InGameState extends MainGame.GameState {
 
         // The player's weapons only stop when every ship they're fighting is
         // cloaked, since they can still fire at the others.
-        List<Ship> opponents = getOpponentShips(player);
-        boolean allCloaked = !opponents.isEmpty();
-        for (Ship opponent : opponents) {
-            if (!opponent.isCloakActive())
-                allCloaked = false;
-        }
-        player.setOpponentCloakActive(allCloaked);
+        player.setOpponentCloakActive(allOpponentShipsCloaked(player));
 
         if (!isInDanger()) {
             // If the player isn't fighting a ship, there are no borders (not yet implemented), and they're not
@@ -2586,7 +2687,7 @@ public class InGameState extends MainGame.GameState {
             boolean isMain = opponent == getMainOpponent();
 
             ship.update(dt);
-            ship.setOpponentCloakActive(player.isCloakActive());
+            ship.setOpponentCloakActive(allOpponentShipsCloaked(ship));
 
             // An ally fights too, at the player's enemies (see ShipAI)
             if (opponent.getAlly() && !ship.isGone() && opponent.getCoopSeatId() == null)
@@ -3405,7 +3506,7 @@ public class InGameState extends MainGame.GameState {
     public int[] getPlayerSpaceScreen() {
         int x = playerShipOffset.getX();
         int y = playerShipOffset.getY();
-        return new int[]{-x, -y, screenWidth - x, screenHeight - y};
+        return new int[]{-x, -y, (int) viewWidth - x, (int) viewHeight - y};
     }
 
     public Ship getPlayer() {
@@ -3521,6 +3622,20 @@ public class InGameState extends MainGame.GameState {
         int side = sideOf(source);
         int otherSide = sideOf(other);
         return side != 0 && otherSide != 0 && side != otherSide;
+    }
+
+    /**
+     * True if [source] is fighting at least one ship, and every one of them
+     * is cloaked.
+     */
+    private boolean allOpponentShipsCloaked(Ship source) {
+        List<Ship> opponents = getOpponentShips(source);
+        boolean allCloaked = !opponents.isEmpty();
+        for (Ship opponent : opponents) {
+            if (!opponent.isCloakActive())
+                allCloaked = false;
+        }
+        return allCloaked;
     }
 
     /**
@@ -4652,11 +4767,20 @@ public class InGameState extends MainGame.GameState {
     }
 
     public boolean isPlayerCrewFull() {
-        return playerCrew.size() >= player.getMaxCrew();
+        return playerOwnedCrewCount() >= player.getMaxCrew();
     }
 
     public boolean playerHasTooManyCrew() {
-        return playerCrew.size() > player.getMaxCrew();
+        return playerOwnedCrewCount() > player.getMaxCrew();
+    }
+
+    private int playerOwnedCrewCount() {
+        int count = 0;
+        for (LivingCrew crew : playerCrew) {
+            if (crew.getOwnerShip() == player)
+                count++;
+        }
+        return count;
     }
 
     public interface RoomClickListener {

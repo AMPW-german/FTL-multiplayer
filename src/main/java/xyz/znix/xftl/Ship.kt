@@ -1485,14 +1485,14 @@ class Ship(
 
     /**
      * Whether this ship can see the crew in [room], to mind control them:
-     * its own rooms always; any with the Lifeform Scanner or a Slug (see
-     * [sensesLifeforms]); otherwise, for the player, the rooms they can see
-     * (with their sensors and so on, see Room.playerHasVision), and for an
+     * its own rooms always, and its fleet's in co-op; any with the Lifeform
+     * Scanner or a Slug (see [sensesLifeforms]); otherwise, for the player,
+     * the rooms they can see (with their sensors and so on, see Room.playerHasVision), and for an
      * enemy, the player's ship with its sensors at level 2 (as the player's
      * need to be), and the rooms its own boarders are in.
      */
     fun canSeeInto(room: Room): Boolean {
-        if (room.ship == this || sensesLifeforms)
+        if (room.ship == this || (coopFleetMember && room.ship.coopFleetMember) || sensesLifeforms)
             return true
         if (isPlayerShip)
             return room.playerHasVision

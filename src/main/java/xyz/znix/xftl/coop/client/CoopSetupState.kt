@@ -11,6 +11,7 @@ import xyz.znix.xftl.rendering.Colour
 import xyz.znix.xftl.rendering.Graphics
 import xyz.znix.xftl.sys.GameContainer
 import xyz.znix.xftl.sys.Input
+import xyz.znix.xftl.sys.InterfaceScale
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 
@@ -68,8 +69,9 @@ class CoopSetupState(
     }
 
     override fun update(container: GameContainer, delta: Float) {
-        mouseX = container.input.mouseX
-        mouseY = container.input.mouseY
+        val uiScale = InterfaceScale.effectiveScale(container, main.profile.uiScale)
+        mouseX = InterfaceScale.coordinate(container.input.mouseX, uiScale)
+        mouseY = InterfaceScale.coordinate(container.input.mouseY, uiScale)
         updateContinuousBackspace(container.input, delta)
         val activeSession = session ?: return
         activeSession.update()
@@ -100,33 +102,37 @@ class CoopSetupState(
         }
     }
 
-    override fun render(container: GameContainer, g: Graphics) {
-        g.clear(Colour.black)
-        val width = 620
-        val height = 420
-        val x = (container.width - width) / 2
-        val y = (container.height - height) / 2
-        scene.windowRenderer.render(x, y, width, height)
-        titleFont.drawStringCentred(x.toFloat(), y + 42f, width.toFloat(), "MULTIPLAYER", Colour.white)
-        smallFont.drawString(x + 34f, y + 68f, "Trusted LAN/VPN only. Use a room ID to join, or a game/save ID to reclaim your captain.", Colour.lightGray)
-        smallFont.drawString(x + 34f, y + 84f, "There is no public matchmaking.", Colour.lightGray)
-        fields.forEachIndexed { index, field -> field.draw(g, x + 50, y + 105 + index * 48, index == focused) }
-        val busy = client?.phase == CoopClient.Phase.CONNECTING || connectActionInFlight
-        drawButton(g, x + 50, y + 300, 150, "CREATE FLEET", !busy)
-        drawButton(g, x + 220, y + 300, 150, "JOIN BY ID", !busy)
-        drawButton(g, x + 50, y + 355, 100, "BACK", true)
-        drawButton(g, x + 390, y + 355, 170, "VIEW: ${main.profile.coopFleetPlacement}/${main.profile.coopFleetFacing}", true)
-        val phaseText = when {
-            activeSessionError() != null -> status
-            client?.phase == CoopClient.Phase.CONNECTING -> "Connecting / checking game version..."
-            client?.phase == CoopClient.Phase.CONNECTED -> status
-            else -> status
-        }
-        val colour = if (client?.phase == CoopClient.Phase.FAILED) Colour.red else Colour.white
-        if (font.getWidth(phaseText) > width - 60) {
-            smallFont.drawStringCentred(x.toFloat(), y + 280f, width.toFloat(), phaseText.take(95), colour)
-        } else {
-            font.drawStringCentred(x.toFloat(), y + 280f, width.toFloat(), phaseText, colour)
+    override fun render(rawContainer: GameContainer, g: Graphics) {
+        val uiScale = InterfaceScale.effectiveScale(rawContainer, main.profile.uiScale)
+        val container = InterfaceScale.container(rawContainer, uiScale)
+        InterfaceScale.drawScaled(rawContainer, uiScale) {
+            g.clear(Colour.black)
+            val width = 620
+            val height = 420
+            val x = (container.width - width) / 2
+            val y = (container.height - height) / 2
+            scene.windowRenderer.render(x, y, width, height)
+            titleFont.drawStringCentred(x.toFloat(), y + 42f, width.toFloat(), "MULTIPLAYER", Colour.white)
+            smallFont.drawString(x + 34f, y + 68f, "Trusted LAN/VPN only. Use a room ID to join, or a game/save ID to reclaim your captain.", Colour.lightGray)
+            smallFont.drawString(x + 34f, y + 84f, "There is no public matchmaking.", Colour.lightGray)
+            fields.forEachIndexed { index, field -> field.draw(g, x + 50, y + 105 + index * 48, index == focused) }
+            val busy = client?.phase == CoopClient.Phase.CONNECTING || connectActionInFlight
+            drawButton(g, x + 50, y + 300, 150, "CREATE FLEET", !busy)
+            drawButton(g, x + 220, y + 300, 150, "JOIN BY ID", !busy)
+            drawButton(g, x + 50, y + 355, 100, "BACK", true)
+            drawButton(g, x + 390, y + 355, 170, "VIEW: ${main.profile.coopFleetPlacement}/${main.profile.coopFleetFacing}", true)
+            val phaseText = when {
+                activeSessionError() != null -> status
+                client?.phase == CoopClient.Phase.CONNECTING -> "Connecting / checking game version..."
+                client?.phase == CoopClient.Phase.CONNECTED -> status
+                else -> status
+            }
+            val colour = if (client?.phase == CoopClient.Phase.FAILED) Colour.red else Colour.white
+            if (font.getWidth(phaseText) > width - 60) {
+                smallFont.drawStringCentred(x.toFloat(), y + 280f, width.toFloat(), phaseText.take(95), colour)
+            } else {
+                font.drawStringCentred(x.toFloat(), y + 280f, width.toFloat(), phaseText, colour)
+            }
         }
     }
 
@@ -144,17 +150,21 @@ class CoopSetupState(
 
     override fun mousePressed(button: Int, x: Int, y: Int) {
         if (button != Input.MOUSE_LEFT_BUTTON) return
-        val bx = (main.gameContainer.width - 620) / 2
-        val by = (main.gameContainer.height - 420) / 2
+        val uiScale = InterfaceScale.effectiveScale(main.gameContainer, main.profile.uiScale)
+        val container = InterfaceScale.container(main.gameContainer, uiScale)
+        val uiX = InterfaceScale.coordinate(x, uiScale)
+        val uiY = InterfaceScale.coordinate(y, uiScale)
+        val bx = (container.width - 620) / 2
+        val by = (container.height - 420) / 2
         val clickedField = fields.withIndex().firstOrNull { (index, field) ->
-            field.contains(x, y, bx + 50, by + 105 + index * 48)
+            field.contains(uiX, uiY, bx + 50, by + 105 + index * 48)
         }?.index
         if (clickedField != null) focused = clickedField
         val busy = client?.phase == CoopClient.Phase.CONNECTING || connectActionInFlight
-        if (hit(x, y, bx + 50, by + 300, 150) && !busy) connect(true)
-        else if (hit(x, y, bx + 220, by + 300, 150) && !busy) connect(false)
-        else if (hit(x, y, bx + 50, by + 355, 100)) main.switchToMainMenu()
-        else if (hit(x, y, bx + 390, by + 355, 170)) cycleLayout()
+        if (hit(uiX, uiY, bx + 50, by + 300, 150) && !busy) connect(true)
+        else if (hit(uiX, uiY, bx + 220, by + 300, 150) && !busy) connect(false)
+        else if (hit(uiX, uiY, bx + 50, by + 355, 100)) main.switchToMainMenu()
+        else if (hit(uiX, uiY, bx + 390, by + 355, 170)) cycleLayout()
     }
 
     private fun hit(mx: Int, my: Int, x: Int, y: Int, w: Int, h: Int = 30) = mx in x until x + w && my in y until y + h

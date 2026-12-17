@@ -24,6 +24,7 @@ import xyz.znix.xftl.coop.protocol.SeatResources
 import xyz.znix.xftl.coop.protocol.SnapshotAntiShipBattery
 import xyz.znix.xftl.coop.protocol.SnapshotAntiShipBatteryTarget
 import xyz.znix.xftl.coop.protocol.SnapshotAsteroidEnvironment
+import xyz.znix.xftl.coop.protocol.SnapshotBackupBattery
 import xyz.znix.xftl.coop.protocol.SnapshotBeam
 import xyz.znix.xftl.coop.protocol.SnapshotCellEffect
 import xyz.znix.xftl.coop.protocol.SnapshotCloningCrew
@@ -69,6 +70,7 @@ import xyz.znix.xftl.sector.GameMap
 import xyz.znix.xftl.sector.Mirage
 import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.systems.Artillery
+import xyz.znix.xftl.systems.BackupBattery
 import xyz.znix.xftl.systems.Cloaking
 import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.systems.Hacking
@@ -165,6 +167,7 @@ data class BattleShipSnapshot(
     val overflowItemBlueprintIds: List<String> = emptyList(),
     val jumpAnimationProgress: Float? = null,
     val jumpAnimationArriving: Boolean = false,
+    val backupBatteries: List<SnapshotBackupBattery> = emptyList(),
 )
 
 data class BattleRoomSnapshot(
@@ -217,6 +220,7 @@ data class BattleWeaponSnapshot(
     val blueprintId: String,
     val powered: Boolean,
     val chargeProgress: Float,
+    val chainCount: Int,
     val targetRoomId: Long?,
     val autofire: Boolean,
     val firing: Boolean = false,
@@ -451,15 +455,12 @@ class HeadlessBattleRuntime(
         )
     }
 
-    fun dronePartCounts(): Map<Int, Int> = seatShips.mapValues { (_, ship) -> ship.dronesCount }
+    fun resourceCounts(): Map<Int, SeatResources> = seatShips.toSortedMap().mapValues { (seatId, ship) ->
+        SeatResources(seatId, ship.fuelCount, ship.missilesCount, ship.dronesCount, ship.scrap)
+    }
 
     fun resourcesState(revision: Long): CoopMessage.FleetResourcesState =
-        CoopMessage.FleetResourcesState(
-            revision,
-            seatShips.toSortedMap().map { (seatId, ship) ->
-                SeatResources(seatId, ship.fuelCount, ship.missilesCount, ship.dronesCount, ship.scrap)
-            },
-        )
+        CoopMessage.FleetResourcesState(revision, resourceCounts().values.toList())
 
     fun applyFleetGift(donorSeatId: Int, request: CoopMessage.FleetGift): String? {
         if (!isAtSafeBeacon())
@@ -1417,6 +1418,7 @@ class HeadlessBattleRuntime(
             CoopCommandKind.ACTIVATE_HACKING -> activateHacking(player, command)
             CoopCommandKind.ACTIVATE_LOCKDOWN -> activateLockdown(player, command)
             CoopCommandKind.ACTIVATE_CLOAKING -> activateCloaking(player, command)
+            CoopCommandKind.ACTIVATE_BATTERY -> activateBattery(player, command)
         }
         if (!accepted)
             return rejected(command, "INVALID_OR_UNSUPPORTED_ORDER")
@@ -1562,6 +1564,7 @@ class HeadlessBattleRuntime(
                     weapon.type.name,
                     weapon.isPowered,
                     weapon.chargeProgress.coerceIn(0f, 1f),
+                    weapon.chainCount,
                     targetRoom?.let { room ->
                         entityId(room).also { roomsById[it] = room }
                     },
@@ -1638,6 +1641,11 @@ class HeadlessBattleRuntime(
             overflowItemBlueprintIds = ship.overflowItems.map { it.name },
             jumpAnimationProgress = ship.jumpAnimationProgress,
             jumpAnimationArriving = ship.jumpAnimationArriving,
+            backupBatteries = ship.batterySystems.map { system ->
+                val id = entityId(system)
+                systemsById[id] = system
+                SnapshotBackupBattery(id, system.timeRemaining)
+            },
         )
 
     private fun projectileSnapshot(projectile: xyz.znix.xftl.weapons.IProjectile): SnapshotProjectile? {
@@ -1886,9 +1894,27 @@ class HeadlessBattleRuntime(
         var slot = command.entityId.toIntOrNull() ?: return false
         if (slot < 0 || command.value !in 0L..1L)
             return false
+        val hullRepairTarget = command.droneTargetShipId?.let { targetId ->
+            val target = shipsById[targetId] ?: return false
+            val playerSide = target === game.player || game.isAlly(target)
+            if (!game.isShipPresent(target) || target.isDead || !playerSide)
+                return false
+            target
+        }
         for (system in ship.droneSystems) {
-            if (slot < system.drones.size)
-                return system.setDronePower(slot, command.value == 1L, deferDeployment = holds.isNotEmpty())
+            if (slot < system.drones.size) {
+                val info = system.drones[slot] ?: return false
+                if (hullRepairTarget != null &&
+                    (command.value != 1L || info.type.type != DroneBlueprint.DroneType.SHIP_REPAIR)
+                )
+                    return false
+                return system.setDronePower(
+                    slot,
+                    command.value == 1L,
+                    deferDeployment = holds.isNotEmpty(),
+                    hullRepairTarget = hullRepairTarget,
+                )
+            }
             slot -= system.drones.size
         }
         return false
@@ -1944,7 +1970,10 @@ class HeadlessBattleRuntime(
         if (system !in ship.mindControlSystems || !system.ready)
             return false
         val room = roomsById[command.value] ?: return false
-        if (!game.isShipPresent(room.ship) || (room.ship !== ship && !game.isEnemyOf(ship, room.ship)))
+        val fleetTarget = ship.coopFleetMember && room.ship.coopFleetMember
+        if (!game.isShipPresent(room.ship) ||
+            (room.ship !== ship && !game.isEnemyOf(ship, room.ship) && !fleetTarget)
+        )
             return false
         system.pendingRoom = room
         return true
@@ -1979,6 +2008,16 @@ class HeadlessBattleRuntime(
             return false
         system.activateCloak()
         return system.active
+    }
+
+    private fun activateBattery(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (command.value != 0L)
+            return false
+        val system = systemsById[command.entityId] as? BackupBattery ?: return false
+        if (system !in ship.batterySystems)
+            return false
+        system.startBattery()
+        return system.timeRemaining != null
     }
 
     private fun teleportUsingSystem(ship: Ship, command: CoopMessage.Command, send: Boolean): Boolean {

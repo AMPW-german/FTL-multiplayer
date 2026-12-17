@@ -6,15 +6,13 @@ presets instead.
 
 ## Picking a preset
 
-The main menu's new game window has a button for each preset, in three
-groups: `default` (picked to begin with), Random (one of the presets, picked
-when the game starts) and `all`; then the countries' and languages' presets;
-then the characters' ones. The game keeps the preset in its
-save, so crew who join after it's loaded are named from it too.
+Games started from the main menu always use `default`, the game's own names.
+The game keeps the preset in its save, so crew who join after it's loaded
+are named from it too.
 
-Outside the menu (with `XFTL_SKIP_MENU`, or from the hangar), set the
-`XFTL_NAMES` environment variable (or the `xftl.names` system
-property) to a preset's name. The `Makefile` has a `NAMES` variable for this:
+Outside the menu flow (with `XFTL_SKIP_MENU`), set the `XFTL_NAMES`
+environment variable (or the `xftl.names` system property) to a preset's
+name. The `Makefile` has a `NAMES` variable for this:
 
 ```sh
 make run NAMES=startrek
@@ -22,9 +20,9 @@ XFTL_NAMES=japanese ./gradlew run
 ```
 
 Leaving it out, or setting it to `default`, uses the game's names. The
-release packages set it to `all` (`GAME_OPTIONS` in `tools/release/package.py`),
-so players get every preset; `XFTL_NAMES` still overrides that. An unknown
-preset prints a warning and uses the game's names too.
+release packages set it to `all` (`GAME_OPTIONS` in `tools/release/package.py`)
+for games started outside the menu flow. An unknown preset prints a warning
+and uses the game's names too.
 
 `all` uses every preset's names at once (3600 of them). A crew member's name
 list is picked before the name, so each preset is about as likely as the
