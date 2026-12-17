@@ -646,6 +646,9 @@ class CoopTargetingTest {
 
         assertEquals(boarder, mind.controlledCrew)
         assertEquals(mind, boarder.mindControlledBy)
+        val controlled = runtime.snapshot(1).ships.single { it.ownerSeatId == 1 }.crew
+            .single { it.id == runtime.entityId(boarder) }
+        assertEquals(systemId, controlled.mindControlledBySystemId)
     }
 
     @Test
