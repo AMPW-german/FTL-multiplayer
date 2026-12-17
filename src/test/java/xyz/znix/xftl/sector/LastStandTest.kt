@@ -82,6 +82,21 @@ class LastStandTest {
     }
 
     @Test
+    fun jumpingToAnOvertakenBeaconTakesTheFleetBackdrop() {
+        val (kit, info) = lastStand(false)
+        val sector = kit.state.gameMap.generateSector(info, kit.state)
+        val boss = sector.bosses.filterIsInstance<FlagshipBoss>().single()
+        val target = sector.beacons.first {
+            it != boss.beacon && it != sector.finishBeacon && !it.isOvertaken
+        }
+        target.isOvertaken = true
+
+        kit.state.currentBeacon = target
+
+        assertEquals(FleetBackground.REBEL, target.event.fleetBackground)
+    }
+
+    @Test
     fun flagshipDoesNotOvertakeABeaconThePlayerIsAlreadyAt() {
         val (kit, info) = lastStand(false)
         val sector = kit.state.gameMap.generateSector(info, kit.state)
@@ -304,6 +319,7 @@ class LastStandTest {
     <event name="IN_NEBULA"><environment type="nebula"/></event>
     <event name="ASTEROIDS"><environment type="asteroid"/></event>
     <event name="TEST_BOSS"/>
+    <event name="FLEET_EASY_DLC"><environment type="PDS" target="player"/><fleet>rebel</fleet></event>
     <event name="BOSS_ESCAPED"/>
     <event name="LAST_STAND_START"/>
     <event name="FEDERATION_BASE"/>
