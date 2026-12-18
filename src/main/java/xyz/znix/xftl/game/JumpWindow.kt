@@ -986,7 +986,7 @@ class JumpWindow(
         }
 
         val navigationBallot = activeCoopNavigationBallot
-        if (navigationBallot?.choices?.any { it.choiceId == CAMPAIGN_WAIT_CHOICE_ID } == true) {
+        if (!outOfFuel && navigationBallot?.choices?.any { it.choiceId == CAMPAIGN_WAIT_CHOICE_ID } == true) {
             coopWaitButton.draw(g)
             val voteText = coopVoteText(navigationBallot, CAMPAIGN_WAIT_CHOICE_ID)
             val voteX = coopWaitButton.pos.x - 6 - beaconLabelFont.getWidth(voteText)
