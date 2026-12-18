@@ -131,6 +131,7 @@ class StoreSizeTest {
         val ships = listOf(kit.player, ally)
         val fuelTotals = HashSet<Int>()
         val sectionCounts = HashSet<Int>()
+        var sawRepeatedSectionType = false
 
         for (seed in 0 until 50) {
             val store = StoreData()
@@ -143,6 +144,7 @@ class StoreSizeTest {
             assertTrue(store.availableResources[Resource.DRONES]!! in 4..8)
 
             sectionCounts += store.sections.size
+            sawRepeatedSectionType = sawRepeatedSectionType || store.sections.distinct().size != store.sections.size
             assertEquals("section count with seed $seed", 0, store.sections.size % 2)
             assertTrue(
                 "store has ${store.sections.size / 2} pages with seed $seed",
@@ -178,6 +180,7 @@ class StoreSizeTest {
 
         assertTrue(sectionCounts.contains(ships.size * 2))
         assertTrue(sectionCounts.contains(ships.size * 4))
+        assertTrue(sawRepeatedSectionType)
 
         // Independent resource rolls can sum to an odd number; duplicating one
         // roll per ship could not.
