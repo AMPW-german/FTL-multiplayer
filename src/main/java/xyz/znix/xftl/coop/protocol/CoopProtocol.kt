@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 63
+const val COOP_PROTOCOL_VERSION = 62
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
