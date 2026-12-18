@@ -254,8 +254,9 @@ class CoopTargetingTest {
 
     @Test
     fun surrenderedEnemyClearsAutofireTargetsOnEveryPlayerHull() {
-        val kit = coopBattleKit()
+        val kit = coopBattleKit(enemyShip = "COOP_SURRENDER_ENEMY")
         val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_COOP_TEST")
+        val enemy = kit.state.enemy!!
         val runtime = HeadlessBattleRuntime(
             kit.state,
             seatShips = mapOf(1 to kit.player, 2 to ally),
@@ -281,7 +282,13 @@ class CoopTargetingTest {
         }
         hostWeapon.timeCharged = hostWeapon.chargeTime
         allyWeapon.timeCharged = allyWeapon.chargeTime
-        kit.state.opponents.single { it.ship === kit.state.enemy }.hostile = false
+
+        kit.state.surrenderOffered(enemy)
+        val offer = runtime.headlessEventState()?.second ?: error("No surrender offer")
+        assertTrue(runtime.chooseHeadlessEventOption(offer.choices.single().choiceId))
+        val acceptance = runtime.headlessEventState()?.second ?: error("No surrender acceptance")
+        assertTrue(runtime.chooseHeadlessEventOption(acceptance.choices.single().choiceId))
+        assertFalse(kit.state.opponents.single { it.ship === enemy }.hostile)
 
         assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
 
@@ -1569,6 +1576,12 @@ private val COOP_ANIMATIONS = (
 private const val COOP_EVENTS = """
 <FTL>
     <ship name="COOP_TARGET_ENEMY" blueprint="TEST_SHIP"/>
+    <ship name="COOP_SURRENDER_ENEMY" blueprint="TEST_SHIP">
+        <surrender chance="0" min="4" max="4">
+            <text>They surrender.</text>
+            <choice><text>Accept.</text><event><text>Accepted.</text><ship hostile="false"/></event></choice>
+        </surrender>
+    </ship>
     <ship name="COOP_CLOAK_ENEMY" blueprint="COOP_CLOAK_ENEMY_SHIP"/>
     <ship name="COOP_ARMED_ENEMY" blueprint="COOP_ARMED_ENEMY_SHIP"/>
     <ship name="COOP_MIND_ENEMY" blueprint="COOP_MIND_ENEMY_SHIP"/>
