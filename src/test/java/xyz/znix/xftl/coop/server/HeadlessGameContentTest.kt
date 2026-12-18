@@ -1655,12 +1655,29 @@ class HeadlessGameContentTest {
                         )
                         assertTrue(Files.isRegularFile(checkpointPath))
 
+                        host.send(CoopMessage.RequestPause)
+                        listOf(host, guest).forEach {
+                            val paused = it.receiveIgnoringSessionNoiseWithin<CoopMessage.PauseState>(
+                                TimeUnit.SECONDS.toNanos(1),
+                            )
+                            assertTrue(paused.tacticalPaused)
+                            assertEquals(1, paused.ownerSeatId)
+                        }
+
                         guest.send(CoopMessage.RestartGame)
                         assertEquals("NOT_LOBBY_OWNER", guest.receiveIgnoringSessionNoise<CoopMessage.Error>().code)
                         host.send(CoopMessage.RestartGame)
                         val restarted = host.receiveIgnoringSessionNoise<CoopMessage.GameRestarted>()
                         assertEquals(lobby.gameId, restarted.gameId)
                         assertEquals(restarted, guest.receiveIgnoringSessionNoise<CoopMessage.GameRestarted>())
+                        listOf(host, guest).forEach {
+                            val unpaused = it.receiveIgnoringSessionNoiseWithin<CoopMessage.PauseState>(
+                                TimeUnit.SECONDS.toNanos(1),
+                            )
+                            assertFalse(unpaused.tacticalPaused)
+                            assertNull(unpaused.ownerSeatId)
+                            assertEquals(restarted.revision, unpaused.revision)
+                        }
                         assertEquals(2, createdRuntimes)
                         assertNotSame(firstRuntime, latestRuntime)
                         val checkpointDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
@@ -4057,6 +4074,25 @@ class HeadlessGameContentTest {
 
         inline fun <reified T : CoopMessage> receiveIgnoringSessionNoise(): T {
             while (true) {
+                val message = CoopFrameCodec.read(input) ?: error("Connection closed")
+                if (message is T)
+                    return message
+                if (message !is CoopMessage.BattleSnapshot &&
+                    message !is CoopMessage.CampaignBallotState &&
+                    message !is CoopMessage.CampaignEventState &&
+                    message !is CoopMessage.FleetResourcesState &&
+                    message !is CoopMessage.LobbyState &&
+                    message !is CoopMessage.PauseState &&
+                    message !is CoopMessage.StoreInventoryState)
+                    error("Expected ${T::class.simpleName}, got $message")
+            }
+        }
+
+        inline fun <reified T : CoopMessage> receiveIgnoringSessionNoiseWithin(timeoutNanos: Long): T {
+            val deadline = System.nanoTime() + timeoutNanos
+            while (true) {
+                if (System.nanoTime() > deadline)
+                    error("Timed out waiting for ${T::class.simpleName}")
                 val message = CoopFrameCodec.read(input) ?: error("Connection closed")
                 if (message is T)
                     return message

@@ -5,6 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.znix.xftl.coop.protocol.CampaignBallotKind
+import xyz.znix.xftl.coop.protocol.CampaignEventPresentation
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.SnapshotShip
 import xyz.znix.xftl.game.SaveProfile
@@ -58,6 +60,43 @@ class CoopClientSessionTest {
         assertFalse(isNewerBattleSnapshot(current, snapshot(encounterId = 3, tick = 0, revision = 8)))
         assertFalse(isNewerBattleSnapshot(current, snapshot(encounterId = 2, tick = 100, revision = 8)))
         assertTrue(isNewerBattleSnapshot(current, snapshot(encounterId = 4, tick = 0, revision = 0)))
+    }
+
+    @Test
+    fun restartClearsStaleControlStateAndRejectsSnapshotsFromThePreviousRun() {
+        val session = CoopClientSession(CoopClient("127.0.0.1", 1, "build", "fingerprint"))
+        session.handleMessage(snapshot(encounterId = 4, tick = 9, revision = 20))
+        session.handleMessage(CoopMessage.PauseState(true, 1, false, 20))
+        session.handleMessage(
+            CoopMessage.CampaignEventState(
+                CampaignEventPresentation(true, 3, "OLD_EVENT", "old", "", null, emptyList()),
+            ),
+        )
+        session.handleMessage(
+            CoopMessage.CampaignBallotState(2, CampaignBallotKind.EVENT, 4, listOf(1), emptyList(), emptyMap(), null, 0),
+        )
+        session.handleMessage(CoopMessage.CommandResult(8, true, 9, 20, "accepted"))
+
+        val restarted = CoopMessage.GameRestarted("game", 5, 30)
+        session.handleMessage(restarted)
+
+        assertEquals(restarted, session.gameRestarted)
+        assertNull(session.snapshot)
+        assertNull(session.pause)
+        assertNull(session.event)
+        assertNull(session.ballot)
+        assertTrue(session.commandResults.isEmpty())
+
+        session.handleMessage(snapshot(encounterId = 4, tick = 99, revision = 99))
+        assertNull(session.snapshot)
+
+        val freshSnapshot = snapshot(encounterId = 5, tick = 0, revision = 30)
+        val freshPause = CoopMessage.PauseState(false, null, false, 30)
+        session.handleMessage(freshSnapshot)
+        session.handleMessage(freshPause)
+
+        assertEquals(freshSnapshot, session.snapshot)
+        assertEquals(freshPause, session.pause)
     }
 
     @Test

@@ -793,8 +793,10 @@ class CoopServer(
         game.endVotes.clear()
         game.pendingOrders.clear()
         game.campaignBallot = null
+        game.campaignBallotKind = CampaignBallotKind.NAVIGATION
         game.campaignBallotRetreat = false
         game.campaignChoices = emptyList()
+        game.nextCampaignBallotId = 1L
         game.lastEventRevisions.clear()
         game.lastEventOpenBySeat.clear()
         game.restoredFromCheckpoint = false
@@ -803,6 +805,8 @@ class CoopServer(
         game.seats.values.mapNotNull { it.connection }.forEach {
             it.send(CoopMessage.GameRestarted(game.id, game.encounterId, game.revision))
         }
+        sendPauseState(game)
+        broadcastCampaignEvent(game, newRuntime, force = true)
         broadcastLobby(game)
         broadcastFleetResources(game, newRuntime)
         broadcastBattleSnapshot(game)

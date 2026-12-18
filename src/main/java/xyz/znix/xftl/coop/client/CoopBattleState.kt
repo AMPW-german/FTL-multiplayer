@@ -848,7 +848,10 @@ class CoopBattleState(
         visualEnvironmentSnapshot = null
         scene.currentBeacon.clearEnvironment()
         focusedShipId = null
+        scene.setCoopFocusedProjection(null)
         installedFleetSignature = ""
+        selectedWeapon = 0
+        activePings.clear()
         pendingCommands.clear()
         commandInFlight = false
         inFlightCommand = null
@@ -856,8 +859,6 @@ class CoopBattleState(
         acknowledgedHackingTargets.clear()
         commandRevision = null
         upgradeSessionDirty = false
-        session.store = null
-        session.storeResults.clear()
         lastStoreBeaconKey = null
         lastStoreButtonVisible = null
         scene.shipUI.closeMenuWindow()
@@ -876,6 +877,7 @@ class CoopBattleState(
     }
 
     private fun requestRestart() {
+        scene.shipUI.closeMenuWindow()
         status = "Restart request sent"
     }
 
