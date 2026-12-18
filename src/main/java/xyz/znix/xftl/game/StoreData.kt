@@ -33,11 +33,14 @@ class StoreData {
     val systems = ArrayList<SystemBlueprint?>()
 
     /**
-     * The drone that comes free with the drones system, if this store sells
-     * it, as in vanilla: one of the common ones, at random. Null once it's
-     * been given.
+     * The drones that come free with drone-control system offers, keyed by
+     * the offer's slot in [systems], as in vanilla: one of the common ones,
+     * at random. Entries are removed once given.
      */
-    var freeDrone: DroneBlueprint? = null
+    val freeDrones = sortedMapOf<Int, DroneBlueprint>()
+
+    /** The first remaining free drone, for places that only need to inspect it. */
+    val freeDrone: DroneBlueprint? get() = freeDrones.values.firstOrNull()
 
     /**
      * If this store has a weapons section, this contains the weapons, or null if they're sold out.
@@ -66,9 +69,7 @@ class StoreData {
     fun generateRandomContents(
         game: InGameState, rand: Random,
         profile: StoreProfile = StoreProfile.CIVILIAN, progress: Float = 0f,
-        fleetSize: Int = 1,
     ) {
-        require(fleetSize in 1..3)
         // See the original XFTL's doc/stores for generation details.
         // Stores are bigger than in vanilla, so they have more resources too
         // (and the more dangerous sectors' have less). Later on there are
@@ -76,17 +77,14 @@ class StoreData {
         // takes more fuel a jump, finds as many jumps' worth of fuel.
         val scale = ITEMS_PER_SECTION / VANILLA_ITEMS_PER_SECTION * profile.resources
         fun resource(range: IntRange, factor: Float = 1f) = (range.random(rand) * scale * factor).roundToInt()
-        availableResources[Resource.FUEL] = resource(3..7, game.player.type.shipSize.toFloat()) * fleetSize
-        availableResources[Resource.MISSILES] = resource(2..6, 1 + progress) * fleetSize
-        availableResources[Resource.DRONES] = resource(2..4) * fleetSize
+        availableResources[Resource.FUEL] = resource(3..7, game.player.type.shipSize.toFloat())
+        availableResources[Resource.MISSILES] = resource(2..6, 1 + progress)
+        availableResources[Resource.DRONES] = resource(2..4)
 
         // Generate the section types: the systems one (if there is one)
         // counts towards the store's sections
         val numSections = profile.sections.random(rand)
-        val itemsPerSectionPerShip = profile.itemsPerSection.random(rand).let {
-            if (fleetSize > 1) maxOf(it, ITEMS_PER_SECTION) else it
-        }
-        val itemsPerSection = itemsPerSectionPerShip * fleetSize
+        val itemsPerSection = profile.itemsPerSection.random(rand)
 
         val ship = game.player
         val numSystems = ship.systems.size
@@ -126,25 +124,21 @@ class StoreData {
             sections += possibleSections.removeAt(possibleSections.indices.random(rand))
         }
 
-        systems += fillOffersForFleet(generateSystems(game, rand, itemsPerSection), itemsPerSection, fleetSize)
-        if (systems.any { it?.info == Drones.INFO })
-            freeDrone = pickFreeDrone(game, rand)
+        systems += generateSystems(game, rand, itemsPerSection)
+        val dronesSystemSlot = systems.indexOfFirst { it?.info == Drones.INFO }
+        if (dronesSystemSlot >= 0) {
+            pickFreeDrone(game, rand, game.player)?.let { freeDrones[dronesSystemSlot] = it }
+        }
 
         // The weapons and drones
         if (sections.contains(Section.WEAPONS)) {
-            weapons += fillOffersForFleet(
-                game.lootPool.getManyRandom(
-                    AbstractWeaponBlueprint::class.java, rand, itemsPerSection, profile.rareBias
-                ),
-                itemsPerSection, fleetSize,
+            weapons += game.lootPool.getManyRandom(
+                AbstractWeaponBlueprint::class.java, rand, itemsPerSection, profile.rareBias
             )
         }
         if (sections.contains(Section.DRONES)) {
-            drones += fillOffersForFleet(
-                game.lootPool.getManyRandom(
-                    DroneBlueprint::class.java, rand, itemsPerSection, profile.rareBias
-                ),
-                itemsPerSection, fleetSize,
+            drones += game.lootPool.getManyRandom(
+                DroneBlueprint::class.java, rand, itemsPerSection, profile.rareBias
             )
         }
         // (not those the player can't buy: one they have that doesn't stack,
@@ -155,7 +149,7 @@ class StoreData {
                 allowed = { canBuy(game.player, it) }
             ).toMutableList()
             addZoltanShield(game, rand, progress, augmentOffers)
-            augments += fillOffersForFleet(augmentOffers, itemsPerSection, fleetSize)
+            augments += augmentOffers
         }
 
         // The crew for hire, with more of their skills learnt further into
@@ -168,21 +162,138 @@ class StoreData {
                 itemsPerSection,
                 rareBias = profile.rareBias,
             )
-            crew += fillOffersForFleet(races, itemsPerSection, fleetSize)
+            crew += races
                 .map { LivingCrewInfo.generateRandom(it, game).also { info -> trainCrew(info, game, profile, progress, rand) } }
         }
     }
 
     /**
-     * Fill the rest of a fleet store's enlarged section after the usual
-     * selection has found as many different offers as it can. There aren't
-     * enough distinct crew races or systems to fill several shelves without
-     * repeats; leaving those places empty creates blank pages instead.
+     * Fill this shared co-op store with one or two independently generated
+     * retail store sections for each captain, in ship order. Everyone can
+     * buy every offer, but the systems and other stock each player
+     * contributes are chosen from their own ship's situation. Resource stock
+     * is the sum of the independent retail rolls.
      */
-    private fun <T> fillOffersForFleet(offers: List<T>, targetCount: Int, fleetSize: Int): List<T> {
-        if (fleetSize == 1 || offers.isEmpty() || offers.size >= targetCount)
-            return offers
-        return List(targetCount) { offers[it % offers.size] }
+    fun generateCoopRandomContents(game: InGameState, ships: List<Ship>, rand: Random) {
+        require(ships.size in 1..3)
+        val generated = ships.map { ship ->
+            StoreData().apply { generateRetailRandomContents(game, ship, rand, sectionRange = 1..2) }
+        }
+
+        for (store in generated) {
+            for ((resource, count) in store.availableResources.entries) {
+                availableResources[resource] = (availableResources[resource] ?: 0) + count
+            }
+        }
+
+        // A section type only appears once in the shop UI, so merge those
+        // and concatenate the independent shelves behind them instead.
+        sections += generated.flatMap { it.sections }.distinct()
+        systems += generated.flatMap { it.systems }
+        weapons += generated.flatMap { it.weapons }
+        drones += generated.flatMap { it.drones }
+        augments += generated.flatMap { it.augments }
+        crew += generated.flatMap { it.crew }
+
+        // Offset each free-drone key by where that player's system shelf
+        // starts in the concatenated shared shelf.
+        var systemOffset = 0
+        for (store in generated) {
+            for ((slot, drone) in store.freeDrones) {
+                freeDrones[systemOffset + slot] = drone
+            }
+            systemOffset += store.systems.size
+        }
+    }
+
+    /**
+     * Generate one retail FTL store for [ship]. Unlike the expanded XFTL
+     * stores above, retail stores have three items in each section, retail
+     * resource ranges, and untrained crew. Retail itself uses the default
+     * two-to-four [sectionRange]; co-op contributes fewer sections per hull.
+     */
+    internal fun generateRetailRandomContents(
+        game: InGameState,
+        ship: Ship,
+        rand: Random,
+        sectionRange: IntRange = 2..4,
+    ) {
+        availableResources[Resource.FUEL] = (3..7).random(rand)
+        availableResources[Resource.MISSILES] = (2..6).random(rand)
+        availableResources[Resource.DRONES] = (2..4).random(rand)
+
+        val numSections = sectionRange.random(rand)
+        val systemsEnabled = game.content.enableAdvancedEdition || ship.systems.size < 11
+
+        val possibleSections = arrayListOf(
+            Section.AUGMENTS,
+            Section.CREW,
+            Section.DRONES,
+            Section.WEAPONS,
+        )
+        if (systemsEnabled)
+            possibleSections += Section.SYSTEMS
+
+        if (ship.systems.size < 11 && rand.rollChance(50)) {
+            possibleSections.remove(Section.SYSTEMS)
+            sections += Section.SYSTEMS
+        }
+
+        while (sections.size < numSections && possibleSections.isNotEmpty()) {
+            sections += possibleSections.removeAt(possibleSections.indices.random(rand))
+        }
+
+        replaceRetailDroneSections(ship)
+
+        systems += generateSystems(game, rand, VANILLA_ITEMS_PER_SECTION, ship, retail = true)
+        val dronesSystemSlot = systems.indexOfFirst { it?.info == Drones.INFO }
+        if (dronesSystemSlot >= 0) {
+            pickFreeDrone(game, rand, ship)?.let { freeDrones[dronesSystemSlot] = it }
+        }
+
+        if (sections.contains(Section.WEAPONS)) {
+            weapons += game.lootPool.getManyRandom(
+                AbstractWeaponBlueprint::class.java,
+                rand,
+                VANILLA_ITEMS_PER_SECTION,
+            )
+        }
+        if (sections.contains(Section.DRONES)) {
+            drones += game.lootPool.getManyRandom(
+                DroneBlueprint::class.java,
+                rand,
+                VANILLA_ITEMS_PER_SECTION,
+            )
+        }
+        if (sections.contains(Section.AUGMENTS)) {
+            augments += game.lootPool.getManyRandom(
+                AugmentBlueprint::class.java,
+                rand,
+                VANILLA_ITEMS_PER_SECTION,
+            )
+        }
+        if (sections.contains(Section.CREW)) {
+            crew += game.lootPool.getManyRandom(CrewBlueprint::class.java, rand, VANILLA_ITEMS_PER_SECTION)
+                .map { LivingCrewInfo.generateRandom(it, game) }
+        }
+    }
+
+    /**
+     * Retail replaces drone-blueprint sections when a ship without drone
+     * control cannot use them and the store has no systems section through
+     * which it could buy drone control.
+     */
+    private fun replaceRetailDroneSections(ship: Ship) {
+        if (ship.systems.any { it is Drones } || sections.contains(Section.SYSTEMS))
+            return
+
+        val replacements = listOf(Section.WEAPONS, Section.AUGMENTS, Section.CREW, Section.SYSTEMS)
+        for ((index, section) in sections.withIndex()) {
+            if (section != Section.DRONES)
+                continue
+            val replacement = replacements.firstOrNull { it !in sections } ?: continue
+            sections[index] = replacement
+        }
     }
 
     /**
@@ -237,8 +348,7 @@ class StoreData {
     // free with the drones system: one the player hasn't got yet, if there is
     // one, so a ship with several drones systems doesn't end up with the same
     // drone each time.
-    private fun pickFreeDrone(game: InGameState, rand: Random): DroneBlueprint? {
-        val ship = game.player
+    private fun pickFreeDrone(game: InGameState, rand: Random, ship: Ship): DroneBlueprint? {
         val owned = (ship.droneSystems.flatMap { system -> system.drones.mapNotNull { it?.type } } +
                 ship.cargoBlueprints.filterIsInstance<DroneBlueprint>()).map { it.name }.toSet()
 
@@ -248,8 +358,13 @@ class StoreData {
         return common.filter { it.name !in owned }.ifEmpty { common }.randomOrNull(rand)
     }
 
-    private fun generateSystems(game: InGameState, rand: Random, itemCount: Int): List<SystemBlueprint?> {
-        val ship = game.player
+    private fun generateSystems(
+        game: InGameState,
+        rand: Random,
+        itemCount: Int,
+        ship: Ship = game.player,
+        retail: Boolean = false,
+    ): List<SystemBlueprint?> {
         val systems = ArrayList<SystemBlueprint?>()
 
         // Return an empty list to reduce the savefile size
@@ -262,6 +377,8 @@ class StoreData {
         val possibleSystems = ArrayList(
             game.blueprintManager.blueprints.values.filterIsInstance<SystemBlueprint>().filter { it.rarity != 0 }
         )
+        if (retail && !game.content.enableAdvancedEdition)
+            possibleSystems.removeIf { it.info in AE_SYSTEM_INFOS }
         val dronesSystem = possibleSystems.first { it.info == Drones.INFO }
         val shieldsSystem = possibleSystems.first { it.info == Shields.INFO }
         val medbaySystem = possibleSystems.first { it.info == Medbay.INFO }
@@ -304,16 +421,22 @@ class StoreData {
         possibleSystems.removeIf { !canBuy(ship, it) }
 
         // The Artillery Beam (bought in place of hacking or mind control, see
-        // BuyableArtillery) is rare: it's only offered some of the time
-        if (rand.nextFloat() >= ARTILLERY_CHANCE)
+        // BuyableArtillery) is rare in the expanded game, and isn't a retail
+        // store system at all.
+        val offerArtillery = !retail && rand.nextFloat() < ARTILLERY_CHANCE
+        if (!offerArtillery)
             possibleSystems.removeIf { it.info == Artillery.INFO }
 
-        // The forced systems first (as in vanilla, they're always offered),
+        // The forced systems first (as in vanilla, they're offered first),
         // then the others at random, three at most in all (or however many
-        // the store has a section). With fewer to offer, the rest of the
-        // section's empty.
+        // the store has a section). Retail decides how many offers there
+        // are from the randomised list alone, so a forced system can leave
+        // the shelf short when there aren't enough other systems to sell.
         // See the original XFTL's doc/stores for more information.
-        val numSystems = min(itemCount, forcedSystems.size + possibleSystems.size)
+        val numSystems = if (retail)
+            min(itemCount, possibleSystems.size)
+        else
+            min(itemCount, forcedSystems.size + possibleSystems.size)
         systems += (forcedSystems + possibleSystems.shuffled(rand)).take(numSystems)
 
         return systems
@@ -363,7 +486,12 @@ class StoreData {
         saveBlueprints(elem, "weapon", weapons)
         saveBlueprints(elem, "system", systems)
         saveBlueprints(elem, "augment", augments)
-        freeDrone?.let { SaveUtil.addTag(elem, "freeDrone", it.name) }
+        for ((slot, drone) in freeDrones) {
+            val droneElem = Element("freeDrone")
+            SaveUtil.addAttrInt(droneElem, "idx", slot)
+            SaveUtil.addAttr(droneElem, "v", drone.name)
+            elem.addContent(droneElem)
+        }
 
         for ((i, crew) in crew.withIndex()) {
             if (crew == null)
@@ -391,7 +519,13 @@ class StoreData {
         loadBlueprints(game, elem, "weapon", weapons, AbstractWeaponBlueprint::class.java)
         loadBlueprints(game, elem, "system", systems, SystemBlueprint::class.java)
         loadBlueprints(game, elem, "augment", augments, AugmentBlueprint::class.java)
-        freeDrone = elem.getChild("freeDrone")?.let { game.blueprintManager[SaveUtil.getAttr(it, "v")] as? DroneBlueprint }
+        for (droneElem in elem.getChildren("freeDrone")) {
+            val drone = game.blueprintManager[SaveUtil.getAttr(droneElem, "v")] as? DroneBlueprint ?: continue
+            val legacySlot = systems.indexOfFirst { it?.info == Drones.INFO }
+            val slot = droneElem.getAttributeValue("idx")?.toInt() ?: legacySlot
+            if (slot >= 0)
+                freeDrones[slot] = drone
+        }
 
         for (crewElem in elem.getChildren("crew")) {
             val idx = SaveUtil.getAttrInt(crewElem, "idx")
@@ -464,6 +598,9 @@ class StoreData {
 
         /** The rarities of the drones that can come free with the drones system. */
         private val FREE_DRONE_RARITIES = 1..2
+
+        /** Systems retail FTL only sells with Advanced Edition content enabled. */
+        private val AE_SYSTEM_INFOS = setOf(MindControl.INFO, Hacking.INFO, Clonebay.INFO, BackupBattery.INFO)
 
         /**
          * The number of items in each section of a store. This is twice

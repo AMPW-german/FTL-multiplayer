@@ -13,7 +13,11 @@ import java.util.concurrent.LinkedBlockingQueue
 class CoopStoreBackendTest {
     @Test
     fun inventoryMirrorPreservesDuplicateCrewOffersBySlot() {
-        val kit = InGameTest()
+        val kit = InGameTest(
+            extraBlueprints = listOf(
+                """<FTL><droneBlueprint name="TEST_STORE_FREE_DRONE"><type>REPAIR</type><power>1</power><cost>10</cost></droneBlueprint></FTL>"""
+            )
+        )
         val session = CoopClientSession(CoopClient("127.0.0.1", 1, "test-build", "test-fingerprint"))
         val skillsA = Skill.entries.mapIndexed { index, _ -> if (index == 0) 1f else 0f }
         val skillsB = Skill.entries.mapIndexed { index, _ -> if (index == 1) 1f else 0f }
@@ -22,7 +26,7 @@ class CoopStoreBackendTest {
             revision = 7,
             resources = emptyMap(),
             offers = mapOf(StoreOfferKind.CREW to listOf("test_crew", "test_crew")),
-            freeDroneId = null,
+            freeDroneIds = mapOf(0 to "TEST_STORE_FREE_DRONE"),
             crewOffers = listOf(
                 StoreCrewOffer("test_crew", "First", 1, skillsA),
                 StoreCrewOffer("test_crew", "Second", 2, skillsB),
@@ -35,6 +39,7 @@ class CoopStoreBackendTest {
         backend.update()
 
         assertEquals(2, backend.store.crew.size)
+        assertEquals("TEST_STORE_FREE_DRONE", backend.store.freeDrones[0]?.name)
         assertEquals("First", backend.store.crew[0]?.name)
         assertEquals(1, backend.store.crew[0]?.colour)
         assertEquals(1f, backend.store.crew[0]?.skills?.get(Skill.entries[0]))
@@ -54,7 +59,7 @@ class CoopStoreBackendTest {
             revision = 7,
             resources = mapOf(Resource.FUEL.name to 3),
             offers = emptyMap(),
-            freeDroneId = null,
+            freeDroneIds = emptyMap(),
         )
         val backend = CoopStoreBackend(kit.state, session, "1:0:0", { kit.player }) {}
         val outgoing = outgoingMessages(client)

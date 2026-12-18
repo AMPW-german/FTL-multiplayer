@@ -156,9 +156,8 @@ class CoopStoreTransactions(private val game: InGameState) {
                             replacement.energyLevels.coerceAtMost(installed.blueprint.maxPower),
                         )
                     if (item.info == Drones.INFO) {
-                        store.freeDrone?.let {
+                        store.freeDrones.remove(slot)?.let {
                             buyer.addBlueprint(it, true)
-                            store.freeDrone = null
                         }
                     }
                     store.systems[slot] = null

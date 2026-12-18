@@ -28,7 +28,7 @@ development shortcut: new campaigns start in the sector before the last stand,
 which is topped up to at least six stores, and each fleet hull starts with
 100,000 scrap, one Vulcan, and two Flak I guns instead of its usual weapons.
 A legacy `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 44 and the same build and gameplay fingerprint.
+Clients must use protocol version 62 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 256 KiB.
 
@@ -175,8 +175,12 @@ map/pursuit effects, and all other fleet-affecting events. The current event
 payload still carries prose rather than a planned locale-independent
 content-ID contract. Profile-persistent ship unlock rewards are not
 applied in headless sessions. Store beacons have one
-shared, persistent inventory scaled by fleet size. The server serializes
-resource and blueprint purchases, equipment sales, and hull repairs;
+shared, persistent inventory assembled from one or two independently
+generated retail store sections for each captain's hull: retail resource
+rolls are summed, section types are merged without duplicates, and the
+per-player offers are concatenated so every captain can buy stock generated
+from any hull. The server serializes resource and blueprint purchases,
+equipment sales, and hull repairs;
 broadcasts stock and per-seat resources; and rejects stale or duplicate
 transaction actions without charging the buyer.
 Captains can send resources, equipment blueprints from weapon, drone, cargo,

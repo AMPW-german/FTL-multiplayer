@@ -518,7 +518,7 @@ class StoreWindow(
                     if (system == null)
                         return
 
-                    val drone = store.freeDrone
+                    val drone = store.freeDrones[slot]
                     val freeDrone = if (system.info == Drones.INFO && drone != null)
                         listOf(game.translator["free_drone"].replaceArg(game.translator[drone.title!!]))
                     else emptyList()
@@ -863,9 +863,9 @@ class StoreWindow(
             }
 
             // The drones system comes with a free drone, as in vanilla.
-            val drone = store.freeDrone
+            val drone = store.freeDrones[slot]
             if (system.info == Drones.INFO && drone != null) {
-                store.freeDrone = null
+                store.freeDrones.remove(slot)
                 ship.addBlueprint(drone, true)
             }
         }

@@ -14,31 +14,192 @@ import kotlin.random.Random
 
 class StoreSizeTest {
     @Test
-    fun multiplayerStoresHaveAtLeastOneItemPagePerPlayer() {
-        val kit = InGameTest(extraBlueprints = listOf(BLUEPRINT_XML))
+    fun retailStoresUseVanillaSectionAndShelfSizes() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
+            extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
+            playerShip = "PLAYER_SHIP_RETAIL_TEST",
+        )
+        val seenSections = HashSet<StoreData.Section>()
 
-        for (profile in StoreProfile.entries) {
-            for (fleetSize in 2..3) {
-                val store = (0 until 100).asSequence()
-                    .map { seed ->
-                        StoreData().also {
-                            it.generateRandomContents(
-                                kit.state,
-                                Random(seed),
-                                profile,
-                                fleetSize = fleetSize,
-                            )
-                        }
-                    }
-                    .firstOrNull { StoreData.Section.AUGMENTS in it.sections }
-                    ?: error("$profile never generated an augments section")
-                assertEquals(
-                    "$profile with $fleetSize players",
-                    StoreData.ITEMS_PER_SECTION * fleetSize,
-                    store.augments.size,
-                )
+        for (seed in 0 until 100) {
+            val store = StoreData()
+            store.generateRetailRandomContents(kit.state, kit.player, Random(seed))
+
+            assertTrue(store.sections.size in 2..4)
+            assertEquals(store.sections.distinct().size, store.sections.size)
+            assertTrue(store.availableResources[Resource.FUEL]!! in 3..7)
+            assertTrue(store.availableResources[Resource.MISSILES]!! in 2..6)
+            assertTrue(store.availableResources[Resource.DRONES]!! in 2..4)
+            seenSections += store.sections
+
+            val stock = mapOf(
+                StoreData.Section.WEAPONS to store.weapons,
+                StoreData.Section.DRONES to store.drones,
+                StoreData.Section.AUGMENTS to store.augments,
+                StoreData.Section.CREW to store.crew,
+            )
+            for ((section, items) in stock) {
+                if (section in store.sections)
+                    assertEquals("$section with seed $seed", StoreData.VANILLA_ITEMS_PER_SECTION, items.size)
+                else
+                    assertTrue("$section with seed $seed", items.isEmpty())
+            }
+            assertTrue(store.systems.size <= StoreData.VANILLA_ITEMS_PER_SECTION)
+            assertTrue(store.crew.filterNotNull().all { crew -> crew.skills.values.all { it == 0f } })
+        }
+
+        assertEquals(
+            setOf(
+                StoreData.Section.WEAPONS,
+                StoreData.Section.DRONES,
+                StoreData.Section.AUGMENTS,
+                StoreData.Section.CREW,
+                StoreData.Section.SYSTEMS,
+            ),
+            seenSections,
+        )
+    }
+
+    @Test
+    fun retailSystemOffersComeFromTheGeneratingShip() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
+            extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
+            playerShip = "PLAYER_SHIP_RETAIL_TEST",
+        )
+        val shields = kit.state.blueprintManager["shields"] as SystemBlueprint
+        val drones = kit.state.blueprintManager["drones"] as SystemBlueprint
+        val medbay = kit.state.blueprintManager["medbay"] as SystemBlueprint
+        val clonebay = kit.state.blueprintManager["clonebay"] as SystemBlueprint
+        var sawSystems = false
+        var sawDronesWithSystems = false
+
+        for (seed in 0 until 100) {
+            val store = StoreData()
+            store.generateRetailRandomContents(kit.state, kit.player, Random(seed))
+
+            if (StoreData.Section.DRONES in store.sections) {
+                assertTrue(StoreData.Section.SYSTEMS in store.sections)
+                sawDronesWithSystems = true
+            }
+            if (StoreData.Section.SYSTEMS !in store.sections) {
+                assertTrue(store.systems.isEmpty())
+                continue
+            }
+
+            sawSystems = true
+            assertTrue(shields in store.systems)
+            assertTrue(medbay in store.systems || clonebay in store.systems)
+            if (StoreData.Section.DRONES in store.sections)
+                assertTrue(drones in store.systems)
+        }
+
+        assertTrue(sawSystems)
+        assertTrue(sawDronesWithSystems)
+    }
+
+    @Test
+    fun retailSystemOffersExcludeAeOnlySystemsWithoutAe() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
+            extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
+            playerShip = "PLAYER_SHIP_RETAIL_TEST",
+            advancedEdition = false,
+        )
+        val aeOnlySystems = setOf("clonebay", "battery")
+        var sawSystems = false
+
+        for (seed in 0 until 100) {
+            val store = StoreData()
+            store.generateRetailRandomContents(kit.state, kit.player, Random(seed))
+            sawSystems = sawSystems || store.systems.isNotEmpty()
+            assertTrue(store.systems.none { it?.name in aeOnlySystems })
+        }
+
+        assertTrue(sawSystems)
+    }
+
+    @Test
+    fun coopStoresConcatenateIndependentRetailStock() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
+            extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
+            playerShip = "PLAYER_SHIP_RETAIL_TEST",
+        )
+        val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_RETAIL_TEST")
+        val ships = listOf(kit.player, ally)
+        val fuelTotals = HashSet<Int>()
+
+        for (seed in 0 until 50) {
+            val store = StoreData()
+            store.generateCoopRandomContents(kit.state, ships, Random(seed))
+
+            val fuel = store.availableResources[Resource.FUEL]!!
+            fuelTotals += fuel
+            assertTrue(fuel in 6..14)
+            assertTrue(store.availableResources[Resource.MISSILES]!! in 4..12)
+            assertTrue(store.availableResources[Resource.DRONES]!! in 4..8)
+            assertEquals(store.sections.distinct().size, store.sections.size)
+            val droneSystemSlots = store.systems.mapIndexedNotNull { index, system ->
+                if (system?.name == "drones") index else null
+            }.toSet()
+            assertEquals(droneSystemSlots, store.freeDrones.keys)
+
+            // The fixture's systems shelves are always full, so every three
+            // merged item slots are one contributor's retail store section.
+            val itemCount = store.systems.size + store.weapons.size + store.drones.size +
+                    store.augments.size + store.crew.size
+            assertEquals(0, itemCount % StoreData.VANILLA_ITEMS_PER_SECTION)
+            assertTrue(
+                "store has ${itemCount / StoreData.VANILLA_ITEMS_PER_SECTION} sections with seed $seed",
+                itemCount / StoreData.VANILLA_ITEMS_PER_SECTION in ships.size..(ships.size * 2),
+            )
+
+            val stock = mapOf(
+                StoreData.Section.WEAPONS to store.weapons,
+                StoreData.Section.DRONES to store.drones,
+                StoreData.Section.AUGMENTS to store.augments,
+                StoreData.Section.CREW to store.crew,
+            )
+            for ((section, items) in stock) {
+                if (section in store.sections) {
+                    assertTrue(
+                        "$section has ${items.size} items with seed $seed",
+                        items.size in StoreData.VANILLA_ITEMS_PER_SECTION..(StoreData.VANILLA_ITEMS_PER_SECTION * ships.size),
+                    )
+                    assertEquals(0, items.size % StoreData.VANILLA_ITEMS_PER_SECTION)
+                } else {
+                    assertTrue(items.isEmpty())
+                }
             }
         }
+
+        // Independent resource rolls can sum to an odd number; duplicating one
+        // roll per ship could not.
+        assertTrue(fuelTotals.any { it % 2 == 1 })
+    }
+
+    @Test
+    fun beaconStoresUseCoopFleetGenerationWhenEnabled() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
+            extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
+            playerShip = "PLAYER_SHIP_RETAIL_TEST",
+        )
+        kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_RETAIL_TEST")
+        kit.state.setCoopMultiplayer(true)
+        kit.state.currentBeacon.hasStore = true
+
+        val store = kit.state.currentBeacon.getStore(kit.state)!!
+
+        assertTrue(store.availableResources[Resource.FUEL]!! in 6..14)
+        assertTrue(store.availableResources[Resource.MISSILES]!! in 4..12)
+        assertTrue(store.availableResources[Resource.DRONES]!! in 4..8)
+        assertEquals(store.sections.distinct().size, store.sections.size)
+        val itemCount = store.systems.size + store.weapons.size + store.drones.size +
+                store.augments.size + store.crew.size
+        assertTrue(itemCount >= StoreData.VANILLA_ITEMS_PER_SECTION * 2)
     }
 
     @Test
@@ -127,7 +288,7 @@ class StoreSizeTest {
             store.saveToXML(elem)
             val loaded = StoreData()
             loaded.loadFromXML(kit.state, elem)
-            assertEquals(store.freeDrone, loaded.freeDrone)
+            assertEquals(store.freeDrones, loaded.freeDrones)
         }
         assertTrue(sawOne)
     }
@@ -210,6 +371,112 @@ class StoreSizeTest {
         <cost>1</cost>
         <upgradeCost/>
     </systemBlueprint>
+"""
+
+        @Language("XML")
+        private const val RETAIL_STOCK_XML = """
+<FTL>
+    <shipBlueprint name="PLAYER_SHIP_RETAIL_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <maxSystems>8</maxSystems>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <medbay power="1" max="1" room="3" start="false"/>
+            <clonebay power="1" max="1" room="3" start="false"/>
+            <shields power="2" max="8" room="4" start="false"/>
+            <drones power="2" max="8" room="5" start="false"/>
+            <teleporter power="1" max="3" room="5" start="false"/>
+            <cloaking power="1" max="3" room="5" start="false"/>
+            <battery power="1" max="2" room="5" start="false"/>
+        </systemList>
+    </shipBlueprint>
+    <systemBlueprint name="clonebay">
+        <type>clonebay</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <rarity>1</rarity>
+        <upgradeCost/>
+    </systemBlueprint>
+    <systemBlueprint name="teleporter">
+        <type>teleporter</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <rarity>1</rarity>
+        <upgradeCost/>
+    </systemBlueprint>
+    <systemBlueprint name="cloaking">
+        <type>cloaking</type>
+        <startPower>1</startPower>
+        <maxPower>3</maxPower>
+        <cost>1</cost>
+        <rarity>1</rarity>
+        <upgradeCost/>
+    </systemBlueprint>
+    <systemBlueprint name="battery">
+        <type>battery</type>
+        <startPower>1</startPower>
+        <maxPower>2</maxPower>
+        <cost>1</cost>
+        <rarity>1</rarity>
+        <upgradeCost/>
+    </systemBlueprint>
+    <weaponBlueprint name="TEST_RETAIL_WEAPON_1">
+        <type>LASER</type>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <image>dummy_anim</image>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </weaponBlueprint>
+    <weaponBlueprint name="TEST_RETAIL_WEAPON_2">
+        <type>LASER</type>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <image>dummy_anim</image>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </weaponBlueprint>
+    <weaponBlueprint name="TEST_RETAIL_WEAPON_3">
+        <type>LASER</type>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <image>dummy_anim</image>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </weaponBlueprint>
+    <droneBlueprint name="TEST_RETAIL_DRONE_1">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
+    <droneBlueprint name="TEST_RETAIL_DRONE_2">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
+    <droneBlueprint name="TEST_RETAIL_DRONE_3">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
+    <crewBlueprint name="TEST_RETAIL_CREW_1"><cost>10</cost><rarity>1</rarity></crewBlueprint>
+    <crewBlueprint name="TEST_RETAIL_CREW_2"><cost>10</cost><rarity>1</rarity></crewBlueprint>
+    <crewBlueprint name="TEST_RETAIL_CREW_3"><cost>10</cost><rarity>1</rarity></crewBlueprint>
+</FTL>
+"""
+
+        @Language("XML")
+        private const val RETAIL_ANIMATIONS_XML = """
+<FTL>
+    <anim name="TEST_RETAIL_CREW_1_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
+    <anim name="TEST_RETAIL_CREW_2_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
+    <anim name="TEST_RETAIL_CREW_3_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
+</FTL>
 """
 
         @Language("XML")

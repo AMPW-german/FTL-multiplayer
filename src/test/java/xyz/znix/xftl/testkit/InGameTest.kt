@@ -18,6 +18,7 @@ class InGameTest(
     /** Replaces the test sector_data.xml, if set. */
     sectorData: String? = null,
     difficulty: Difficulty = Difficulty.NORMAL,
+    advancedEdition: Boolean = true,
 ) {
     val state: InGameState
     val player: Ship get() = state.player
@@ -87,7 +88,7 @@ class InGameTest(
         val animations = Animations(listOf(defaultAnimationXML) + customAnimationXMLs)
 
         val content = GameContent(
-            df, true,
+            df, advancedEdition,
             blueprints,
             // TODO put the proper values in for these nulls:
             events,

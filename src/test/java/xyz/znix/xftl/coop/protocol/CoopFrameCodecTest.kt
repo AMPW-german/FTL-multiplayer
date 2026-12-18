@@ -368,7 +368,7 @@ class CoopFrameCodecTest {
                     StoreOfferKind.WEAPON to listOf("LASER_BURST_1", "", "ION_1"),
                     StoreOfferKind.CREW to listOf("human", ""),
                 ),
-                "DRONE_DEFENSE_1",
+                mapOf(0 to "DRONE_DEFENSE_1"),
                 listOf(
                     StoreCrewOffer("human", "Ada", 2, List(xyz.znix.xftl.crew.Skill.entries.size) { 0.5f }),
                     null,

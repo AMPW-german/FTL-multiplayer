@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 61
+const val COOP_PROTOCOL_VERSION = 62
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -771,7 +771,7 @@ sealed interface CoopMessage {
         val revision: Long,
         val resources: Map<String, Int>,
         val offers: Map<StoreOfferKind, List<String>>,
-        val freeDroneId: String?,
+        val freeDroneIds: Map<Int, String>,
         val crewOffers: List<StoreCrewOffer?> = emptyList(),
         val sections: List<StoreOfferKind> = emptyList(),
         val repairPrice: Int = 0,
@@ -1591,7 +1591,14 @@ object CoopFrameCodec {
                         out.writeByte(slots.size)
                         slots.forEach { out.writeString(it) }
                     }
-                    out.writeString(message.freeDroneId ?: "")
+                    require(message.freeDroneIds.size <= MAX_STORE_SLOTS)
+                    require(message.freeDroneIds.keys.all { it in 0 until MAX_STORE_SLOTS })
+                    out.writeByte(message.freeDroneIds.size)
+                    message.freeDroneIds.toSortedMap().forEach { (slot, droneId) ->
+                        require(droneId.isNotEmpty())
+                        out.writeByte(slot)
+                        out.writeString(droneId)
+                    }
                     require(message.crewOffers.size <= MAX_STORE_SLOTS)
                     out.writeByte(message.crewOffers.size)
                     message.crewOffers.forEach { offer ->
@@ -2530,7 +2537,16 @@ object CoopFrameCodec {
                         throw IOException("Invalid store offer slots")
                     offers[kind] = List(slotCount) { input.readString() }
                 }
-                val freeDroneId = input.readString().ifEmpty { null }
+                val freeDroneCount = input.readUnsignedByte()
+                if (freeDroneCount > MAX_STORE_SLOTS)
+                    throw IOException("Invalid store free drones")
+                val freeDroneIds = linkedMapOf<Int, String>()
+                repeat(freeDroneCount) {
+                    val slot = input.readUnsignedByte()
+                    val droneId = input.readString()
+                    if (slot >= MAX_STORE_SLOTS || droneId.isEmpty() || freeDroneIds.put(slot, droneId) != null)
+                        throw IOException("Invalid store free drones")
+                }
                 val crewCount = input.readUnsignedByte()
                 if (crewCount > MAX_STORE_SLOTS)
                     throw IOException("Invalid store crew slots")
@@ -2560,7 +2576,7 @@ object CoopFrameCodec {
                 if (sections.size != sections.distinct().size || StoreOfferKind.RESOURCE in sections)
                     throw IOException("Invalid store sections")
                 CoopMessage.StoreInventoryState(
-                    beaconId, revision, resources, offers, freeDroneId, crewOffers, sections, input.readUnsignedByte(),
+                    beaconId, revision, resources, offers, freeDroneIds, crewOffers, sections, input.readUnsignedByte(),
                 )
             }
             48 -> CoopMessage.StoreTransactionResult(

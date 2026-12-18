@@ -1056,7 +1056,7 @@ class CoopServer(
             game.revision,
             emptyMap(),
             emptyMap(),
-            null,
+            emptyMap(),
         )
         game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
     }

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import xyz.znix.xftl.Ship
 import xyz.znix.xftl.game.Difficulty
 import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.game.Resource
@@ -15,6 +16,7 @@ import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.systems.SystemBlueprint
 import xyz.znix.xftl.testkit.InGameTest
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
+import xyz.znix.xftl.weapons.DroneBlueprint
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -106,7 +108,7 @@ class CoopStoreTransactionsTest {
     }
 
     @Test
-    fun coOpStoreStockScalesByFleetSizeWithoutChangingSoloGeneration() {
+    fun coOpStoreStockIsTheSumOfIndependentRetailStores() {
         val archive = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", archive.toFile().isFile)
 
@@ -118,51 +120,44 @@ class CoopStoreTransactionsTest {
                 Difficulty.NORMAL,
                 null,
             )
-            val solo = StoreData().apply {
-                generateRandomContents(game, Random(11), fleetSize = 1)
-            }
-            val fleet = StoreData().apply {
-                generateRandomContents(game, Random(11), fleetSize = 3)
-            }
+            game.addHeadlessCoopAlly(2, loaded.defaultPlayerShipBlueprintId)
+            game.addHeadlessCoopAlly(3, loaded.defaultPlayerShipBlueprintId)
+            val ships = game.headlessCoopPlayerShips
+            val fuelTotals = HashSet<Int>()
 
-            assertEquals((solo.availableResources[Resource.FUEL] ?: 0) * 3, fleet.availableResources[Resource.FUEL])
-            assertEquals((solo.availableResources[Resource.MISSILES] ?: 0) * 3, fleet.availableResources[Resource.MISSILES])
-            assertEquals((solo.availableResources[Resource.DRONES] ?: 0) * 3, fleet.availableResources[Resource.DRONES])
-            assertEquals(fleet.sections.distinct().size, fleet.sections.size)
-
-            // Civilian stores have six things per section solo, so a fleet of
-            // three fills three shelves of six. Repeats are expected: there
-            // aren't eighteen different crew races or systems.
-            val expectedItems = StoreData.ITEMS_PER_SECTION * 3
-            var sawCrew = false
-            var sawSystems = false
-            var sawVariedDrones = false
             for (seed in 0 until 20) {
-                val scaled = StoreData().apply {
-                    generateRandomContents(game, Random(seed), fleetSize = 3)
+                val fleet = StoreData().apply {
+                    generateCoopRandomContents(game, ships, Random(seed))
                 }
-                if (StoreData.Section.WEAPONS in scaled.sections)
-                    assertEquals(expectedItems, scaled.weapons.size)
-                if (StoreData.Section.DRONES in scaled.sections) {
-                    assertEquals(expectedItems, scaled.drones.size)
-                    sawVariedDrones = sawVariedDrones || scaled.drones.distinct().size > StoreData.ITEMS_PER_SECTION
+
+                val fuel = fleet.availableResources[Resource.FUEL]!!
+                fuelTotals += fuel
+                assertTrue(fuel in 9..21)
+                assertTrue(fleet.availableResources[Resource.MISSILES]!! in 6..18)
+                assertTrue(fleet.availableResources[Resource.DRONES]!! in 6..12)
+                assertEquals(fleet.sections.distinct().size, fleet.sections.size)
+
+                val stock = mapOf(
+                    StoreData.Section.WEAPONS to fleet.weapons,
+                    StoreData.Section.DRONES to fleet.drones,
+                    StoreData.Section.AUGMENTS to fleet.augments,
+                    StoreData.Section.CREW to fleet.crew,
+                )
+                for ((section, items) in stock) {
+                    if (section !in fleet.sections) {
+                        assertTrue(items.isEmpty())
+                        continue
+                    }
+                    assertTrue(items.size in 3..9)
+                    assertEquals(0, items.size % StoreData.VANILLA_ITEMS_PER_SECTION)
                 }
-                if (StoreData.Section.AUGMENTS in scaled.sections)
-                    assertEquals(expectedItems, scaled.augments.size)
-                if (StoreData.Section.CREW in scaled.sections) {
-                    sawCrew = true
-                    assertEquals(expectedItems, scaled.crew.size)
-                    assertTrue(scaled.crew.filterNotNull().groupingBy { it.race }.eachCount().values.any { it > 1 })
-                }
-                if (StoreData.Section.SYSTEMS in scaled.sections) {
-                    sawSystems = true
-                    assertEquals(expectedItems, scaled.systems.size)
-                    assertTrue(scaled.systems.filterNotNull().groupingBy { it }.eachCount().values.any { it > 1 })
-                }
+                assertTrue(fleet.systems.size <= StoreData.VANILLA_ITEMS_PER_SECTION * ships.size)
             }
-            assertTrue(sawCrew)
-            assertTrue(sawSystems)
-            assertTrue(sawVariedDrones)
+            assertTrue(fuelTotals.any { it % 2 == 1 })
+
+            val solo = StoreData().apply {
+                generateRandomContents(game, Random(11))
+            }
             assertTrue(solo.weapons.size <= StoreData.ITEMS_PER_SECTION)
             assertTrue(solo.drones.size <= StoreData.ITEMS_PER_SECTION)
             assertTrue(solo.augments.size <= StoreData.ITEMS_PER_SECTION)
@@ -194,6 +189,41 @@ class CoopStoreTransactionsTest {
         assertEquals(drones, store.systems[1])
         assertEquals(drones.cost, ship.scrap)
         assertEquals(1, ship.systems.count { it.blueprint == drones })
+    }
+
+    @Test
+    fun duplicateDroneSystemOffersKeepTheirOwnFreeDrones() {
+        val kit = InGameTest(extraBlueprints = listOf(SYSTEM_STORE_XML), playerShip = "TEST_SYSTEM_STORE_SHIP")
+        val firstShip = kit.player
+        val secondShip = Ship(kit.state.blueprintManager.getShip("TEST_SYSTEM_STORE_SHIP"), kit.state, null, null, null)
+        secondShip.loadDefaultContents()
+        val drones = kit.state.blueprintManager["drones"] as SystemBlueprint
+        val firstDrone = kit.state.blueprintManager["TEST_FREE_DRONE_1"] as DroneBlueprint
+        val secondDrone = kit.state.blueprintManager["TEST_FREE_DRONE_2"] as DroneBlueprint
+        val store = StoreData().apply {
+            sections += StoreData.Section.SYSTEMS
+            systems += drones
+            systems += drones
+            freeDrones[0] = firstDrone
+            freeDrones[1] = secondDrone
+        }
+        firstShip.scrap = drones.cost
+        secondShip.scrap = drones.cost
+        val transactions = CoopStoreTransactions(kit.state)
+
+        val first = transactions.purchase(store, firstShip, StoreOfferKind.SYSTEM, 0, drones.name, 1)
+        val second = transactions.purchase(store, secondShip, StoreOfferKind.SYSTEM, 1, drones.name, 1)
+
+        assertTrue(first.accepted)
+        assertTrue(second.accepted)
+        assertTrue(hasDrone(firstShip, firstDrone))
+        assertTrue(hasDrone(secondShip, secondDrone))
+        assertTrue(store.freeDrones.isEmpty())
+    }
+
+    private fun hasDrone(ship: Ship, blueprint: DroneBlueprint): Boolean {
+        return ship.cargoBlueprints.any { it == blueprint } ||
+                ship.droneSystems.any { system -> system.drones.any { it?.type == blueprint } }
     }
 
     @Test
@@ -233,6 +263,18 @@ class CoopStoreTransactionsTest {
         <cost>1</cost>
         <upgradeCost/>
     </systemBlueprint>
+    <droneBlueprint name="TEST_FREE_DRONE_1">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
+    <droneBlueprint name="TEST_FREE_DRONE_2">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
     <shipBlueprint name="TEST_SYSTEM_STORE_SHIP" layout="test_ship" img="test_ship">
         <health amount="30"/>
         <maxPower amount="30"/>

@@ -363,18 +363,22 @@ class Beacon(
         eventSeed = rand.nextInt()
     }
 
-    fun getStore(game: InGameState, fleetSize: Int = 1): StoreData? {
+    fun getStore(game: InGameState): StoreData? {
         if (!hasStore)
             return null
         if (internalStore != null)
             return internalStore
 
-        // What it has depends on the sector (see StoreProfile)
         internalStore = StoreData()
-        internalStore!!.generateRandomContents(
-            game, Random(storeSeed), StoreProfile.of(sector.info), StoreProfile.progress(sector.info),
-            fleetSize,
-        )
+        if (game.isCoopMultiplayer) {
+            val ships = game.headlessCoopPlayerShips.ifEmpty { listOf(game.player) }
+            internalStore!!.generateCoopRandomContents(game, ships, Random(storeSeed))
+        } else {
+            // What it has depends on the sector (see StoreProfile)
+            internalStore!!.generateRandomContents(
+                game, Random(storeSeed), StoreProfile.of(sector.info), StoreProfile.progress(sector.info),
+            )
+        }
         return internalStore
     }
 
