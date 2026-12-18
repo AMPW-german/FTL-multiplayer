@@ -1205,6 +1205,7 @@ class CoopBattleState(
         InterfaceScale.drawScaled(container, uiScale) {
             if (!scene.shipUI.isWindowOpen) {
                 drawAlliedPanels(g, uiContainer)
+                drawFocusedAllyHull(g)
                 drawEventAndBallots(uiContainer, g)
                 drawPauseAndReconnectStatus(uiContainer, g)
             }
@@ -1353,6 +1354,22 @@ class CoopBattleState(
             0.72f,
         )
         return baseScale * (panel.w / 270f)
+    }
+
+    private fun drawFocusedAllyHull(g: Graphics) {
+        val focused = focusedShipId?.let { projections[it] } ?: return
+        if (!focused.snapshot.ally || ownsProjection(focused))
+            return
+
+        val x = 110
+        val y = 91
+        val width = 250
+        g.colour = Colour(0f, 0f, 0f, 0.58f)
+        g.fillRect(x, y, width, 28)
+        g.colour = Constants.SHIP_BOX_ALLY
+        g.drawRect(x, y, width - 1, 27)
+        smallFont.drawStringCentred(x.f, y + 10f, width.f, "${seatName(focused)} HULL", Constants.SHIP_BOX_TEXT_ALLY)
+        drawHull(g, focused, x + 5, y + 15, width - 10)
     }
 
     private fun drawAlliedPanels(g: Graphics, container: GameContainer) {
