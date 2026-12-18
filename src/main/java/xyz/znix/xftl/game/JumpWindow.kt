@@ -250,8 +250,10 @@ class JumpWindow(
     private fun updateNoFuelButtons() {
         if (outOfFuel) {
             for (button in noFuelButtons) {
-                if (button !in buttons)
+                if (button !in buttons) {
+                    button.windowOffset = position
                     buttons += button
+                }
             }
         } else {
             buttons -= noFuelButtons
