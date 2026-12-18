@@ -121,6 +121,21 @@ class StoreSizeTest {
     }
 
     @Test
+    fun retailCrewForHireRepeatsRacesWhenThePoolIsNarrow() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
+            extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
+            playerShip = "PLAYER_SHIP_RETAIL_TEST",
+        )
+
+        val crew = kit.state.lootPool.getManyCrewForHire(Random(0), StoreData.ITEMS_PER_SECTION)
+
+        assertEquals(StoreData.ITEMS_PER_SECTION, crew.size)
+        assertTrue(crew.all { it.name.startsWith("TEST_RETAIL_CREW_") })
+        assertTrue(crew.distinct().size < crew.size)
+    }
+
+    @Test
     fun coopStoresConcatenateFullRetailPages() {
         val kit = InGameTest(
             extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
@@ -514,9 +529,6 @@ class StoreSizeTest {
     <crewBlueprint name="TEST_RETAIL_CREW_1"><cost>10</cost><rarity>1</rarity></crewBlueprint>
     <crewBlueprint name="TEST_RETAIL_CREW_2"><cost>10</cost><rarity>1</rarity></crewBlueprint>
     <crewBlueprint name="TEST_RETAIL_CREW_3"><cost>10</cost><rarity>1</rarity></crewBlueprint>
-    <crewBlueprint name="TEST_RETAIL_CREW_4"><cost>10</cost><rarity>1</rarity></crewBlueprint>
-    <crewBlueprint name="TEST_RETAIL_CREW_5"><cost>10</cost><rarity>1</rarity></crewBlueprint>
-    <crewBlueprint name="TEST_RETAIL_CREW_6"><cost>10</cost><rarity>1</rarity></crewBlueprint>
 </FTL>
 """
 
@@ -526,9 +538,6 @@ class StoreSizeTest {
     <anim name="TEST_RETAIL_CREW_1_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
     <anim name="TEST_RETAIL_CREW_2_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
     <anim name="TEST_RETAIL_CREW_3_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
-    <anim name="TEST_RETAIL_CREW_4_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
-    <anim name="TEST_RETAIL_CREW_5_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
-    <anim name="TEST_RETAIL_CREW_6_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
 </FTL>
 """
 

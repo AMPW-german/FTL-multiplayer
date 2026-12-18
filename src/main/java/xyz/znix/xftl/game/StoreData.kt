@@ -301,7 +301,7 @@ class StoreData {
             )
         }
         if (sections.contains(Section.CREW)) {
-            crew += game.lootPool.getManyRandom(CrewBlueprint::class.java, rand, itemsPerSection)
+            crew += game.lootPool.getManyCrewForHire(rand, itemsPerSection)
                 .map { LivingCrewInfo.generateRandom(it, game) }
         }
     }
