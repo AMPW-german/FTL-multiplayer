@@ -43,6 +43,8 @@ class JumpWindow(
     private var coopMap: CampaignMapSnapshot? = null,
     private var coopBallot: CoopMessage.CampaignBallotState? = null,
     private var onCoopVote: ((String) -> Unit)? = null,
+    private val onCoopDistressToggle: (() -> Unit)? = null,
+    private val coopDistressEditable: Boolean = false,
 ) : Window() {
     // Sectors are bigger than in vanilla, so the window is too
     override val size = ConstPoint(752, 534) + Sector.EXTRA_MAP_SIZE
@@ -119,7 +121,7 @@ class JumpWindow(
      * wait to the next, and through saving the game, until it's turned off.
      */
     private var fuelDistressOn: Boolean
-        get() = game.fuelDistressOn
+        get() = coopMap?.distressBeaconOn ?: game.fuelDistressOn
         set(value) {
             game.fuelDistressOn = value
         }
@@ -143,6 +145,7 @@ class JumpWindow(
         coopBallot = ballot
         onCoopVote = onVote
         updateCoopWaitButton()
+        updateNoFuelButtons()
         if (showNextSectorButton) {
             if (nextSectorButton !in buttons) {
                 nextSectorButton.windowOffset = position
@@ -159,7 +162,8 @@ class JumpWindow(
         }
 
     private fun updateCoopWaitButton() {
-        val show = activeCoopNavigationBallot?.choices?.any { it.choiceId == CAMPAIGN_WAIT_CHOICE_ID } == true
+        val show = activeCoopNavigationBallot?.choices?.any { it.choiceId == CAMPAIGN_WAIT_CHOICE_ID } == true &&
+                !outOfFuel
         if (show) {
             if (coopWaitButton !in buttons) {
                 coopWaitButton.windowOffset = position
@@ -173,7 +177,8 @@ class JumpWindow(
     private var playerRotation: Float = (0f..10f).random(VisualRandom)
 
     // Bigger ships need more than one fuel to jump
-    private val outOfFuel: Boolean get() = game.player.fuelCount < game.player.fuelPerJump
+    private val outOfFuel: Boolean
+        get() = coopMap?.fleetOutOfFuel ?: (game.player.fuelCount < game.player.fuelPerJump)
 
     // The next sector button is only available from the exit beacon, and
     // only if there's fuel to jump with.
@@ -239,8 +244,18 @@ class JumpWindow(
         // Hacky, the rendering code is also what populates the buttons
         noFuelButtons = ArrayList()
         drawNoFuelUI(noFuelButtons)
-        if (outOfFuel)
-            buttons += noFuelButtons
+        updateNoFuelButtons()
+    }
+
+    private fun updateNoFuelButtons() {
+        if (outOfFuel) {
+            for (button in noFuelButtons) {
+                if (button !in buttons)
+                    buttons += button
+            }
+        } else {
+            buttons -= noFuelButtons
+        }
     }
 
     /**
@@ -1092,11 +1107,16 @@ class JumpWindow(
                 ConstPoint(waitButtonX, frameY + 9), ConstPoint(waitButtonWidth, 36),
                 waitText, 4, font, 27
             ) {
-                waitOutOfFuel()
+                if (isCoopNavigationMap)
+                    coopWaitClicked()
+                else
+                    waitOutOfFuel()
             }
 
             // Toggle distress beacon
             buttons += object : Button(game, ConstPoint(toggleX, frameY + 9), ConstPoint(toggleButtonWidth, 36)) {
+                override val disabled: Boolean get() = isCoopNavigationMap && !coopDistressEditable
+
                 override fun draw(g: Graphics) {
                     g.colour = when {
                         disabled -> Constants.JUMP_DISABLED
@@ -1120,7 +1140,12 @@ class JumpWindow(
                 }
 
                 override fun click(button: Int) {
-                    fuelDistressOn = !fuelDistressOn
+                    if (isCoopNavigationMap) {
+                        if (coopDistressEditable)
+                            onCoopDistressToggle?.invoke()
+                    } else {
+                        fuelDistressOn = !fuelDistressOn
+                    }
                 }
             }
         }

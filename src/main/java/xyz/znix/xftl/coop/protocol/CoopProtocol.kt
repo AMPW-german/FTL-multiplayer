@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 62
+const val COOP_PROTOCOL_VERSION = 63
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -590,6 +590,8 @@ data class CampaignMapSnapshot(
     val sectorMap: List<CampaignMapSector> = emptyList(),
     val currentSectorIndex: Int = -1,
     val bosses: List<CampaignMapBoss> = emptyList(),
+    val fleetOutOfFuel: Boolean = false,
+    val distressBeaconOn: Boolean = false,
 )
 
 data class EventCrewReward(val raceBlueprintId: String, val name: String)
@@ -712,6 +714,7 @@ sealed interface CoopMessage {
     ) : CoopMessage
     data class Ping(val surface: CoopPingSurface, val x: Float, val y: Float) : CoopMessage
     data class SetPingColour(val colourRgb: Int) : CoopMessage
+    data class SetDistressBeacon(val on: Boolean) : CoopMessage
 
     data class HelloAccepted(val serverBuild: String, val gameplayFingerprint: String) : CoopMessage
     data class LobbyCreated(
@@ -942,6 +945,10 @@ object CoopFrameCodec {
                 is CoopMessage.SetPingColour -> {
                     out.writeByte(25)
                     out.writePingColour(message.colourRgb)
+                }
+                is CoopMessage.SetDistressBeacon -> {
+                    out.writeByte(27)
+                    out.writeBoolean(message.on)
                 }
                 is CoopMessage.HelloAccepted -> {
                     out.writeByte(32)
@@ -1393,6 +1400,8 @@ object CoopFrameCodec {
                             out.writeInt(boss.nextBeaconIndex ?: -1)
                             out.writeBoolean(boss.jumping)
                         }
+                        out.writeBoolean(map.fleetOutOfFuel)
+                        out.writeBoolean(map.distressBeaconOn)
                     }
                     out.writeEnvironment(message.environment)
                     out.writeBoolean(message.musicTrackTitle != null)
@@ -1791,6 +1800,7 @@ object CoopFrameCodec {
                 input.readPingCoordinate(),
             )
             25 -> CoopMessage.SetPingColour(input.readPingColour())
+            27 -> CoopMessage.SetDistressBeacon(input.readBoolean())
             4 -> CoopMessage.StartLobby
             5 -> CoopMessage.Reconnect(input.readString(), input.readInt(), input.readString())
             6 -> CoopMessage.RequestPause
@@ -2423,6 +2433,8 @@ object CoopFrameCodec {
                             listOf(boss.beaconIndex, boss.nextBeaconIndex).any { it != null && it !in beacons.indices }
                         })
                         throw IOException("Invalid campaign boss beacon")
+                    val fleetOutOfFuel = input.readBoolean()
+                    val distressBeaconOn = input.readBoolean()
                     CampaignMapSnapshot(
                         sectorNumber,
                         sectorType,
@@ -2435,6 +2447,8 @@ object CoopFrameCodec {
                         sectorMap,
                         currentSectorIndex,
                         bosses,
+                        fleetOutOfFuel = fleetOutOfFuel,
+                        distressBeaconOn = distressBeaconOn,
                     )
                 } else null
                 val environment = input.readEnvironment()

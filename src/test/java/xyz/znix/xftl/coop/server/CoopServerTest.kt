@@ -17,6 +17,7 @@ import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.CoopPingSurface
 import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.coop.client.CoopClient
+import xyz.znix.xftl.testkit.InGameTest
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.InetAddress
@@ -499,6 +500,93 @@ class CoopServerTest {
             assertEquals("NOT_LOBBY_OWNER", guest.receive<CoopMessage.Error>().code)
             host.send(CoopMessage.RestartGame)
             assertEquals("RUNTIME_UNAVAILABLE", host.receive<CoopMessage.Error>().code)
+        }
+    }
+
+    @Test
+    fun distressBeaconToggleIsHostOnlyAndReplicatedToTheFleet() {
+        var runtime: HeadlessBattleRuntime? = null
+        val runtimeFactory = object : CoopRuntimeFactory {
+            override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                error("Per-seat hulls are required")
+
+            override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                createFleet(gameId, seats, CoopDifficulty.NORMAL)
+
+            override fun createFleet(
+                gameId: String,
+                seats: List<CoopSeatLoadout>,
+                difficulty: CoopDifficulty,
+            ): HeadlessBattleRuntime {
+                val kit = InGameTest(
+                    extraBlueprints = listOf(DISTRESS_SHIP_XML),
+                    extraEvents = listOf(DISTRESS_EVENT_XML),
+                    playerShip = DISTRESS_PLAYER_SHIP,
+                )
+                kit.player.coopFtlReadyOverride = true
+                val seatShips = mutableMapOf(1 to kit.player)
+                seats.filter { it.seatId != 1 }.forEach { loadout ->
+                    val ally = kit.state.addHeadlessCoopAlly(loadout.seatId, DISTRESS_PLAYER_SHIP)
+                    ally.coopFtlReadyOverride = true
+                    seatShips[loadout.seatId] = ally
+                }
+                return HeadlessBattleRuntime(kit.state, seatShips = seatShips).also { runtime = it }
+            }
+        }
+
+        withServer(
+            runtimeFactory = runtimeFactory,
+            availableHullIds = setOf(DISTRESS_PLAYER_SHIP),
+            defaultHullId = DISTRESS_PLAYER_SHIP,
+        ) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+
+            guest.send(CoopMessage.SetReady(true))
+            host.receiveIgnoringSessionNoise<CoopMessage.LobbyState>()
+            host.send(CoopMessage.StartLobby)
+            host.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
+            guest.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
+            val activeRuntime = runtime ?: error("Runtime was not created")
+            activeRuntime.survivingSeatIds().forEach { seatId ->
+                activeRuntime.shipForSeat(seatId)!!.fuelCount = 99
+            }
+
+            host.send(CoopMessage.SetDistressBeacon(true))
+            assertEquals("FLEET_HAS_FUEL", host.receiveIgnoringSessionNoise<CoopMessage.Error>().code)
+
+            activeRuntime.survivingSeatIds().forEach { seatId ->
+                activeRuntime.shipForSeat(seatId)!!.fuelCount = 0
+            }
+            guest.send(CoopMessage.SetDistressBeacon(true))
+            assertEquals("NOT_LOBBY_OWNER", guest.receiveIgnoringSessionNoise<CoopMessage.Error>().code)
+            assertFalse(activeRuntime.game.fuelDistressOn)
+
+            host.send(CoopMessage.SetDistressBeacon(true))
+            val hostOn = host.receiveBattleSnapshot { snapshot ->
+                val map = snapshot.campaignMap
+                map?.fleetOutOfFuel == true && map.distressBeaconOn
+            }
+            val guestOn = guest.receiveBattleSnapshot { snapshot ->
+                val map = snapshot.campaignMap
+                map?.fleetOutOfFuel == true && map.distressBeaconOn
+            }
+            assertTrue(activeRuntime.game.fuelDistressOn)
+            assertEquals(hostOn.campaignMap, guestOn.campaignMap)
+
+            host.send(CoopMessage.SetDistressBeacon(false))
+            host.receiveBattleSnapshot { snapshot ->
+                val map = snapshot.campaignMap
+                map?.fleetOutOfFuel == true && !map.distressBeaconOn && snapshot.revision > hostOn.revision
+            }
+            guest.receiveBattleSnapshot { snapshot ->
+                val map = snapshot.campaignMap
+                map?.fleetOutOfFuel == true && !map.distressBeaconOn && snapshot.revision > guestOn.revision
+            }
+            assertFalse(activeRuntime.game.fuelDistressOn)
         }
     }
 
@@ -1012,6 +1100,7 @@ class CoopServerTest {
         defaultHullId: String = "PLAYER_SHIP_HARD",
         commandHandler: (String, Int, CoopMessage.Command) -> CoopMessage.CommandResult =
             { _, _, command -> CoopMessage.CommandResult(command.commandId, true, 1, 1, "accepted") },
+        runtimeFactory: CoopRuntimeFactory? = null,
         block: (CoopServer) -> Unit,
     ) {
         val server = CoopServer(
@@ -1026,6 +1115,7 @@ class CoopServerTest {
             inviteLifetimeMillis = inviteLifetimeMillis,
             reconnectGraceMillis = reconnectGraceMillis,
             commandHistorySize = commandHistorySize,
+            runtimeFactory = runtimeFactory,
             availableHullIds = availableHullIds,
             defaultHullId = defaultHullId,
         )
@@ -1076,6 +1166,32 @@ class CoopServerTest {
         @Suppress("UNCHECKED_CAST")
         fun <T : CoopMessage> receive(): T =
             requireNotNull(CoopFrameCodec.read(input)) { "Server closed the connection" } as T
+
+        inline fun <reified T : CoopMessage> receiveIgnoringSessionNoise(): T {
+            while (true) {
+                val message = receive<CoopMessage>()
+                if (message is T)
+                    return message
+                if (message !is CoopMessage.BattleSnapshot &&
+                    message !is CoopMessage.CampaignBallotState &&
+                    message !is CoopMessage.CampaignEventState &&
+                    message !is CoopMessage.FleetResourcesState &&
+                    message !is CoopMessage.LobbyState &&
+                    message !is CoopMessage.PauseState &&
+                    message !is CoopMessage.StoreInventoryState)
+                    error("Expected ${T::class.simpleName}, got $message")
+            }
+        }
+
+        fun receiveBattleSnapshot(predicate: (CoopMessage.BattleSnapshot) -> Boolean): CoopMessage.BattleSnapshot {
+            while (true) {
+                when (val message = receive<CoopMessage>()) {
+                    is CoopMessage.BattleSnapshot -> if (predicate(message)) return message
+                    is CoopMessage.Error -> error("Unexpected server error: ${message.code}")
+                    else -> Unit
+                }
+            }
+        }
 
         override fun close() = socket.close()
     }

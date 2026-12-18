@@ -28,7 +28,7 @@ development shortcut: new campaigns start in the sector before the last stand,
 which is topped up to at least six stores, and each fleet hull starts with
 100,000 scrap, one Vulcan, and two Flak I guns instead of its usual weapons.
 A legacy `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 62 and the same build and gameplay fingerprint.
+Clients must use protocol version 63 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 256 KiB.
 
@@ -139,9 +139,14 @@ offered. Every connected captain with a surviving hull must vote; a strict
 majority then selects the route. A successful jump charges fuel to every
 surviving hull and advances the fleet together. A successful wait resets every
 surviving hull as after a jump, advances the fleet without charging fuel, and
-opens the same hazard-escape or no-fuel event as single-player waiting
-(without the distress-beacon variant), unless a mobile boss has moved onto
-the beacon, in which case its encounter opens instead. Ballots time out and
+opens the same hazard-escape or no-fuel event as single-player waiting,
+including the distress-beacon variant when the shared beacon is enabled,
+unless a mobile boss has moved onto
+the beacon, in which case its encounter opens instead. While any surviving
+hull lacks enough fuel to jump, campaign snapshots expose that fleet-wide
+fuel state together with the shared distress-beacon state. Only the lobby
+owner can toggle the beacon; other captains receive the state read-only.
+Ballots time out and
 reopen without a majority. Stock events use
 XFTL's existing event evaluation, eligibility, resource resolution, and effect
 application through a headless dialogue path. Most events remain shared:

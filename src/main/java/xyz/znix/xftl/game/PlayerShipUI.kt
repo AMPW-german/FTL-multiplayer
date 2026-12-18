@@ -3116,6 +3116,8 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         map: CampaignMapSnapshot,
         ballot: CoopMessage.CampaignBallotState?,
         onVote: ((String) -> Unit)?,
+        onDistressToggle: (() -> Unit)? = null,
+        distressEditable: Boolean = false,
     ) {
         val openMap = currentWindow as? JumpWindow
         if (openMap?.isCoopNavigationMap == true) {
@@ -3125,7 +3127,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         currentWindow = JumpWindow(game, ::openCoopSectorMap, {
             currentWindow = null
             updateButtons()
-        }, map, ballot, onVote)
+        }, map, ballot, onVote, onDistressToggle, distressEditable)
     }
 
     private fun openCoopSectorMap() {
