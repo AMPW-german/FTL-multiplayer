@@ -199,7 +199,10 @@ class CoopStoreBackend(
         syncBlueprintList(store.drones, state.offers[StoreOfferKind.DRONE].orEmpty())
         syncBlueprintList(store.augments, state.offers[StoreOfferKind.AUGMENT].orEmpty())
         syncCrew(state)
-        store.freeDrone = state.freeDroneId?.let { blueprint<DroneBlueprint>(it) }
+        store.freeDrones.clear()
+        for ((slot, droneId) in state.freeDroneIds) {
+            store.freeDrones[slot] = blueprint<DroneBlueprint>(droneId)
+        }
 
         refreshContents?.invoke()
         if (waitingForInitialInventory) {

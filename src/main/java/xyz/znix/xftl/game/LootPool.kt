@@ -57,6 +57,16 @@ class LootPool(private val bpManager: BlueprintManager, sector: SectorType?) {
         return getRandom(rand) { it is CrewBlueprint } as CrewBlueprint? ?: error("No available crew!")
     }
 
+    /**
+     * [limit] crew blueprints for hire. Unlike equipment, the weighted pool
+     * entries are not deduplicated, so races can repeat: each one is a
+     * separate person, and retail stores still fill the shelf in sectors
+     * whose racial pool is narrower than the shelf.
+     */
+    fun getManyCrewForHire(rand: Random, limit: Int): List<CrewBlueprint> {
+        return pool.filterIsInstance<CrewBlueprint>().shuffled(rand).take(limit)
+    }
+
     fun getRandom(rand: Random, filter: (Blueprint) -> Boolean): Blueprint? {
         val candidates = pool.asSequence().filter(filter).toList()
         if (candidates.isEmpty()) return null

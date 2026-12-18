@@ -385,7 +385,7 @@ object BugProofs {
         ) { game ->
             val newGame = newGame(game, "PLAYER_SHIP_HARD")
             val store = dronesStore(newGame)
-            store.freeDrone = newGame.blueprintManager.blueprints.values.filterIsInstance<DroneBlueprint>()
+            store.freeDrones[0] = newGame.blueprintManager.blueprints.values.filterIsInstance<DroneBlueprint>()
                 .filter { (it.rarity ?: 0) in 1..2 }
                 .maxBy { newGame.translator[it.title!!].length }
             newGame.shipUI.updateButtons()
@@ -1051,12 +1051,12 @@ object BugProofs {
             }
             offered = free
             val store = dronesStore(newGame)
-            store.freeDrone = null
+            store.freeDrones.clear()
             for (seed in 0 until 100) {
                 val generated = StoreData()
                 generated.generateRandomContents(newGame, Random(seed))
                 if (generated.freeDrone != null && generated.systems.any { it?.info == Drones.INFO }) {
-                    store.freeDrone = generated.freeDrone
+                    store.freeDrones[0] = generated.freeDrone!!
                     break
                 }
             }
@@ -1076,6 +1076,7 @@ object BugProofs {
         store.sections.remove(StoreData.Section.SYSTEMS)
         store.sections.add(0, StoreData.Section.SYSTEMS)
         store.systems.clear()
+        store.freeDrones.clear()
         store.systems += drones
         game.player.scrap = 300
         return store

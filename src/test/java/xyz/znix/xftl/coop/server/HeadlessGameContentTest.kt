@@ -153,16 +153,13 @@ class HeadlessGameContentTest {
             assertTrue("Expected at least six stores, got ${stores.size}", stores.size >= 6)
             stores.forEach { store ->
                 assertTrue("Store beacon has non-store event ${store.event.debugId}", store.event.isStore)
-                val inventory = store.getStore(runtime.game, 3)!!
-                val itemCount = maxOf(
-                    inventory.systems.size,
-                    inventory.weapons.size,
-                    inventory.drones.size,
-                    inventory.augments.size,
-                    inventory.crew.size,
+                val inventory = store.getStore(runtime.game)!!
+                val itemCount = inventory.systems.size + inventory.weapons.size + inventory.drones.size +
+                        inventory.augments.size + inventory.crew.size
+                assertTrue(
+                    "Store has only $itemCount item slots",
+                    itemCount >= StoreData.VANILLA_ITEMS_PER_SECTION * 3,
                 )
-                val itemPages = (itemCount + StoreData.ITEMS_PER_SECTION - 1) / StoreData.ITEMS_PER_SECTION
-                assertTrue("Store has only $itemPages item pages", itemPages >= 3)
             }
 
             val ships = runtime.game.headlessCoopPlayerShips

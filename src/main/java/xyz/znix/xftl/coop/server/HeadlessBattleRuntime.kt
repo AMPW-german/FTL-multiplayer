@@ -406,7 +406,7 @@ class HeadlessBattleRuntime(
     fun isAtSafeBeacon(): Boolean =
         pendingNavigationJump == null && !hasActiveHeadlessEvent() && !game.isInDanger() && game.opponents.none { it.hostile }
 
-    fun storeAtCurrentBeacon(): StoreData? = game.currentBeacon.getStore(game, seatShips.size)
+    fun storeAtCurrentBeacon(): StoreData? = game.currentBeacon.getStore(game)
 
     fun storeInventory(revision: Long): CoopMessage.StoreInventoryState? {
         val beacon = game.currentBeacon
@@ -431,7 +431,7 @@ class HeadlessBattleRuntime(
             revision,
             Resource.entries.associate { it.name to (store.availableResources[it] ?: 0) },
             offers,
-            store.freeDrone?.name,
+            store.freeDrones.mapValues { it.value.name },
             store.crew.map { crew ->
                 crew?.let {
                     StoreCrewOffer(

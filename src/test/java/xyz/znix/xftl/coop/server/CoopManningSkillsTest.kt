@@ -124,7 +124,7 @@ class CoopManningSkillsTest {
         var crewSeen = 0
         for (seed in 0 until 30) {
             val store = StoreData()
-            store.generateRandomContents(kit.state, Random(seed), progress = 1f, fleetSize = 2)
+            store.generateRandomContents(kit.state, Random(seed), progress = 1f)
             for (crew in store.crew.filterNotNull()) {
                 crewSeen++
                 assertEquals(0f, crew.skills.getValue(Skill.DRONES), 0.0001f)
