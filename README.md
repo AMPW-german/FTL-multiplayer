@@ -1,93 +1,105 @@
-# 🛸 Chonkestrel
+# 🛸 Chonkestrel Multiplayer
 
-A reimplementation of FTL: Faster Than Light, which runs on the game's
-original `ftl.dat`. This fork adds support for bigger ships, longer games
-and bigger stores, plus a mod that adds a big ship, the Chonkestrel.
+A work-in-progress multiplayer reimplementation of FTL: Faster Than Light,
+built on XFTL and running on the game's original `ftl.dat`. This branch aims
+to stay as close as possible to retail FTL, changing the rules only where
+multiplayer requires it.
 
-- **What's new, downloads and screenshots:** <https://chonkestrel.gitlab.io>
-- **What changed in each release:** [CHANGELOG.md](CHANGELOG.md)
+The Chonkestrel mod and its extended campaign are not part of the multiplayer
+experience. Co-op uses the stock eight-sector campaign, stock player ships,
+sectors, events, enemies and equipment.
+
+## 🚀 Multiplayer
+
+- One to three captains play together, each with their own stock ship.
+- The fleet shares one sector map, beacon, timeline and encounter. Captains
+  vote on jumps, event choices and retreats.
+- Combat scales up to one simultaneous enemy per surviving player ship, with
+  every allied hull visible and directly inspectable.
+- Crew can assist allied ships, including through teleporters, without
+  changing ownership. Resources, equipment and crew can be gifted at safe
+  beacons.
+- Tactical pause is shared and coordinated by the server.
+- Stores have one shared inventory scaled for the fleet, while captains keep
+  their own ships, resources and equipment.
+- Campaigns can be checkpointed and continued later.
+
+These are multiplayer adjustments, not a new content expansion: the intended
+baseline is retail FTL, including Advanced Edition content when selected.
 
 ## 🛠️ Building and running
 
-It needs JDK 17 and FTL's `ftl.dat` (the tests need it too), and Python 3
-for the mod's art, which isn't in git: `make art` makes it from `ftl.dat`.
-The `Makefile` looks for `ftl.dat` in this directory (git ignores it), or
-wherever `XFTL_DATAFILE` says.
-See [BUILD.md](BUILD.md) for every step.
+You need JDK 17 and a compatible copy of FTL's `ftl.dat` (the tests need it
+too). The game looks for `ftl.dat` next to the project or in the path given
+by `XFTL_DATAFILE`. See [BUILD.md](BUILD.md) for the full setup.
 
 ```sh
 XFTL_DATAFILE=/path/to/ftl.dat ./gradlew build   # Build and run the tests
-XFTL_DATAFILE=/path/to/ftl.dat ./gradlew run     # Play
+XFTL_DATAFILE=/path/to/ftl.dat ./gradlew run     # Start the game
 ```
 
-The `Makefile` has shortcuts: `make run` to play, `make debug` for debug
-mode, and more in [doc/tools/parameters.md](doc/tools/parameters.md). `make release` packages
-the game for players, with its own Java: a .dmg for macOS and a .zip for
-Windows. See [doc/tools/release.md](doc/tools/release.md).
+### Local multiplayer test
 
-Without `XFTL_DATAFILE`, the game finds `ftl.dat` itself: next to the game,
-in the path it saved last time (`ftl-path.txt` in the saves directory), or
-in Steam, GOG, Epic Games or an FTL app on macOS. If it finds more than one,
-or none, it asks, and the player can browse for `ftl.dat` (or the game's
-executable or app), or drop it onto the window.
+Put or symlink `ftl.dat` in the repository directory, then run:
 
-## 🛸 The Chonkestrel mod
-
-`mods/chonkestrel` is a Slipstream mod that adds the Chonkestrel, a big,
-symmetric take on the Kestrel A, and the second act's story and sectors.
-To enable it, add the path to this repo's `mods/chonkestrel` to
-`mods/order.txt` in the saves directory: `cache` in the directory the game
-is run from on macOS, `Saved Games\Project Wormhole` on Windows and
-`~/.local/share/ProjectWormhole` on Linux. For example:
-
-```
-/path/to/xftl/mods/chonkestrel
+```sh
+./gradlew runMultiplayerDev
 ```
 
-A relative path is relative to that `mods` directory. On macOS, `make run`
-(and every other target that runs the game) makes `cache/mods/order.txt`
-with the mod in it, if there isn't one yet.
+This starts a loopback server and two game instances. Use
+`-PmultiplayerInstances=3` for three captains. In each game window, open
+`Multiplayer`; one captain creates a fleet and the others join with its
+invite code. Stop the Gradle task to close the server and all instances.
+
+### LAN or trusted VPN server
+
+Start the standalone server on the machine hosting the game, bound to a
+private LAN/VPN address:
+
+```sh
+BUILD_VERSION=$(sed -n 's/^xftlVersion=//p' gradle.properties)
+./gradlew runCoopServer -PcoopServerArgs="--bind 192.168.1.10 --port 3035 --build $BUILD_VERSION --ftl-dat /path/to/ftl.dat --edition ae"
+```
+
+Replace `192.168.1.10` with the server machine's private address. Every
+player starts the normal game, opens `Multiplayer`, and enters that address
+and port. The server and every client need their own compatible `ftl.dat`
+and matching build/content fingerprints.
+
+The server is intended only for trusted LAN/VPN play. It has no encryption,
+NAT traversal, public discovery or matchmaking, and a reachable peer who
+knows a campaign ID and captain name can claim that seat. Do not expose it
+to untrusted networks. See [doc/coop-server.md](doc/coop-server.md) for the
+full server contract and checkpoint behaviour.
 
 ## 📚 Documentation
 
-- [doc/tools/parameters.md](doc/tools/parameters.md): environment variables, debug mode and
-  the automatic playtest.
-- [doc/tools/modding.md](doc/tools/modding.md): XFTL's XML extensions for ships,
-  sectors and events.
+- [doc/coop-server.md](doc/coop-server.md): running the server, multiplayer
+  rules, networking limits and checkpoints.
+- [doc/coop-server-performance.md](doc/coop-server-performance.md): server
+  performance measurements and capacity notes.
+- [BUILD.md](BUILD.md): build prerequisites and detailed setup.
+- [doc/tools/parameters.md](doc/tools/parameters.md): environment variables,
+  debug mode and the automatic playtest.
 - [doc/tools/tests.md](doc/tools/tests.md): what the automated tests cover.
-- [doc/tools/web.md](doc/tools/web.md): the browser version, compiled with
-  TeaVM.
+- [doc/tools/web.md](doc/tools/web.md): the browser version prototype.
 - [doc/tools/translations.md](doc/tools/translations.md): where the game's
   text is, and how to translate and check it.
-- [doc/tools/art.md](doc/tools/art.md): where the new art is, and the scripts
-  that make it from vanilla's.
-- How things work: [evasion](doc/game/evasion.md), [hull](doc/game/hull.md),
-  [oxygen](doc/game/oxygen.md), [weapon sizes](doc/game/weapon-sizes.md),
-  [stores](doc/game/stores.md), [nebulas](doc/game/nebulas.md),
-  [extreme hazards](doc/game/extreme-hazards.md),
-  [ship shapes](doc/game/ship-shapes.md), [hybrid ships](doc/game/hybrid-ships.md),
-  [race ships](doc/game/race-ships.md), [achievements](doc/game/achievements.md)
-  and [crew names](doc/game/names.md).
-- The campaign: [the campaign](doc/game/lore.md), [the story](doc/game/story.md),
-  [sectors](doc/game/sectors.md) and [event statistics](doc/game/events.md).
-- Internal tools, in [doc/tools](doc/tools): the
-  [automatic playtest](doc/tools/playtest.md),
-  [screenshots](doc/tools/screenshots.md), the
-  [trailer](doc/tools/trailer.md) and [packaging](doc/tools/release.md).
+
+Some documentation in `doc/game` and `doc/tools` describes the original
+single-player Chonkestrel project and its modding tools; where it conflicts
+with the co-op documents, the co-op documents describe this branch.
 
 ## 📜 Credits and licence
 
-- **XFTL** is a fork of [XFTL](https://gitlab.com/znixian/xftl) by Campbell
-  Suter (ZNix), the clean-sheet reimplementation of FTL's engine it's built
-  on, with contributions from Kommandant_Julk and The Dumb Dino. This fork
-  adds the bigger ships, the longer game, the Chonkestrel mod and the rest
-  in the [changelog](CHANGELOG.md).
-- **Slipstream:** the Slipstream mods are applied with part of the
+- **XFTL:** this project is built on
+  [XFTL](https://gitlab.com/znixian/xftl) by Campbell Suter (ZNix), the
+  clean-sheet reimplementation of FTL's engine, with contributions from
+  Kommandant_Julk and The Dumb Dino. This branch adds the multiplayer server,
+  client and campaign rules.
+- **Slipstream:** Slipstream mod support uses part of the
   [Slipstream Mod Manager](https://github.com/Vhati/Slipstream-Mod-Manager)
   by Vhati, in [slipstream/](slipstream/README.md).
-- **Reverse engineering notes:** the code's comments refer to the original
-  XFTL's notes on how FTL works (its `doc/crew-ai`, `doc/sector-map` and so
-  on), which are in [its repo](https://gitlab.com/znixian/xftl/-/tree/master/doc).
 - **Code from other projects, in this repo:** parts of
   [JOrbis](http://www.jcraft.com/jorbis/) by ymnk, JCraft, Inc. (LGPL v2,
   in `src/main/java/com/jcraft/jorbis`), and of
@@ -96,14 +108,10 @@ with the mod in it, if there isn't one yet.
   for XFTL, with their notices in the files.
 - **Libraries:** [LWJGL](https://www.lwjgl.org/) (with GLFW, OpenAL Soft,
   stb and tinyfiledialogs), Slick2D, JOrbis, JDOM, the Kotlin standard
-  library, and Slipstream's (Saxon-HE, XML Resolver, Jackson and others),
-  and the [Roboto](https://fonts.google.com/specimen/Roboto) font, each
-  under its own licence. The release packages have them all in their
-  `licences` folder, from [tools/release/licences](tools/release/licences/README.txt).
+  library, and Slipstream's dependencies, each under its own licence.
 - **Licence:** the GNU General Public License, version 2, as XFTL's
   ([LICENCE.txt](LICENCE.txt)).
 - **FTL: Faster Than Light** and its art, music and data belong to
   [Subset Games](https://subsetgames.com/). This project isn't made or
-  endorsed by them, and holds none of FTL's files: it runs on the
-  `ftl.dat` of your own copy of FTL, and makes its mod's new ships and
-  weapons from the art in it (see [BUILD.md](BUILD.md)).
+  endorsed by them and holds none of FTL's files: it runs on the `ftl.dat`
+  of your own copy of FTL.
