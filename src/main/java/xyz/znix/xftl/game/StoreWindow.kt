@@ -164,8 +164,14 @@ class StoreWindow(
         set(value) = selectBuyPage(if (value) 1 else 0)
 
     private val sectionPageCount: Int get() = ((store.sections.size + 1) / 2).coerceAtLeast(1)
+    private val hasRepeatedSections: Boolean get() = store.sections.distinct().size != store.sections.size
     private val itemPageCount: Int
         get() {
+            // Co-op concatenates independently generated pages, so repeated
+            // section types are separate shelves rather than additional
+            // item pages of one section.
+            if (hasRepeatedSections)
+                return 1
             val items = maxOf(
                 store.systems.size,
                 store.weapons.size,
@@ -405,6 +411,9 @@ class StoreWindow(
 
     private fun drawBuySection(g: Graphics, sectionId: Int, y: Int, buyButtons: ArrayList<BuyButton>) {
         val section = store.sections.getOrNull(sectionId) ?: return
+        val itemOffset = store.sections
+            .subList(0, sectionId)
+            .count { it == section } * StoreData.ITEMS_PER_SECTION
 
         val pos = ConstPoint(GLOW_WIDTH + 191, GLOW_WIDTH + y)
 
@@ -419,11 +428,11 @@ class StoreWindow(
             buyButtons.clear()
 
         when (section) {
-            StoreData.Section.AUGMENTS -> drawBuyAugments(pos, buyButtons)
-            StoreData.Section.CREW -> drawBuyCrew(pos, buyButtons)
-            StoreData.Section.DRONES -> drawBuyDrones(pos, buyButtons)
-            StoreData.Section.SYSTEMS -> drawBuySystems(pos, buyButtons)
-            StoreData.Section.WEAPONS -> drawBuyWeapons(pos, buyButtons)
+            StoreData.Section.AUGMENTS -> drawBuyAugments(pos, buyButtons, itemOffset)
+            StoreData.Section.CREW -> drawBuyCrew(pos, buyButtons, itemOffset)
+            StoreData.Section.DRONES -> drawBuyDrones(pos, buyButtons, itemOffset)
+            StoreData.Section.SYSTEMS -> drawBuySystems(pos, buyButtons, itemOffset)
+            StoreData.Section.WEAPONS -> drawBuyWeapons(pos, buyButtons, itemOffset)
         }
 
         for (button in buyButtons) {
@@ -440,13 +449,13 @@ class StoreWindow(
         }
     }
 
-    private fun drawBuySystems(pos: IPoint, buyButtons: ArrayList<BuyButton>) {
+    private fun drawBuySystems(pos: IPoint, buyButtons: ArrayList<BuyButton>, itemOffset: Int) {
         // We only need to add buy buttons, no custom drawing.
         if (!updatingBuyButtons)
             return
 
         for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
-            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val slot = itemOffset + currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
             val system = store.systems.getOrNull(slot)
             val isSubSystem = system?.info?.isSubSystem == true
 
@@ -529,7 +538,7 @@ class StoreWindow(
         }
     }
 
-    private fun drawBuyCrew(pos: IPoint, buttons: ArrayList<BuyButton>) {
+    private fun drawBuyCrew(pos: IPoint, buttons: ArrayList<BuyButton>, itemOffset: Int) {
         // We only need to add buy buttons, no custom drawing.
         if (!updatingBuyButtons)
             return
@@ -537,7 +546,7 @@ class StoreWindow(
         val images = ButtonImageSet.select2(game, "img/storeUI/store_buy_crew")
 
         for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
-            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val slot = itemOffset + currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
             val crew = store.crew.getOrNull(slot)
 
             val buttonPos = pos + gridOffset(visibleIndex) + ConstPoint(19, 46)
@@ -599,7 +608,7 @@ class StoreWindow(
     }
 
     @Suppress("DuplicatedCode") // Duplicated with BuyDrones
-    private fun drawBuyWeapons(pos: ConstPoint, buyButtons: ArrayList<BuyButton>) {
+    private fun drawBuyWeapons(pos: ConstPoint, buyButtons: ArrayList<BuyButton>, itemOffset: Int) {
         // We only need to add buy buttons, no custom drawing.
         if (!updatingBuyButtons)
             return
@@ -607,7 +616,7 @@ class StoreWindow(
         val images = ButtonImageSet.select2(game, "img/storeUI/store_buy_weapons")
 
         for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
-            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val slot = itemOffset + currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
             val weapon = store.weapons.getOrNull(slot)
 
             val buttonPos = pos + gridOffset(visibleIndex) + ConstPoint(10, 37)
@@ -634,7 +643,7 @@ class StoreWindow(
     }
 
     @Suppress("DuplicatedCode") // Duplicated with BuyWeapons
-    private fun drawBuyDrones(pos: ConstPoint, buttons: ArrayList<BuyButton>) {
+    private fun drawBuyDrones(pos: ConstPoint, buttons: ArrayList<BuyButton>, itemOffset: Int) {
         // We only need to add buy buttons, no custom drawing.
         if (!updatingBuyButtons)
             return
@@ -642,7 +651,7 @@ class StoreWindow(
         val images = ButtonImageSet.select2(game, "img/storeUI/store_buy_drones")
 
         for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
-            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val slot = itemOffset + currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
             val drone = store.drones.getOrNull(slot)
 
             val buttonPos = pos + gridOffset(visibleIndex) + ConstPoint(10, 37)
@@ -670,7 +679,7 @@ class StoreWindow(
         }
     }
 
-    private fun drawBuyAugments(pos: ConstPoint, buyButtons: ArrayList<BuyButton>) {
+    private fun drawBuyAugments(pos: ConstPoint, buyButtons: ArrayList<BuyButton>, itemOffset: Int) {
         // We only need to add buy buttons, no custom drawing.
         if (!updatingBuyButtons)
             return
@@ -678,7 +687,7 @@ class StoreWindow(
         val images = ButtonImageSet.select2(game, "img/storeUI/store_weapons")
 
         for (visibleIndex in 0 until StoreData.ITEMS_PER_SECTION) {
-            val slot = currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
+            val slot = itemOffset + currentItemPage * StoreData.ITEMS_PER_SECTION + visibleIndex
             val augment = store.augments.getOrNull(slot)
 
             val buttonPos = pos + ConstPoint(5, 17 + visibleIndex * LIST_ROW_HEIGHT)

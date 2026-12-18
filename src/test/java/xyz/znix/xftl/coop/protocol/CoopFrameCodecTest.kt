@@ -373,7 +373,7 @@ class CoopFrameCodecTest {
                     StoreCrewOffer("human", "Ada", 2, List(xyz.znix.xftl.crew.Skill.entries.size) { 0.5f }),
                     null,
                 ),
-                listOf(StoreOfferKind.WEAPON, StoreOfferKind.CREW),
+                listOf(StoreOfferKind.WEAPON, StoreOfferKind.CREW, StoreOfferKind.WEAPON),
                 2,
             ),
             CoopMessage.StoreTransactionResult(4, true, "PURCHASED", 9, 50),

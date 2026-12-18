@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 62
+const val COOP_PROTOCOL_VERSION = 63
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -40,6 +40,7 @@ private const val MAX_CAMPAIGN_MAP_BOSSES = 4
 private const val MAX_EVENT_CHOICES = 32
 private const val MAX_EVENT_REWARDS = 128
 private const val MAX_STORE_SLOTS = 24
+private const val MAX_STORE_SECTIONS = MAX_SEATS * 4
 private const val MAX_GIFT_ITEMS = 24
 private const val MAX_ENVIRONMENT_TYPES = 4
 private const val MAX_ENVIRONMENT_SHIPS = 9
@@ -1613,8 +1614,7 @@ object CoopFrameCodec {
                             offer.skillProgress.forEach(out::writeFloat)
                         }
                     }
-                    require(message.sections.size <= StoreOfferKind.entries.size)
-                    require(message.sections.size == message.sections.distinct().size)
+                    require(message.sections.size <= MAX_STORE_SECTIONS)
                     require(StoreOfferKind.RESOURCE !in message.sections)
                     out.writeByte(message.sections.size)
                     message.sections.forEach { out.writeByte(it.ordinal) }
@@ -2567,13 +2567,13 @@ object CoopFrameCodec {
                     StoreCrewOffer(raceBlueprintId, name, colour, skillProgress)
                 }
                 val sectionCount = input.readUnsignedByte()
-                if (sectionCount > StoreOfferKind.entries.size)
+                if (sectionCount > MAX_STORE_SECTIONS)
                     throw IOException("Too many store sections")
                 val sections = List(sectionCount) {
                     StoreOfferKind.entries.getOrNull(input.readUnsignedByte())
                         ?: throw IOException("Unknown store section")
                 }
-                if (sections.size != sections.distinct().size || StoreOfferKind.RESOURCE in sections)
+                if (StoreOfferKind.RESOURCE in sections)
                     throw IOException("Invalid store sections")
                 CoopMessage.StoreInventoryState(
                     beaconId, revision, resources, offers, freeDroneIds, crewOffers, sections, input.readUnsignedByte(),

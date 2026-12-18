@@ -169,15 +169,25 @@ class StoreData {
 
     /**
      * Fill this shared co-op store with one or two independently generated
-     * retail store sections for each captain, in ship order. Everyone can
-     * buy every offer, but the systems and other stock each player
-     * contributes are chosen from their own ship's situation. Resource stock
-     * is the sum of the independent retail rolls.
+     * retail-style store pages for each captain, in ship order. Each page has
+     * two sections, and each section fills the multiplayer shelf of six
+     * slots. Everyone can buy every offer, but the systems and other stock
+     * each player contributes are chosen from their own ship's situation.
+     * Resource stock is the sum of the independent retail rolls.
      */
     fun generateCoopRandomContents(game: InGameState, ships: List<Ship>, rand: Random) {
         require(ships.size in 1..3)
         val generated = ships.map { ship ->
-            StoreData().apply { generateRetailRandomContents(game, ship, rand, sectionRange = 1..2) }
+            StoreData().apply {
+                generateRetailRandomContents(
+                    game,
+                    ship,
+                    rand,
+                    sectionCount = 2 * (1..2).random(rand),
+                    itemsPerSection = ITEMS_PER_SECTION,
+                    fillSystemShelf = true,
+                )
+            }
         }
 
         for (store in generated) {
@@ -186,23 +196,38 @@ class StoreData {
             }
         }
 
-        // A section type only appears once in the shop UI, so merge those
-        // and concatenate the independent shelves behind them instead.
-        sections += generated.flatMap { it.sections }.distinct()
-        systems += generated.flatMap { it.systems }
-        weapons += generated.flatMap { it.weapons }
-        drones += generated.flatMap { it.drones }
-        augments += generated.flatMap { it.augments }
-        crew += generated.flatMap { it.crew }
+        // Keep duplicate section types: those are separate pages contributed
+        // by different captains, not extra shelves of one shared section.
+        // Pad every contributor shelf so the global section occurrence index
+        // stays aligned with the concatenated item arrays after purchases.
+        fun <T> paddedShelf(items: List<T?>, present: Boolean): List<T?> {
+            if (!present)
+                return emptyList()
+            require(items.size <= ITEMS_PER_SECTION)
+            return items + List(ITEMS_PER_SECTION - items.size) { null }
+        }
 
-        // Offset each free-drone key by where that player's system shelf
-        // starts in the concatenated shared shelf.
+        val paddedSystems = generated.map { paddedShelf(it.systems, Section.SYSTEMS in it.sections) }
+        val paddedWeapons = generated.map { paddedShelf(it.weapons, Section.WEAPONS in it.sections) }
+        val paddedDrones = generated.map { paddedShelf(it.drones, Section.DRONES in it.sections) }
+        val paddedAugments = generated.map { paddedShelf(it.augments, Section.AUGMENTS in it.sections) }
+        val paddedCrew = generated.map { paddedShelf(it.crew, Section.CREW in it.sections) }
+
+        sections += generated.flatMap { it.sections }
+        systems += paddedSystems.flatten()
+        weapons += paddedWeapons.flatten()
+        drones += paddedDrones.flatten()
+        augments += paddedAugments.flatten()
+        crew += paddedCrew.flatten()
+
+        // Offset each free-drone key by where that player's padded system
+        // shelf starts in the concatenated shared shelf.
         var systemOffset = 0
-        for (store in generated) {
+        for ((index, store) in generated.withIndex()) {
             for ((slot, drone) in store.freeDrones) {
                 freeDrones[systemOffset + slot] = drone
             }
-            systemOffset += store.systems.size
+            systemOffset += paddedSystems[index].size
         }
     }
 
@@ -210,19 +235,22 @@ class StoreData {
      * Generate one retail FTL store for [ship]. Unlike the expanded XFTL
      * stores above, retail stores have three items in each section, retail
      * resource ranges, and untrained crew. Retail itself uses the default
-     * two-to-four [sectionRange]; co-op contributes fewer sections per hull.
+     * two-to-four sections; co-op passes exact even [sectionCount] values
+     * and multiplayer-sized shelves.
      */
     internal fun generateRetailRandomContents(
         game: InGameState,
         ship: Ship,
         rand: Random,
-        sectionRange: IntRange = 2..4,
+        sectionCount: Int? = null,
+        itemsPerSection: Int = VANILLA_ITEMS_PER_SECTION,
+        fillSystemShelf: Boolean = false,
     ) {
         availableResources[Resource.FUEL] = (3..7).random(rand)
         availableResources[Resource.MISSILES] = (2..6).random(rand)
         availableResources[Resource.DRONES] = (2..4).random(rand)
 
-        val numSections = sectionRange.random(rand)
+        val numSections = sectionCount ?: (2..4).random(rand)
         val systemsEnabled = game.content.enableAdvancedEdition || ship.systems.size < 11
 
         val possibleSections = arrayListOf(
@@ -245,7 +273,7 @@ class StoreData {
 
         replaceRetailDroneSections(ship)
 
-        systems += generateSystems(game, rand, VANILLA_ITEMS_PER_SECTION, ship, retail = true)
+        systems += generateSystems(game, rand, itemsPerSection, ship, retail = true, fillSystemShelf = fillSystemShelf)
         val dronesSystemSlot = systems.indexOfFirst { it?.info == Drones.INFO }
         if (dronesSystemSlot >= 0) {
             pickFreeDrone(game, rand, ship)?.let { freeDrones[dronesSystemSlot] = it }
@@ -255,25 +283,25 @@ class StoreData {
             weapons += game.lootPool.getManyRandom(
                 AbstractWeaponBlueprint::class.java,
                 rand,
-                VANILLA_ITEMS_PER_SECTION,
+                itemsPerSection,
             )
         }
         if (sections.contains(Section.DRONES)) {
             drones += game.lootPool.getManyRandom(
                 DroneBlueprint::class.java,
                 rand,
-                VANILLA_ITEMS_PER_SECTION,
+                itemsPerSection,
             )
         }
         if (sections.contains(Section.AUGMENTS)) {
             augments += game.lootPool.getManyRandom(
                 AugmentBlueprint::class.java,
                 rand,
-                VANILLA_ITEMS_PER_SECTION,
+                itemsPerSection,
             )
         }
         if (sections.contains(Section.CREW)) {
-            crew += game.lootPool.getManyRandom(CrewBlueprint::class.java, rand, VANILLA_ITEMS_PER_SECTION)
+            crew += game.lootPool.getManyRandom(CrewBlueprint::class.java, rand, itemsPerSection)
                 .map { LivingCrewInfo.generateRandom(it, game) }
         }
     }
@@ -364,6 +392,7 @@ class StoreData {
         itemCount: Int,
         ship: Ship = game.player,
         retail: Boolean = false,
+        fillSystemShelf: Boolean = false,
     ): List<SystemBlueprint?> {
         val systems = ArrayList<SystemBlueprint?>()
 
@@ -432,8 +461,10 @@ class StoreData {
         // the store has a section). Retail decides how many offers there
         // are from the randomised list alone, so a forced system can leave
         // the shelf short when there aren't enough other systems to sell.
-        // See the original XFTL's doc/stores for more information.
-        val numSystems = if (retail)
+        // Multiplayer overrides that count so its wider shelves stay full
+        // whenever enough distinct systems can be sold. See the original
+        // XFTL's doc/stores for more information.
+        val numSystems = if (retail && !fillSystemShelf)
             min(itemCount, possibleSystems.size)
         else
             min(itemCount, forcedSystems.size + possibleSystems.size)

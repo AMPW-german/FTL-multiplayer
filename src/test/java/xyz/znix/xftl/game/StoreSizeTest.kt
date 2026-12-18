@@ -121,7 +121,7 @@ class StoreSizeTest {
     }
 
     @Test
-    fun coopStoresConcatenateIndependentRetailStock() {
+    fun coopStoresConcatenateFullRetailPages() {
         val kit = InGameTest(
             extraBlueprints = listOf(BLUEPRINT_XML, RETAIL_STOCK_XML),
             extraAnimations = listOf(RETAIL_ANIMATIONS_XML),
@@ -130,6 +130,7 @@ class StoreSizeTest {
         val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_RETAIL_TEST")
         val ships = listOf(kit.player, ally)
         val fuelTotals = HashSet<Int>()
+        val sectionCounts = HashSet<Int>()
 
         for (seed in 0 until 50) {
             val store = StoreData()
@@ -140,20 +141,12 @@ class StoreSizeTest {
             assertTrue(fuel in 6..14)
             assertTrue(store.availableResources[Resource.MISSILES]!! in 4..12)
             assertTrue(store.availableResources[Resource.DRONES]!! in 4..8)
-            assertEquals(store.sections.distinct().size, store.sections.size)
-            val droneSystemSlots = store.systems.mapIndexedNotNull { index, system ->
-                if (system?.name == "drones") index else null
-            }.toSet()
-            assertEquals(droneSystemSlots, store.freeDrones.keys)
 
-            // The fixture's systems shelves are always full, so every three
-            // merged item slots are one contributor's retail store section.
-            val itemCount = store.systems.size + store.weapons.size + store.drones.size +
-                    store.augments.size + store.crew.size
-            assertEquals(0, itemCount % StoreData.VANILLA_ITEMS_PER_SECTION)
+            sectionCounts += store.sections.size
+            assertEquals("section count with seed $seed", 0, store.sections.size % 2)
             assertTrue(
-                "store has ${itemCount / StoreData.VANILLA_ITEMS_PER_SECTION} sections with seed $seed",
-                itemCount / StoreData.VANILLA_ITEMS_PER_SECTION in ships.size..(ships.size * 2),
+                "store has ${store.sections.size / 2} pages with seed $seed",
+                store.sections.size / 2 in ships.size..(ships.size * 2),
             )
 
             val stock = mapOf(
@@ -161,19 +154,30 @@ class StoreSizeTest {
                 StoreData.Section.DRONES to store.drones,
                 StoreData.Section.AUGMENTS to store.augments,
                 StoreData.Section.CREW to store.crew,
+                StoreData.Section.SYSTEMS to store.systems,
             )
             for ((section, items) in stock) {
-                if (section in store.sections) {
-                    assertTrue(
-                        "$section has ${items.size} items with seed $seed",
-                        items.size in StoreData.VANILLA_ITEMS_PER_SECTION..(StoreData.VANILLA_ITEMS_PER_SECTION * ships.size),
-                    )
-                    assertEquals(0, items.size % StoreData.VANILLA_ITEMS_PER_SECTION)
-                } else {
-                    assertTrue(items.isEmpty())
-                }
+                val occurrences = store.sections.count { it == section }
+                assertEquals(
+                    "$section has ${items.size} slots in $occurrences sections with seed $seed",
+                    occurrences * StoreData.ITEMS_PER_SECTION,
+                    items.size,
+                )
+                assertTrue("$section has empty slots with seed $seed", items.all { it != null })
             }
+
+            val itemCount = store.systems.size + store.weapons.size + store.drones.size +
+                    store.augments.size + store.crew.size
+            assertEquals(store.sections.size * StoreData.ITEMS_PER_SECTION, itemCount)
+
+            val droneSystemSlots = store.systems.mapIndexedNotNull { index, system ->
+                if (system?.name == "drones") index else null
+            }.toSet()
+            assertEquals(droneSystemSlots, store.freeDrones.keys)
         }
+
+        assertTrue(sectionCounts.contains(ships.size * 2))
+        assertTrue(sectionCounts.contains(ships.size * 4))
 
         // Independent resource rolls can sum to an odd number; duplicating one
         // roll per ship could not.
@@ -196,10 +200,11 @@ class StoreSizeTest {
         assertTrue(store.availableResources[Resource.FUEL]!! in 6..14)
         assertTrue(store.availableResources[Resource.MISSILES]!! in 4..12)
         assertTrue(store.availableResources[Resource.DRONES]!! in 4..8)
-        assertEquals(store.sections.distinct().size, store.sections.size)
+        assertEquals(0, store.sections.size % 2)
+        assertTrue(store.sections.size / 2 in 2..4)
         val itemCount = store.systems.size + store.weapons.size + store.drones.size +
                 store.augments.size + store.crew.size
-        assertTrue(itemCount >= StoreData.VANILLA_ITEMS_PER_SECTION * 2)
+        assertEquals(store.sections.size * StoreData.ITEMS_PER_SECTION, itemCount)
     }
 
     @Test
@@ -464,9 +469,51 @@ class StoreSizeTest {
         <cost>10</cost>
         <rarity>1</rarity>
     </droneBlueprint>
+    <weaponBlueprint name="TEST_RETAIL_WEAPON_4">
+        <type>LASER</type>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <image>dummy_anim</image>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </weaponBlueprint>
+    <weaponBlueprint name="TEST_RETAIL_WEAPON_5">
+        <type>LASER</type>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <image>dummy_anim</image>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </weaponBlueprint>
+    <weaponBlueprint name="TEST_RETAIL_WEAPON_6">
+        <type>LASER</type>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <image>dummy_anim</image>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </weaponBlueprint>
+    <droneBlueprint name="TEST_RETAIL_DRONE_4">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
+    <droneBlueprint name="TEST_RETAIL_DRONE_5">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
+    <droneBlueprint name="TEST_RETAIL_DRONE_6">
+        <type>REPAIR</type>
+        <power>1</power>
+        <cost>10</cost>
+        <rarity>1</rarity>
+    </droneBlueprint>
     <crewBlueprint name="TEST_RETAIL_CREW_1"><cost>10</cost><rarity>1</rarity></crewBlueprint>
     <crewBlueprint name="TEST_RETAIL_CREW_2"><cost>10</cost><rarity>1</rarity></crewBlueprint>
     <crewBlueprint name="TEST_RETAIL_CREW_3"><cost>10</cost><rarity>1</rarity></crewBlueprint>
+    <crewBlueprint name="TEST_RETAIL_CREW_4"><cost>10</cost><rarity>1</rarity></crewBlueprint>
+    <crewBlueprint name="TEST_RETAIL_CREW_5"><cost>10</cost><rarity>1</rarity></crewBlueprint>
+    <crewBlueprint name="TEST_RETAIL_CREW_6"><cost>10</cost><rarity>1</rarity></crewBlueprint>
 </FTL>
 """
 
@@ -476,6 +523,9 @@ class StoreSizeTest {
     <anim name="TEST_RETAIL_CREW_1_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
     <anim name="TEST_RETAIL_CREW_2_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
     <anim name="TEST_RETAIL_CREW_3_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
+    <anim name="TEST_RETAIL_CREW_4_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
+    <anim name="TEST_RETAIL_CREW_5_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
+    <anim name="TEST_RETAIL_CREW_6_portrait"><sheet>dummy_sheet</sheet><desc length="1" x="0" y="0"/><time>1</time></anim>
 </FTL>
 """
 

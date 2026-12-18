@@ -135,23 +135,20 @@ class CoopStoreTransactionsTest {
                 assertTrue(fuel in 9..21)
                 assertTrue(fleet.availableResources[Resource.MISSILES]!! in 6..18)
                 assertTrue(fleet.availableResources[Resource.DRONES]!! in 6..12)
-                assertEquals(fleet.sections.distinct().size, fleet.sections.size)
+                assertEquals(0, fleet.sections.size % 2)
+                assertTrue(fleet.sections.size / 2 in ships.size..(ships.size * 2))
 
                 val stock = mapOf(
                     StoreData.Section.WEAPONS to fleet.weapons,
                     StoreData.Section.DRONES to fleet.drones,
                     StoreData.Section.AUGMENTS to fleet.augments,
                     StoreData.Section.CREW to fleet.crew,
+                    StoreData.Section.SYSTEMS to fleet.systems,
                 )
                 for ((section, items) in stock) {
-                    if (section !in fleet.sections) {
-                        assertTrue(items.isEmpty())
-                        continue
-                    }
-                    assertTrue(items.size in 3..9)
-                    assertEquals(0, items.size % StoreData.VANILLA_ITEMS_PER_SECTION)
+                    val occurrences = fleet.sections.count { it == section }
+                    assertEquals(occurrences * StoreData.ITEMS_PER_SECTION, items.size)
                 }
-                assertTrue(fleet.systems.size <= StoreData.VANILLA_ITEMS_PER_SECTION * ships.size)
             }
             assertTrue(fuelTotals.any { it % 2 == 1 })
 
