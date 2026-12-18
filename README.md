@@ -1,4 +1,4 @@
-# 🛸 Chonkestrel Multiplayer
+# FTL Multiplayer
 
 A work-in-progress multiplayer reimplementation of FTL: Faster Than Light,
 built on XFTL and running on the game's original `ftl.dat`. This branch aims
@@ -9,7 +9,7 @@ The Chonkestrel mod and its extended campaign are not part of the multiplayer
 experience. Co-op uses the stock eight-sector campaign, stock player ships,
 sectors, events, enemies and equipment.
 
-## 🚀 Multiplayer
+## Multiplayer
 
 - One to three captains play together, each with their own stock ship.
 - The fleet shares one sector map, beacon, timeline and encounter. Captains
@@ -27,7 +27,7 @@ sectors, events, enemies and equipment.
 These are multiplayer adjustments, not a new content expansion: the intended
 baseline is retail FTL, including Advanced Edition content when selected.
 
-## 🛠️ Building and running
+## Building and running
 
 You need JDK 17 and a compatible copy of FTL's `ftl.dat` (the tests need it
 too). The game looks for `ftl.dat` next to the project or in the path given
@@ -72,7 +72,7 @@ knows a campaign ID and captain name can claim that seat. Do not expose it
 to untrusted networks. See [doc/coop-server.md](doc/coop-server.md) for the
 full server contract and checkpoint behaviour.
 
-## 📚 Documentation
+## Documentation
 
 - [doc/coop-server.md](doc/coop-server.md): running the server, multiplayer
   rules, networking limits and checkpoints.
@@ -90,7 +90,7 @@ Some documentation in `doc/game` and `doc/tools` describes the original
 single-player Chonkestrel project and its modding tools; where it conflicts
 with the co-op documents, the co-op documents describe this branch.
 
-## 📜 Credits and licence
+## Credits and licence
 
 - **XFTL:** this project is built on
   [XFTL](https://gitlab.com/znixian/xftl) by Campbell Suter (ZNix), the
