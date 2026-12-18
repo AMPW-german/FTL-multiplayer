@@ -313,17 +313,6 @@
         }
       }
 
-      // The Chonkestrel mod, zipped by the build (without it, it's vanilla FTL)
-      try {
-        const mod = await fetch('chonkestrel.zip?v=@XFTL_BUILD@');
-        if (mod.ok) {
-          const total = Number(mod.headers.get('Content-Length')) || 0;
-          window.modZip = await readAll(mod.body, total, 'Loading the Chonkestrel mod...');
-        }
-      } catch (err) {
-        console.log('No Chonkestrel mod: ' + err);
-      }
-
       // The saves from last time
       try {
         window.xftlSaves.db = await openSaves();

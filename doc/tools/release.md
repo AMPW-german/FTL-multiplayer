@@ -3,7 +3,7 @@
 ## Packaging
 
 The game is packaged for players with its own Java, so they don't need to
-install anything, and with the Chonkestrel mod turned on:
+install anything:
 
 ```sh
 make release                  # The version in gradle.properties, like 0.1-alpha
@@ -63,15 +63,12 @@ The app is told it's packaged with system properties (see `PackagedGame`):
   `~/Library/Application Support/Chonkestrel` on macOS, and
   `Saved Games\Chonkestrel` on Windows, and `~/.local/share/Chonkestrel`
   on Linux (or under `XDG_DATA_HOME`).
-- `xftl.bundled-mods`: the mods it comes with, in the app's `mods/` folder,
-  with their `order.txt`. They're used unless the player has their own
-  `mods/order.txt` in the saves folder.
 
 It finds `ftl.dat` like the game run from the repo (see the README), and also
 next to the app: next to `Chonkestrel.app` on macOS, or in the `Chonkestrel`
 folder on Windows and Linux. It starts in the main menu, where Continue loads
 the saved game (`continue.xml` in the saves folder, see `ContinueSave`) and
-New Game starts with the Chonkestrel, and it checks the screen is big
+New Game starts a stock game, and it checks the screen is big
 enough (1920x1080), the size of its window.
 
 ## Licences
@@ -112,7 +109,7 @@ Windows code signing certificate.
 
 ## The icon
 
-The icon is the Chonkestrel as it looks in the hangar. `make icon` renders it
+The icon is the default player ship as it looks in the hangar. `make icon` renders it
 with the game (`XFTL_ICON`, see `IconDirector`: the ship's drawn on black and
 on white, which gives each pixel's transparency) into
 `tools/release/chonkestrel-hangar.png`, then `tools/release/make_icon.py` makes
