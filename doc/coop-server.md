@@ -179,8 +179,8 @@ shared, persistent inventory assembled from one or two independently
 generated retail store pages for each captain's hull: every page has two
 sections stocked at multiplayer's full six-slot width, duplicate section
 types from different captains remain separate page contributions, retail
-resource rolls are summed, crew races are rolled independently for each
-slot so repeated races are separate hires, and the per-player offers are
+resource rolls are summed, crew races are drawn from the weighted pool
+without deduplicating repeated races, and the per-player offers are
 concatenated so every captain can buy stock generated from any hull. The server serializes resource and blueprint purchases,
 equipment sales, and hull repairs;
 broadcasts stock and per-seat resources; and rejects stale or duplicate
