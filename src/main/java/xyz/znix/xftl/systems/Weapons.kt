@@ -322,9 +322,12 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             return targets[weaponId]
         }
 
+        private fun isValidTarget(target: SelectedTarget): Boolean =
+            target.targetShip == ship || ship.sys.isEnemyOf(ship, target.targetShip)
+
         fun update() {
-            // Un-target all unpowered weapons
-            selectedTargets.targets.values.removeIf { !it.weapon.isPowered }
+            // Un-target all unpowered weapons, and ones whose ships have left the fight
+            selectedTargets.targets.values.removeIf { !it.weapon.isPowered || !isValidTarget(it) }
 
         }
 
@@ -332,6 +335,12 @@ class Weapons(blueprint: SystemBlueprint) : MainSystem(blueprint) {
             var fired: MutableList<SelectedTarget>? = null
 
             for (tgt in this) {
+                // A ship that's surrendered or otherwise left the fight can't
+                // be fired at. The target's removed in update, but this runs
+                // first in a frame.
+                if (!isValidTarget(tgt))
+                    continue
+
                 // There's some weapons (eg the charge laser) that will be ready
                 // before they've finished firing when the fast weapon charge
                 // debug flag is set. Thus block them here to avoid crashing.
