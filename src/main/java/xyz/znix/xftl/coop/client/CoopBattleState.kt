@@ -1071,11 +1071,21 @@ class CoopBattleState(
             it.kind == xyz.znix.xftl.coop.protocol.CampaignBallotKind.NAVIGATION &&
                 it.resolvedChoiceId == null
         }
-        scene.shipUI.openCoopJumpMap(map, ballot) { choiceId ->
-            session.ballot?.takeIf { it.ballotId == ballot?.ballotId }?.let {
-                session.send(CoopMessage.CampaignVote(it.ballotId, it.revision, choiceId))
-            }
-        }
+        scene.shipUI.openCoopJumpMap(
+            map,
+            ballot,
+            { choiceId ->
+                session.ballot?.takeIf { it.ballotId == ballot?.ballotId }?.let {
+                    session.send(CoopMessage.CampaignVote(it.ballotId, it.revision, choiceId))
+                }
+            },
+            {
+                val current = session.snapshot?.campaignMap?.distressBeaconOn ?: map.distressBeaconOn
+                session.send(CoopMessage.SetDistressBeacon(!current))
+                status = "Distress beacon update pending"
+            },
+            session.lobby?.ownerSeatId == session.seatId,
+        )
     }
 
     private fun coopStoreVisible(): Boolean {

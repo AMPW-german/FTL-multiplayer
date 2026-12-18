@@ -325,6 +325,7 @@ class CoopServer(
             is CoopMessage.SelectHull -> selectHull(peer, message.shipBlueprintId)
             is CoopMessage.SetReady -> setReady(peer, message.ready)
             is CoopMessage.SetDifficulty -> setDifficulty(peer, message.difficulty)
+            is CoopMessage.SetDistressBeacon -> setDistressBeacon(peer, message)
             is CoopMessage.CampaignVote -> campaignVote(peer, message)
             is CoopMessage.PersonalEventChoice -> personalEventChoice(peer, message)
             CoopMessage.RequestStoreInventory -> requestStoreInventory(peer)
@@ -605,6 +606,28 @@ class CoopServer(
             game.revision++
         }
         broadcastLobby(game)
+    }
+
+    private fun setDistressBeacon(peer: Peer, message: CoopMessage.SetDistressBeacon) {
+        val game = lobbyFor(peer) ?: return
+        if (peer.seat!!.id != game.ownerSeatId) {
+            peer.send(CoopMessage.Error("NOT_LOBBY_OWNER", "Only the host can toggle the distress beacon"))
+            return
+        }
+        val runtime = game.runtime
+        if (!game.started || runtime == null) {
+            peer.send(CoopMessage.Error("NOT_STARTED", "The campaign has not started"))
+            return
+        }
+        if (!runtime.fleetOutOfFuel()) {
+            peer.send(CoopMessage.Error("FLEET_HAS_FUEL", "The distress beacon is only available when the fleet is out of fuel"))
+            return
+        }
+        if (runtime.game.fuelDistressOn != message.on) {
+            runtime.game.fuelDistressOn = message.on
+            game.revision++
+        }
+        broadcastBattleSnapshot(game)
     }
 
     private fun leaveGame(peer: Peer) {

@@ -22,6 +22,7 @@ class CoopFrameCodecTest {
             CoopMessage.SetReady(true),
             CoopMessage.SetDifficulty(CoopDifficulty.HARD),
             CoopMessage.CampaignVote(12, 3, "beacon:1:0:4"),
+            CoopMessage.SetDistressBeacon(true),
             CoopMessage.RequestStoreInventory,
             CoopMessage.StorePurchase(4, 8, StoreOfferKind.WEAPON, 2, "LASER_BURST_1"),
             CoopMessage.StoreSell(5, 8, StoreSaleSlot.CARGO, 1, "LASER_BURST_1"),
@@ -287,6 +288,8 @@ class CoopFrameCodecTest {
                     ),
                     currentSectorIndex = 0,
                     bosses = listOf(CampaignMapBoss(1, 0, true)),
+                    fleetOutOfFuel = true,
+                    distressBeaconOn = true,
                 ),
                 environment = SnapshotEnvironment(
                     types = listOf(

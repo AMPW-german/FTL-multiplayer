@@ -911,13 +911,17 @@ class HeadlessBattleRuntime(
         return navigationChoices(includeWait = false)
     }
 
+    fun fleetOutOfFuel(): Boolean {
+        return seatShips.values.filterNot { it.isGone }.any { ship ->
+            ship.fuelCount < ship.fuelPerJump
+        }
+    }
+
     private fun navigationChoices(includeWait: Boolean): List<CampaignChoice> {
         val current = game.currentBeacon
         val targets = linkedMapOf<String, RouteTarget>()
         val choices = ArrayList<CampaignChoice>()
-        val fleetCanJump = seatShips.values.filterNot { it.isGone }.all { ship ->
-            ship.fuelPerJump >= 0 && ship.fuelCount >= ship.fuelPerJump
-        }
+        val fleetCanJump = !fleetOutOfFuel()
         if (fleetCanJump) {
             jumpableBeacons().forEach { beacon ->
                 val index = beacon.sector.beacons.indexOf(beacon)
@@ -1046,6 +1050,7 @@ class HeadlessBattleRuntime(
                 true -> "NO_FUEL_FLEET_DLC"
                 false -> "NO_FUEL_FLEET"
             }
+            game.fuelDistressOn && fleetOutOfFuel() -> "NO_FUEL_DISTRESS"
             else -> "NO_FUEL"
         }
         val event = game.eventManager[eventName].resolve()
@@ -1412,6 +1417,8 @@ class HeadlessBattleRuntime(
                     boss.jumping,
                 )
             },
+            fleetOutOfFuel = fleetOutOfFuel(),
+            distressBeaconOn = game.fuelDistressOn,
         )
     }
 
