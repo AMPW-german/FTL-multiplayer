@@ -34,8 +34,7 @@ public final class WebSaves {
 
     static final String ROOT = "/saves";
 
-    // Not saved: the mod, unzipped there each time (see WebMain), and the
-    // patched XML's cache
+    // Not saved: mod files or the patched XML's cache
     private static final Set<String> SKIPPED = Set.of(ROOT + "/mods", ROOT + "/mod-xml-cache");
 
     // What each saved file had in it when last saved (its hash), by path
