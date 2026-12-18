@@ -50,7 +50,7 @@ They all use the JDK's tools, with the JDK 17 in `JAVA_HOME`:
   Temurin 17 for it), and `Chonkestrel.exe` is the launcher Windows' jpackage uses, from
   that JDK's `jdk.jpackage` module, with its settings in
   `app/Chonkestrel.cfg`. The executable has the launcher's own icon, as
-  setting it needs Windows' tools, but the window has the Chonkestrel's.
+  setting it needs Windows' tools, but the window has the game's.
 - The Linux one is put together the same way, with its runtime made by
   jlink from Temurin's Linux x64 JDK of the same version (also downloaded
   into `dist/release/cache/`). It's started by a shell script, with the
