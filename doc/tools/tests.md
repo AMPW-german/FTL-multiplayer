@@ -85,7 +85,7 @@ sectors, events and changes to vanilla's blueprints.
 | `mods/CivilianSectorsTest` | 2 | The act 2 civilian sectors: at most one of each, one quest each and no vanilla ones, marked for the debug map; the quests' rewards are few enough to fit on the screen |
 | `mods/StartEventsTest` | 3 | Every sector has its own start event, which only describes it, and the hazardous sectors take more fuel |
 | `mods/FuelTest` | 1 | The fuel stations scale with the ship |
-| `mods/ModTextTest` | 4 | The mod's data has no text written into it (see `tools/extract_mod_text.py`), every key it refers to has English, its own keys aren't vanilla's, and every language loads with every text |
+| `mods/ModTextTest` | 4 | The mod's data has no text written into it, every key it refers to has English, its own keys aren't vanilla's, and every language loads with every text |
 | `mods/StoreSystemsTest` | 1 | Piloting, oxygen and doors aren't sold, and the engines cost 60 |
 | `mods/RaceAugmentsTest` | 1 | The race augments are sold everywhere, rarely, and mostly in their race's sectors (hybrid sectors too) |
 
