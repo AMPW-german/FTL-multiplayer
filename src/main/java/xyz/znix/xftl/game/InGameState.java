@@ -4798,6 +4798,11 @@ public class InGameState extends MainGame.GameState {
         opponent.setHostile(hostile);
 
         player.enemyShipUpdated();
+        // The other captains' hulls in a co-op fleet have commanded targets too
+        for (Opponent other : opponents) {
+            if (other != opponent && other.getAlly())
+                other.getShip().enemyShipUpdated();
+        }
         opponent.getShip().enemyShipUpdated();
         turnWeaponsOff(opponent.getShip());
     }

@@ -253,6 +253,52 @@ class CoopTargetingTest {
     }
 
     @Test
+    fun surrenderedEnemyClearsAutofireTargetsOnEveryPlayerHull() {
+        val kit = coopBattleKit(enemyShip = "COOP_SURRENDER_ENEMY")
+        val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_COOP_TEST")
+        val enemy = kit.state.enemy!!
+        val runtime = HeadlessBattleRuntime(
+            kit.state,
+            seatShips = mapOf(1 to kit.player, 2 to ally),
+        )
+        val initial = runtime.snapshot(1)
+        val enemyRoomId = initial.ships.first { it.hostile }.rooms.first().id
+        val hostWeaponIndex = kit.player.hardpoints.indexOfFirst { it.weapon != null }
+        val allyWeaponIndex = ally.hardpoints.indexOfFirst { it.weapon != null }
+        val hostWeapon = kit.player.hardpoints[hostWeaponIndex].weapon!!
+        val allyWeapon = ally.hardpoints[allyWeaponIndex].weapon!!
+        hostWeapon.forceSetPowered(true)
+        allyWeapon.forceSetPowered(true)
+
+        listOf(1 to hostWeaponIndex, 2 to allyWeaponIndex).forEachIndexed { index, (seatId, weaponIndex) ->
+            val result = runtime.handleCommand(
+                seatId,
+                CoopMessage.Command(
+                    index + 1L, 1, weaponIndex.toLong(), 0, CoopCommandKind.TARGET_ENEMY,
+                    enemyRoomId or COOP_TARGET_AUTOFIRE_FLAG,
+                ),
+            )
+            assertTrue(result.accepted)
+        }
+        hostWeapon.timeCharged = hostWeapon.chargeTime
+        allyWeapon.timeCharged = allyWeapon.chargeTime
+
+        kit.state.surrenderOffered(enemy)
+        val offer = runtime.headlessEventState()?.second ?: error("No surrender offer")
+        assertTrue(runtime.chooseHeadlessEventOption(offer.choices.single().choiceId))
+        val acceptance = runtime.headlessEventState()?.second ?: error("No surrender acceptance")
+        assertTrue(runtime.chooseHeadlessEventOption(acceptance.choices.single().choiceId))
+        assertFalse(kit.state.opponents.single { it.ship === enemy }.hostile)
+
+        assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND))
+
+        assertFalse(hostWeapon.isFiring)
+        assertFalse(allyWeapon.isFiring)
+        assertNull(kit.player.weaponSystems.single().selectedTargets.getTarget(hostWeaponIndex))
+        assertNull(ally.weaponSystems.single().selectedTargets.getTarget(allyWeaponIndex))
+    }
+
+    @Test
     fun commandedSeatBeamWeaponFiresInHeadlessRuntime() {
         val kit = coopBattleKit()
         kit.givePlayerBP("TEST_BEAM")
@@ -1530,6 +1576,12 @@ private val COOP_ANIMATIONS = (
 private const val COOP_EVENTS = """
 <FTL>
     <ship name="COOP_TARGET_ENEMY" blueprint="TEST_SHIP"/>
+    <ship name="COOP_SURRENDER_ENEMY" blueprint="TEST_SHIP">
+        <surrender chance="0" min="4" max="4">
+            <text>They surrender.</text>
+            <choice><text>Accept.</text><event><text>Accepted.</text><ship hostile="false"/></event></choice>
+        </surrender>
+    </ship>
     <ship name="COOP_CLOAK_ENEMY" blueprint="COOP_CLOAK_ENEMY_SHIP"/>
     <ship name="COOP_ARMED_ENEMY" blueprint="COOP_ARMED_ENEMY_SHIP"/>
     <ship name="COOP_MIND_ENEMY" blueprint="COOP_MIND_ENEMY_SHIP"/>
