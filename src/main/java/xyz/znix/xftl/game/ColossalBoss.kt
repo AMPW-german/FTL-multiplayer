@@ -305,7 +305,7 @@ class ColossalBoss(val kind: Kind, val ship: Ship) {
 
     /**
      * The Splicing Bays: its last [MAX_BAYS] drones systems, which start
-     * empty (see tools/boss_ships.py).
+     * empty.
      */
     private val bays: List<Drones> get() = ship.droneSystems.takeLast(MAX_BAYS)
 

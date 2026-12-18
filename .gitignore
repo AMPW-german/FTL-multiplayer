@@ -40,10 +40,7 @@ __pycache__/
 # Claude Code local state (worktrees, settings)
 /.claude
 
-# The mod's art and the app's icons, all made from ftl.dat by `make art`
-# and `make icon` (see BUILD.md)
-/mods/chonkestrel/img/**/*.png
-/mods/chonkestrel/img/.generated
+# The app's icons, made by `make icon` (see BUILD.md)
 /tools/release/chonkestrel-hangar.png
 /tools/release/icon/
 /src/main/resources/assets/img/xftl_icon.png

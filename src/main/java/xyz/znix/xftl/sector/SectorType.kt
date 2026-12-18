@@ -76,9 +76,8 @@ class SectorType(private val eventManager: EventManager, elem: Element) {
     /**
      * The two races whose hybrids hold this sector, such as `ROCK` and
      * `ZOLTAN` (as in the hybrids' names), or null. This is an XFTL extension
-     * (the `xftlHybrids` attribute), for the hybrid sectors made by
-     * tools/hybrid_sectors.py: the enemy ships that can be hybrids are that
-     * pair's (see ShipGenerator.hybridFor).
+     * (the `xftlHybrids` attribute), for hybrid sectors: the enemy ships that
+     * can be hybrids are that pair's (see ShipGenerator.hybridFor).
      */
     val hybridRaces: List<String>? = elem.getAttributeValue("xftlHybrids")
         ?.split(" ")?.filter { it.isNotEmpty() }
@@ -104,7 +103,7 @@ class SectorType(private val eventManager: EventManager, elem: Element) {
      * of its pictures' paths, with `xftlColumnBackdropVariants` pictures for
      * each column): `<path>_<column>_<variant>.png`, the variant picked by
      * the beacon. The Silent Capital's hangar, which grows as the player
-     * gets further in (see tools/capital_art.py), is one.
+     * gets further in, is one.
      */
     val columnBackdrop: String? = elem.getAttributeValue("xftlColumnBackdrop")
 

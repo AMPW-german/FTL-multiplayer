@@ -107,24 +107,13 @@ teavm {
     }
 }
 
-// The Chonkestrel mod, zipped (not compressed: its pictures are PNGs, and
-// it's unzipped in the browser), for the page to load (see WebMain)
-val modZip by tasks.registering(Zip::class) {
-    archiveFileName.set("chonkestrel.zip")
-    destinationDirectory.set(layout.buildDirectory.dir("mod"))
-    entryCompression = ZipEntryCompression.STORED
-    from(rootProject.file("mods/chonkestrel")) {
-        exclude("**/.DS_Store")
-    }
-}
-
-// The page to open: index.html, the compiled game and the mod, in
+// The page to open: index.html and the compiled game, in
 // build/site (`make web` builds it and serves it on http://localhost:8000)
 val site by tasks.registering(Sync::class) {
     // The page says which version and build it is (as the game's corner
     // does, from the same file, see BuildInfo), and asks for the game's
-    // script and the mod by it, so a browser holding on to an old build's
-    // can be seen to, and gets the new ones
+    // script by it, so a browser holding on to an old build's can be seen
+    // to, and gets the new one
     val buildInfoFile = rootProject.layout.buildDirectory.file("generated/buildInfo/xftl-build.properties")
     dependsOn(":buildInfo")
     inputs.file(buildInfoFile)
@@ -141,7 +130,6 @@ val site by tasks.registering(Sync::class) {
             }
         }
     }
-    from(modZip)
     // (the desktop version's font for the screens before the game)
     from(rootProject.file("src/main/resources/roboto-font/Roboto-Regular.ttf")) {
         rename { "roboto.ttf" }

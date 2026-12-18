@@ -51,7 +51,6 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dist" / "release"
 CACHE = OUT / "cache"
 JAR = ROOT / "build" / "libs" / "XFTL-complete.jar"
-MOD = ROOT / "mods" / "chonkestrel"
 ICONS = ROOT / "tools" / "release" / "icon"
 # The game's licence, and those of what comes with it (see its README.txt)
 LICENCE = ROOT / "LICENCE.txt"
@@ -65,11 +64,10 @@ MAC_IDENTIFIER = "io.gitlab.chonkestrel"
 # module for images, Unsafe for LWJGL, and a few the libraries use
 MODULES = ["java.base", "java.desktop", "java.xml", "java.logging", "java.sql", "jdk.unsupported"]
 
-# What the packaged game is told when it starts (see PackagedGame).
-# $APPDIR is the app's directory, which the launcher fills in. It uses every
-# crew name preset at once (see doc/game/names.md), which XFTL_NAMES can still
-# override.
-GAME_OPTIONS = ["-Dxftl.packaged=true", "-Dxftl.bundled-mods=$APPDIR/mods", "-Dxftl.names=all"]
+# What the packaged game is told when it starts (see PackagedGame). It uses
+# every crew name preset at once (see doc/game/names.md), which XFTL_NAMES can
+# still override.
+GAME_OPTIONS = ["-Dxftl.packaged=true", "-Dxftl.names=all"]
 
 
 def run(*args, **kwargs):
@@ -110,16 +108,13 @@ def java_version(jdk):
 
 
 def stage_input():
-    """The app's files: the game's jar, its mods, turned on, and the licences."""
+    """The app's files: the game's jar and the licences."""
     if not JAR.is_file():
         sys.exit(f"Build the game first: {JAR} is missing (./gradlew fatJar)")
     staging = OUT / "input"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     shutil.copy2(JAR, staging / JAR.name)
-    mods = staging / "mods"
-    shutil.copytree(MOD, mods / MOD.name)
-    (mods / "order.txt").write_text(MOD.name + "\n")
     shutil.copytree(LICENCES, staging / "licences")
     shutil.copy2(LICENCE, staging / "licences" / LICENCE.name)
     return staging

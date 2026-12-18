@@ -2,9 +2,7 @@
 """
 Check the game's translations (see doc/tools/translations.md): for each
 language, XFTL's own strings (src/main/resources/assets/lang/<lang>.xml,
-translating en.xml) and the Chonkestrel mod's text
-(mods/chonkestrel/data/text-<lang>.xml.append, translating the mod's English
-text files).
+translating en.xml).
 
     python3 tools/check_translations.py              # every language
     python3 tools/check_translations.py fr ru        # only these
@@ -37,13 +35,7 @@ from xml.sax.saxutils import unescape
 
 ROOT = Path(__file__).resolve().parent.parent
 LANG_DIR = ROOT / "src" / "main" / "resources" / "assets" / "lang"
-MOD_DATA = ROOT / "mods" / "chonkestrel" / "data"
-
 LANGUAGES = ["fr", "de", "es", "it", "ru"]
-
-# The mod's English text files (see tools/mod_text.py)
-MOD_ENGLISH = ["text_events.xml.append", "text_blueprints.xml.append",
-               "text_misc.xml.append", "text_sectorname.xml.append"]
 
 # XFTL's strings shown before there's an ftl.dat (the datafile selection and
 # screen-too-small screens), in a font with only English letters, which
@@ -199,34 +191,16 @@ def engine_english():
     return {k: v for k, v in texts.items() if not k.startswith(ENGLISH_ONLY)}
 
 
-def mod_english():
-    """The mod's English, by file, and all of it."""
-    by_file = {name: english_texts(MOD_DATA / name) for name in MOD_ENGLISH}
-    merged = {}
-    for texts in by_file.values():
-        merged.update(texts)
-    return by_file, merged
-
-
-def todo(lang, engine, mod_by_file, reports):
+def todo(engine, reports):
     """Print the missing strings, in English, ready to translate into each file."""
     for report in reports:
         missing = set(report.missing)
         if not missing:
             continue
         print("<!-- Missing from %s -->" % report.path.relative_to(ROOT))
-        if report.part == "engine":
-            for key, text in engine.items():
-                if key in missing:
-                    print('    <text name="%s">%s</text>' % (key, text))
-        else:
-            for name, texts in mod_by_file.items():
-                keys = [k for k in texts if k in missing]
-                if keys:
-                    print("<!-- From %s -->" % name)
-                    for key in keys:
-                        print('<text name="%s">%s</text>' % (key, texts[key]))
-                    missing -= set(keys)
+        for key, text in engine.items():
+            if key in missing:
+                print('    <text name="%s">%s</text>' % (key, text))
         print()
 
 
@@ -235,7 +209,6 @@ def main():
     parser.add_argument("languages", nargs="*", default=LANGUAGES, help="the languages to check (all of them by default)")
     parser.add_argument("--list", action="store_true", help="list the missing strings' names")
     parser.add_argument("--todo", action="store_true", help="print the missing strings in English, to translate")
-    parser.add_argument("--only", choices=["engine", "mod"], help="only XFTL's own strings, or only the mod's")
     parser.add_argument("--strict", action="store_true", help="missing strings are errors too")
     parser.add_argument("--dat", default=os.environ.get("XFTL_DATAFILE") or str(ROOT / "ftl.dat"),
                         help="FTL's ftl.dat, for its fonts")
@@ -246,26 +219,20 @@ def main():
             parser.error("unknown language %s (they're %s)" % (lang, ", ".join(LANGUAGES)))
 
     engine = engine_english()
-    mod_by_file, mod = mod_english()
     chars = drawable_chars(args.dat)
 
     failed = False
     for lang in args.languages:
-        reports = []
-        if args.only != "mod":
-            reports.append(check(lang, "engine", LANG_DIR / ("%s.xml" % lang), engine, False, chars))
-        if args.only != "engine":
-            reports.append(check(lang, "mod", MOD_DATA / ("text-%s.xml.append" % lang), mod, True, chars))
+        reports = [check(lang, "engine", LANG_DIR / ("%s.xml" % lang), engine, False, chars)]
 
         if args.todo:
-            todo(lang, engine, mod_by_file, reports)
+            todo(engine, reports)
             continue
 
         print("%s:" % lang)
         for report in reports:
-            name = "XFTL's strings" if report.part == "engine" else "the mod's text"
             print("  %s (%s): %d of %d translated, %d missing" % (
-                name, report.path.relative_to(ROOT), report.translated, report.total, len(report.missing)))
+                "XFTL's strings", report.path.relative_to(ROOT), report.translated, report.total, len(report.missing)))
             if args.list:
                 for key in report.missing:
                     print("    missing: %s" % key)

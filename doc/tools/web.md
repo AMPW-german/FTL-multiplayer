@@ -9,12 +9,12 @@ make web    # Builds it (./gradlew :web:site) and serves it on http://localhost:
 ```
 
 The page asks for the player's `ftl.dat`, which it reads in the browser
-(it's never uploaded), loads the Chonkestrel mod, and starts the game full
+(it's never uploaded), and starts the game full
 screen. It remembers the file (unless the player unticks "Remember it in
 this browser"), in an IndexedDB database of its own, `xftl-ftl-dat`, so
 next time a click plays. The page shows the version and build date in its corner too
 (`:web:site` writes them in, from the game's `xftl-build.properties`),
-and asks for `web.js` and the mod with them in the URL, so a new build
+and asks for `web.js` with them in the URL, so a new build
 isn't missed for a cached old one. It needs WebGL 2, and about 0.4 GB of memory. As the desktop
 version, it shows its version and build date in the bottom right corner,
 and, as a prototype, the frames a second in the bottom left
@@ -38,8 +38,7 @@ own code is compiled as it is:
 - **The window and input:** `WebGameContainer` (a 1920x1080 canvas,
   scaled to fit) and `WebInput` (the page's keys, numbered as GLFW's).
 - **Files:** TeaVM's in-memory file system. `WebMain` writes `ftl.dat`
-  into it, and unzips the mod (`chonkestrel.zip`, made by the build) into
-  `/saves/mods`. `WebSaves` keeps `/saves` in IndexedDB.
+  into it. `WebSaves` keeps `/saves` in IndexedDB.
   As the saves are out of the player's reach there, the options have
   Export Save and Import Save (`WebSaveTransfer`, the game's
   `SaveTransfer`): Export downloads the saved game

@@ -824,7 +824,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         /**
          * How likely an enemy ship is to be a hybrid made from it, in each
          * act (see [hybridFor]), and the start of the name of each ship's
-         * list of hybrids (made by tools/hybrid_ships.py).
+         * list of hybrids.
          */
         const val HYBRID_CHANCE_ACT_1 = 0f
         const val HYBRID_CHANCE_ACT_2 = 0.85f
@@ -833,8 +833,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
 
         /**
          * The start of the hybrid scouts' and bombers' names, which go on with
-         * their two races, such as XFTL_HYBRID_ROCK_ZOLTAN (made by
-         * tools/hybrid_ships.py).
+         * their two races, such as XFTL_HYBRID_ROCK_ZOLTAN.
          */
         const val HYBRID_PREFIX = "XFTL_HYBRID_"
         const val HYBRID_BOMBER_PREFIX = "XFTL_HYBRID_BOMBER_"

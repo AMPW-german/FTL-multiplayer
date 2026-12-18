@@ -26,9 +26,10 @@ extensions of its own, which the Chonkestrel mod (`mods/chonkestrel`) uses.
 ## Text
 
 The Chonkestrel mod's events and blueprints refer to their text by key, as
-vanilla's do (`<text id="..."/>`), so it can be translated: write new ones
-with their English in them, and `tools/extract_mod_text.py` moves it into
-the mod's English text files. See [translations.md](translations.md).
+vanilla's do (`<text id="..."/>`), so they can be translated: write new ones
+with keys and put their English in the mod's English text files. These legacy
+mod translations are outside the current multiplayer translation checker;
+[translations.md](translations.md) covers XFTL's own strings.
 
 ## Sectors and events
 
