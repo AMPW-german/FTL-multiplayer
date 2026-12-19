@@ -32,21 +32,25 @@ class CoopEventRewardsTest {
     fun combatScrapIsSplitEvenlyWithRemaindersCarriedIntoLaterCombatRewards() {
         val kit = rewardTestKit()
         val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        HeadlessBattleRuntime(kit.state, seatShips = mapOf(1 to kit.player, 2 to ally))
         val event = rewardEvent(kit, "TEST_FIXED_WEAPON_REWARD")
         val resources = ResourceSet().apply { this[Resource.SCRAP] = 11 }
         val scrapBefore = listOf(kit.player.scrap, ally.scrap)
 
         kit.state.giveHeadlessCoopCombatEventResources(resources, event)
         assertEquals(scrapBefore.map { it + 5 }, listOf(kit.player.scrap, ally.scrap))
+        assertEquals(listOf(5, 5), listOf(kit.player.coopScrapCollected, ally.coopScrapCollected))
 
         kit.state.giveHeadlessCoopCombatEventResources(resources, event)
         assertEquals(scrapBefore.map { it + 11 }, listOf(kit.player.scrap, ally.scrap))
+        assertEquals(listOf(11, 11), listOf(kit.player.coopScrapCollected, ally.coopScrapCollected))
     }
 
     @Test
     fun nonCombatScrapRewardsStillCopyToEachCoopHull() {
         val kit = rewardTestKit()
         val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        HeadlessBattleRuntime(kit.state, seatShips = mapOf(1 to kit.player, 2 to ally))
         val event = rewardEvent(kit, "TEST_FIXED_WEAPON_REWARD")
         val resources = ResourceSet().apply { this[Resource.SCRAP] = 11 }
         val scrapBefore = listOf(kit.player.scrap, ally.scrap)
@@ -54,6 +58,7 @@ class CoopEventRewardsTest {
         kit.state.giveHeadlessCoopEventResources(resources, event)
 
         assertEquals(scrapBefore.map { it + 11 }, listOf(kit.player.scrap, ally.scrap))
+        assertEquals(listOf(11, 11), listOf(kit.player.coopScrapCollected, ally.coopScrapCollected))
     }
 
     @Test
