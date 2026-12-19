@@ -150,7 +150,7 @@
 
     <text name="xftl_screen_small_title">Your screen is too small</text>
     <text name="xftl_screen_small_desc">
-        Project Chonkestrel needs a screen of at least \1 to fit the big ships' interface,
+        FTL Multiplayer needs a screen of at least \1 to fit the large-ship interface,
         and your main screen (\2) is \3.
     </text>
     <text name="xftl_screen_small_fix">

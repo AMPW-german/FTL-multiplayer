@@ -14,10 +14,9 @@ class Translator {
      * The game's text in [lang]: each layer over the last, so a text a
      * language hasn't got (yet) is in English rather than missing:
      *
-     * - vanilla's English (`data/text_*.xml`), with the mods' English;
+     * - vanilla's English (`data/text_*.xml`), with any mod English;
      * - vanilla's [lang] (`data/text-<lang>.xml`), with the mods' own
-     *   translations, which they append to it (such as the Chonkestrel
-     *   mod's `text-fr.xml.append`), as [df] has them patched in;
+     *   translations, which they append to it, as [df] has them patched in;
      * - XFTL's own English (`assets/lang/en.xml`);
      * - XFTL's own [lang] (`assets/lang/<lang>.xml`), if there is one.
      *

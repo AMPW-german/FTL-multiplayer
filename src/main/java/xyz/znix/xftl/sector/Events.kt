@@ -631,8 +631,7 @@ class Event(
             "text", "choice",
 
             // Vanilla's two ways into the secret Crystal sector, which XFTL
-            // doesn't have yet (its homeworlds are an act 2 sector in the
-            // Chonkestrel mod instead), so it's ignored
+            // doesn't support yet, so they're ignored.
             "secretSector",
             // Vanilla's GHOST_DOCK has an event straight inside another, not
             // in a choice, which vanilla ignores too

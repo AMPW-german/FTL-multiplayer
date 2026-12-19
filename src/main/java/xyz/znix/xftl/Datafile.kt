@@ -233,7 +233,7 @@ open class Datafile(
             // on separate lines.
             // TODO move into a GUI.
             // If the player hasn't set up their own, the packaged game uses
-            // the mods it comes with (the Chonkestrel's).
+            // its bundled content packs.
             val mods: List<SlipstreamMod>
             val bundledModDir = PackagedGame.bundledModsDirectory
             val modDir = when {

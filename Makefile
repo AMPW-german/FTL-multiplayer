@@ -10,7 +10,7 @@ HEIGHT = 1020
 
 # Where to keep the saved game instead of the usual one,
 # to play a separate game without touching it
-SAVE_DIR = /tmp/chonkestrel
+SAVE_DIR = /tmp/ftl-multiplayer
 
 # Show the frames a second in the bottom-left corner, which every target
 # that runs the game does; make run SHOW_FPS=0 (or XFTL_SHOW_FPS=0 make run)
@@ -51,7 +51,7 @@ window:
 # Render the default player ship as it looks in the hangar, and make the
 # game's icons from it (tools/release/icon/, and the window icon). See
 # doc/tools/release.md.
-ICON_RENDER = $(CURDIR)/tools/release/chonkestrel-hangar.png
+ICON_RENDER = $(CURDIR)/tools/release/ftl-multiplayer-hangar.png
 icon:
 	XFTL_ICON=$(ICON_RENDER) XFTL_WINDOW_SIZE=900x800 $(RUNNER)
 	python3 tools/release/make_icon.py $(ICON_RENDER)
@@ -65,7 +65,7 @@ VERSION = $(shell sed -n 's/^xftlVersion=//p' gradle.properties)
 # a Mac), a .zip for Windows and a .tar.gz for Linux, in dist/release/.
 # See doc/tools/release.md.
 # The app's icons, which aren't kept in git either: `make icon` makes them
-ICONS = tools/release/icon/chonkestrel.icns tools/release/icon/chonkestrel.ico
+ICONS = tools/release/icon/ftl-multiplayer.png tools/release/icon/ftl-multiplayer.ico
 $(ICONS):
 	$(MAKE) icon
 

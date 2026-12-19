@@ -520,7 +520,7 @@ public class MainGame implements Game {
 
     @Override
     public String getTitle() {
-        return "Project Chonkestrel";
+        return "FTL Multiplayer";
     }
 
     public SaveProfile getProfile() {

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Make the game's icons from a render of the Chonkestrel as it looks in the
-hangar (made by `make icon`, with the game's XFTL_ICON mode): the ship,
+Make the game's icons from a render of a stock ship in the hangar (made by
+`make icon`, with the game's XFTL_ICON mode): the ship,
 centred on a transparent square.
 
 Usage: python3 tools/release/make_icon.py SHIP.png
 
 It writes, in tools/release/icon/:
-- chonkestrel.png: 1024x1024;
-- chonkestrel.icns: for the macOS app (needs macOS's iconutil);
-- chonkestrel.ico: for Windows;
+- ftl-multiplayer.png: 1024x1024;
+- ftl-multiplayer.icns: for the macOS app (needs macOS's iconutil);
+- ftl-multiplayer.ico: for Windows;
 and the window icon, src/main/resources/assets/img/xftl_icon.png (64x64).
 """
 
@@ -48,21 +48,21 @@ def main():
     ship = ship.crop(ship.getbbox())
     OUT.mkdir(parents=True, exist_ok=True)
 
-    square(ship, 1024).save(OUT / "chonkestrel.png")
+    square(ship, 1024).save(OUT / "ftl-multiplayer.png")
     square(ship, 64).save(WINDOW_ICON)
 
     # Each size is scaled from the ship itself, so the small ones stay sharp
-    square(ship, 256).save(OUT / "chonkestrel.ico", sizes=[(s, s) for s in ICO_SIZES],
+    square(ship, 256).save(OUT / "ftl-multiplayer.ico", sizes=[(s, s) for s in ICO_SIZES],
                            append_images=[square(ship, s) for s in ICO_SIZES])
 
     if shutil.which("iconutil"):
         with tempfile.TemporaryDirectory() as tmp:
-            iconset = Path(tmp) / "chonkestrel.iconset"
+            iconset = Path(tmp) / "ftl-multiplayer.iconset"
             iconset.mkdir()
             for points, scale in ICONSET:
                 name = f"icon_{points}x{points}{'@2x' if scale == 2 else ''}.png"
                 square(ship, points * scale).save(iconset / name)
-            subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(OUT / "chonkestrel.icns")], check=True)
+            subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(OUT / "ftl-multiplayer.icns")], check=True)
     else:
         print("No iconutil (it's only on macOS), so the .icns wasn't made")
 

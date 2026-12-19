@@ -163,7 +163,7 @@ private class WindowsPlatform : PlatformSpecific {
         }
 
         saveGamePath = configuredSaveGamePath(
-            userSavedGames.resolve(if (isPackagedGame()) PACKAGED_NAME else "Project Wormhole")
+            userSavedGames.resolve(if (isPackagedGame()) PACKAGED_NAME else "FTL-Multiplayer")
         )
 
         // Set up the stuff we need for instance scanning
@@ -457,7 +457,7 @@ private class LinuxPlatform : PlatformSpecific {
             ?: Path.of(System.getProperty("user.home")).resolve(".local/share")
 
         saveGamePath = configuredSaveGamePath(
-            dataHome.resolve(if (isPackagedGame()) PACKAGED_NAME else "ProjectWormhole")
+            dataHome.resolve(if (isPackagedGame()) PACKAGED_NAME else "FTL-Multiplayer")
         )
     }
 
@@ -532,7 +532,7 @@ private fun moveOldSaves(oldDir: Path, newDir: Path) {
 /**
  * The name the packaged game's saves directory has.
  */
-private const val PACKAGED_NAME = "Chonkestrel"
+private const val PACKAGED_NAME = "FTL-Multiplayer"
 
 private fun saveGamePathOverride(): String? = System.getenv("XFTL_SAVE_PATH")?.takeIf { it.isNotBlank() }
 
@@ -545,8 +545,8 @@ private fun isPackagedGame(): Boolean = System.getProperty("xftl.packaged").toBo
 
 /**
  * The packaged game (made by tools/release/package.py), as opposed to the game run
- * from the repo. It's packaged with Java, the Chonkestrel mod and some
- * settings, as system properties.
+ * from the repo. It is packaged with Java and settings supplied as system
+ * properties.
  */
 object PackagedGame {
     /**

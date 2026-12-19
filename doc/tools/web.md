@@ -2,7 +2,7 @@
 
 The game also runs in a browser, compiled to JavaScript by
 [TeaVM](https://teavm.org) (0.17), from the same JVM bytecode as the
-desktop version. It's at https://chonkestrel.gitlab.io/play/, and
+desktop version. Build and serve it locally with `make web`:
 
 ```sh
 make web    # Builds it (./gradlew :web:site) and serves it on http://localhost:8000
@@ -42,7 +42,7 @@ own code is compiled as it is:
   As the saves are out of the player's reach there, the options have
   Export Save and Import Save (`WebSaveTransfer`, the game's
   `SaveTransfer`): Export downloads the saved game
-  (`chonkestrel-save.xml`; the game being played's, saved first), greyed
+  (`ftl-multiplayer-save.xml`; the game being played's, saved first), greyed
   out with none, and Import, only in the main menu (a game being played
   would save over it), reads one the player picks, checks it's a saved
   game (`ContinueSave.import`), and goes back to the main menu to continue

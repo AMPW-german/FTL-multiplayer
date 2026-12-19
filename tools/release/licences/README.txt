@@ -1,11 +1,10 @@
-Chonkestrel (XFTL) and the software that comes with it
-=======================================================
+FTL Multiplayer (XFTL) and the software that comes with it
+==========================================================
 
-The game is XFTL, by Campbell Suter and its contributors, with the
-Chonkestrel's changes and mod, and is free software under the GNU General
-Public License, version 2: see LICENCE.txt. Its source code is at
-https://github.com/ai-pavel/chonkestrel (and the original XFTL's at
-https://gitlab.com/znixian/xftl).
+FTL Multiplayer is built on XFTL, by Campbell Suter and its contributors,
+with multiplayer client and server changes. It is free software under the
+GNU General Public License, version 2: see LICENCE.txt. The original XFTL
+source is at https://gitlab.com/znixian/xftl.
 
 FTL: Faster Than Light, its art, music and data belong to Subset Games.
 None of it comes with the game, which runs on the ftl.dat of your own copy.

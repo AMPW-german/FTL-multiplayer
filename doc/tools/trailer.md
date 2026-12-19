@@ -10,8 +10,8 @@ rm -rf dist/trailer/save
 XFTL_VIDEO=$PWD/dist/trailer XFTL_VIDEO_SIZE=1920x1080 make run SAVE_DIR=dist/trailer/save
 ```
 
-This records into `dist/trailer/`, in a 1920x1080 window. It needs the
-Chonkestrel mod enabled, and `ffmpeg` (`brew install ffmpeg`).
+This records into `dist/trailer/`, in a 1920x1080 window. It needs a
+compatible `ftl.dat` and `ffmpeg` (`brew install ffmpeg`).
 
 - `XFTL_VIDEO=<directory>` (or `-Dxftl.video=<directory>`): the directory to
   record into. The video's named after the time it was recorded, such as
@@ -45,7 +45,7 @@ one battle, it's the first six seconds of sixteen fights, each in a new
 sector. The hazards build up from each of XFTL's own nebulas on its own,
 through every pair of hazards (extreme), every three (catastrophic), to all
 four at once (apocalyptic, each with a different nebula), with every kind of
-nebula along the way (see [extreme-hazards.md](../game/extreme-hazards.md)).
+nebula along the way.
 
 The player's ship is always stock: the Type As in the hangar's order, then
 the Type Bs as far as the sixteen fights go. Each fight's ship is new (see

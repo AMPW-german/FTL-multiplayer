@@ -3,17 +3,18 @@
 Package the game for players, with its own Java, so they don't need to
 install anything:
 
-- macOS: a .dmg with Chonkestrel.app in it, for this Mac's architecture;
-- Windows: a .zip with a Chonkestrel folder, holding Chonkestrel.exe, for
+- macOS: a .dmg with FTL-Multiplayer.app in it, for this Mac's architecture;
+- Windows: a .zip with an FTL-Multiplayer folder, holding FTL-Multiplayer.exe, for
   x64 PCs (and, if asked for, another for ARM64 ones, such as Windows in
   Parallels on an Apple Silicon Mac, where the x64 one is slow, as Java's
   emulated);
-- Linux: a .tar.gz with a Chonkestrel folder, holding a Chonkestrel script
+- Linux: a .tar.gz with an FTL-Multiplayer folder, holding an FTL-Multiplayer script
   that starts the game, for x64 PCs.
 
 Usage: python3 tools/release/package.py VERSION [mac|windows|linux|windows-arm64 ...]
 
-Without a target, it makes the Mac, Windows (x64) and Linux packages.
+Without a target, macOS builds all three packages; Windows and Linux build
+the Windows (x64) and Linux packages.
 
 VERSION is the version players see, such as 0.1-alpha: in the packages'
 names, and the game's log. The OSes get a build number made from the
@@ -21,7 +22,7 @@ date, such as 2026.10.21, as macOS wants three numbers, the first not 0.
 
 Build the game's jar first (`./gradlew fatJar`, which `make release`
 does). The packages go in dist/release/, named like
-Chonkestrel-0.1.0-macos-arm64.dmg.
+FTL-Multiplayer-0.1.0-macos-arm64.dmg.
 
 The Mac app is made with the JDK's jlink (a Java runtime with only the
 modules the game uses) and jpackage, so it has to be made on a Mac. The
@@ -50,15 +51,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "dist" / "release"
 CACHE = OUT / "cache"
-JAR = ROOT / "build" / "libs" / "XFTL-complete.jar"
+JAR = ROOT / "build" / "libs" / "FTL-Multiplayer.jar"
 ICONS = ROOT / "tools" / "release" / "icon"
 # The game's licence, and those of what comes with it (see its README.txt)
 LICENCE = ROOT / "LICENCE.txt"
 LICENCES = ROOT / "tools" / "release" / "licences"
 
-NAME = "Chonkestrel"
+NAME = "FTL-Multiplayer"
 MAIN_CLASS = "xyz.znix.xftl.App"
-MAC_IDENTIFIER = "io.gitlab.chonkestrel"
+MAC_IDENTIFIER = "org.ftlmultiplayer.app"
 
 # The Java modules the game uses: XML for the game's data, the desktop
 # module for images, Unsafe for LWJGL, and a few the libraries use
@@ -107,11 +108,11 @@ def java_version(jdk):
     sys.exit(f"Can't find the Java version in {jdk / 'release'}")
 
 
-def stage_input():
+def stage_input(version):
     """The app's files: the game's jar and the licences."""
     if not JAR.is_file():
         sys.exit(f"Build the game first: {JAR} is missing (./gradlew fatJar)")
-    staging = OUT / "input"
+    staging = OUT / f"input-{NAME}-{version}"
     shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
     shutil.copy2(JAR, staging / JAR.name)
@@ -147,7 +148,7 @@ def package_mac(jdk, version, staging):
         "--main-jar", JAR.name,
         "--main-class", MAIN_CLASS,
         "--runtime-image", runtime,
-        "--icon", ICONS / "chonkestrel.icns",
+        "--icon", ICONS / "ftl-multiplayer.icns",
         "--java-options", " ".join(options),
         "--mac-package-identifier", MAC_IDENTIFIER,
         "--mac-package-name", NAME,
@@ -163,12 +164,16 @@ def package_mac(jdk, version, staging):
 
 def jdk_url(version, os_name, arch):
     """
-    Where to download a Windows or Linux JDK of the version: Temurin's, but
-    Microsoft's build for ARM64 Windows, as there's no Temurin 17 for it.
+    Where to download the cross-platform JDK: Temurin's for Windows x64 and
+    Linux, but the latest Java 17 for Linux because vendor build numbers
+    differ; Microsoft's for ARM64 Windows.
     """
     if os_name == "windows" and arch == "arm64":
         # Microsoft's are named by the version without the build, such as 17.0.18
         return f"https://aka.ms/download-jdk/microsoft-jdk-{version.split('+')[0]}-windows-aarch64.zip"
+    if os_name == "linux":
+        return ("https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+                "?project=jdk")
     release = urllib.parse.quote(f"jdk-{version}")
     return (f"https://api.adoptium.net/v3/binary/version/{release}/{os_name}/{arch}/jdk/hotspot/normal/eclipse"
             "?project=jdk")
@@ -176,8 +181,8 @@ def jdk_url(version, os_name, arch):
 
 def other_jdk(version, os_name, arch):
     """
-    A Windows or Linux JDK of the same version, downloaded once: a zip for
-    Windows, and a .tar.gz for Linux.
+    A Windows or Linux JDK compatible with Java 17, downloaded once: a zip
+    for Windows, and a .tar.gz for Linux.
     """
     jdk_dir = CACHE / f"jdk-{version}-{os_name}-{arch}"
     if (jdk_dir / "jmods").is_dir():
@@ -191,7 +196,7 @@ def other_jdk(version, os_name, arch):
         print(f"Downloading the {os_name} {arch} JDK {version}")
         partial = archive.with_name(archive.name + ".part")
         # Adoptium turns away Python's default user agent
-        request = urllib.request.Request(url, headers={"User-Agent": "chonkestrel-release-packager"})
+        request = urllib.request.Request(url, headers={"User-Agent": "ftl-multiplayer-release-packager"})
         with urllib.request.urlopen(request) as response, open(partial, "wb") as file:
             shutil.copyfileobj(response, file)
         partial.rename(archive)
@@ -236,7 +241,7 @@ def package_windows(jdk, version, staging, arch):
     shutil.rmtree(image.parent, ignore_errors=True)
     shutil.copytree(staging, image / "app")
     jlink(jdk, win_jdk / "jmods", image / "runtime")
-    shutil.copy2(ICONS / "chonkestrel.ico", image / f"{NAME}.ico")
+    shutil.copy2(ICONS / "ftl-multiplayer.ico", image / f"{NAME}.ico")
 
     # The game, and the same with a console window, which shows what it
     # prints, for when it won't start. Each launcher reads the settings
@@ -276,7 +281,7 @@ def package_linux(jdk, version, staging):
     shutil.rmtree(image.parent, ignore_errors=True)
     shutil.copytree(staging, image / "app")
     jlink(jdk, linux_jdk / "jmods", image / "runtime")
-    shutil.copy2(ICONS / "chonkestrel.png", image / f"{NAME}.png")
+    shutil.copy2(ICONS / "ftl-multiplayer.png", image / f"{NAME}.png")
 
     options = [f"-Djpackage.app-version={build_number()}"] + game_options(version)
     options = " ".join(f'"{o}"' for o in options)
@@ -311,11 +316,12 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     version = sys.argv[1]
-    targets = sys.argv[2:] or ["mac", "windows", "linux"]
+    targets = sys.argv[2:] or (["mac", "windows", "linux"] if platform.system() == "Darwin"
+                               else ["windows", "linux"])
 
     jdk = java_home()
     OUT.mkdir(parents=True, exist_ok=True)
-    staging = stage_input()
+    staging = stage_input(version)
 
     made = []
     for target in targets:

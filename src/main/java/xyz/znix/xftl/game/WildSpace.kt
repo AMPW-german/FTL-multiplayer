@@ -2,8 +2,8 @@ package xyz.znix.xftl.game
 
 /**
  * How strange the game's events get, as Fallout: New Vegas' Wild Wasteland:
- * the Chonkestrel mod's wild events are only placed in a sector up to this
- * level (`xftlWild` on a sector's events, see [xyz.znix.xftl.sector.SectorType.EventInfo]).
+ * optional wild events are only placed in a sector up to this level
+ * (`xftlWild` on a sector's events, see [xyz.znix.xftl.sector.SectorType.EventInfo]).
  *
  * It only changes what happens and how it's told, not how much it's worth:
  * a wild event's rewards and risks are the same as a normal one's, so the

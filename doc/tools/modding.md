@@ -1,7 +1,7 @@
 # Modding extensions
 
 XFTL reads vanilla and Slipstream mods as they are, and adds a few XML
-extensions of its own, which the Chonkestrel mod (`mods/chonkestrel`) uses.
+extensions of its own for optional content.
 
 ## Ship blueprints
 
@@ -18,15 +18,15 @@ extensions of its own, which the Chonkestrel mod (`mods/chonkestrel`) uses.
   enemy's size, between 1 and 3.
 - `<opponentShipsAtStart>` sets how many it fights in the first sector,
   growing to `<opponentShips>` by the middle of the game (for ships of
-  size 2 or more, as in the table in [ship-shapes.md](../game/ship-shapes.md), but
+  size 2 or more, as supported by XFTL's extended ship layouts, but
   never fewer).
 - `<xftlDefaultShip/>` makes a ship the one picked by default in the hangar,
   and puts it first in the ship list.
 
 ## Text
 
-The Chonkestrel mod's events and blueprints refer to their text by key, as
-vanilla's do (`<text id="..."/>`), so they can be translated: write new ones
+Events and blueprints can refer to their text by key, as vanilla's do
+(`<text id="..."/>`), so they can be translated: write new ones
 with keys and put their English in the mod's English text files. These legacy
 mod translations are outside the current multiplayer translation checker;
 [translations.md](translations.md) covers XFTL's own strings.
@@ -37,11 +37,9 @@ Sector descriptions can use `xftlMidpoint="true"` (the sector between the
 acts), `xftlAct` (only appear in act 1 or 2), `<xftlFinishEvent>` (the
 exit beacon's event), `xftlNebula` (most beacons are one kind of nebula),
 `xftlWeight` (how likely it is to be picked) and `xftlHybrids` (the pair of
-races whose hybrids it's held by, see [sectors.md](../game/sectors.md)),
-and their events `xftlAct`.
+races whose hybrids it's held by). Events can also use `xftlAct`.
 
-Events can use big hostile ships when there are some. See
-[lore.md](../game/lore.md).
+Events can use large hostile ships when the loaded content provides them.
 A quest with `xftlAhead="true"` (`<quest event="..." xftlAhead="true"/>`)
 goes on the way to the sector's exit, at least three jumps on and as near the
 exit as it can be, or else in the next sector (`Sector.addQuest`). One with

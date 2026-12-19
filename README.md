@@ -7,9 +7,8 @@ multiplayer requires it.
 
 Current release: **v0.1.0** (early access).
 
-The Chonkestrel mod and its extended campaign are not part of the multiplayer
-experience. Co-op uses the stock eight-sector campaign, stock player ships,
-sectors, events, enemies and equipment.
+Co-op uses the stock eight-sector campaign, stock player ships, sectors,
+events, enemies and equipment.
 
 ## Multiplayer
 
@@ -90,9 +89,8 @@ full server contract and checkpoint behaviour.
 - [doc/tools/translations.md](doc/tools/translations.md): where the game's
   text is, and how to translate and check it.
 
-Some documentation in `doc/game` and `doc/tools` describes the original
-single-player Chonkestrel project and its modding tools; where it conflicts
-with the co-op documents, the co-op documents describe this branch.
+The multiplayer-specific guides are listed above. The remaining guides in
+`doc/tools` describe XFTL implementation details.
 
 ## Credits and licence
 

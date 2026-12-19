@@ -363,9 +363,9 @@ class Sector {
 
     /**
      * The sector's start event, re-picked (if it's an event list, as a
-     * mod's might be) until it has no hazard, or at most a plain nebula, if
+     * mods might be) until it has no hazard, or at most a plain nebula, if
      * it can: the start beacon is somewhere calm to arrive in. With the
-     * Chonkestrel mod, every sector has its own, which only describes it.
+     * custom campaigns can give every sector its own descriptive start event.
      * GameMap.calmStart takes any hazard that's left away.
      */
     private fun calmStartEvent(): Event {

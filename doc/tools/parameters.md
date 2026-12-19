@@ -21,8 +21,8 @@ runs. Most have a `Makefile` target too.
   separate game without touching the usual one. The profile, mods and the
   path to `ftl.dat` stay in the usual saves directory.
 - `XFTL_SKIP_MENU=1`: skip the main menu, and continue the saved game, or
-  start a new game with the ship the hangar picks by default (the
-  Chonkestrel, with the mod). The pause and game over menus don't have the
+  start a new game with the ship the hangar picks by default. The pause and
+  game over menus don't have the
   hangar and main menu buttons.
 - `XFTL_SHOW_FPS=1` (or `-Dxftl.show-fps`): show the frames a second in
   the bottom-left corner, in the build label's font, as debug mode does,
@@ -40,7 +40,7 @@ runs. Most have a `Makefile` target too.
   `turkish`, `indian`, `chinese`, `japanese`, `korean`, `starwars`,
   `startrek` or `masseffect`, with 100 male and 100 female names each, or
   `all` for all of them at once (the `Makefile`'s default). The default is
-  the game's own names (plus the Chonkestrel mod's). See [names.md](../game/names.md).
+  the game's own names, with optional names loaded from content packs.
 - `-Dxftl.sectors=N`: change the number of sectors.
 - `XFTL_LANG=<code>` (or `-Dxftl.lang`): play in another language for this
   run, one of `en`, `fr`, `de`, `es`, `it` or `ru`, rather than the one

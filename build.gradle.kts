@@ -138,7 +138,7 @@ val fatJar by tasks.registering(Jar::class) {
         attributes["Main-Class"] = application.mainClass.get()
     }
 
-    archiveBaseName.set("XFTL-complete")
+    archiveBaseName.set("FTL-Multiplayer")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     // Use our sources first, so we can replace Slick classes

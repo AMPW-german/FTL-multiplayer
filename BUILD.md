@@ -1,4 +1,4 @@
-# 🛠️ Building Chonkestrel Multiplayer
+# Building FTL Multiplayer
 
 ## What it needs
 
@@ -54,7 +54,7 @@ make icon
 ```
 
 It renders the default player ship as it looks in the hangar with the game,
-then makes the app's icons from it: `tools/release/icon/chonkestrel.png`,
+then makes the app's icons from it: `tools/release/icon/ftl-multiplayer.png`,
 `.icns` (macOS) and `.ico` (Windows), and the window icon,
 `src/main/resources/assets/img/xftl_icon.png`. Without them the game still
 runs, with the default window icon.
@@ -66,7 +66,8 @@ make release
 ```
 
 It makes the icons first if they're missing, then packages the game for
-players with its own Java: a .dmg for macOS and a .zip for Windows. See
+players with its own Java: a .dmg for macOS, a .zip for Windows and a
+`.tar.gz` archive for Linux. See
 [doc/tools/release.md](doc/tools/release.md).
 
 ## What's left out of git
@@ -74,6 +75,6 @@ players with its own Java: a .dmg for macOS and a .zip for Windows. See
 `.gitignore` leaves out `ftl.dat`, if it's in the repository directory, and
 everything `make icon` and release packaging make:
 
-- `tools/release/chonkestrel-hangar.png` and `tools/release/icon/`;
+- `tools/release/ftl-multiplayer-hangar.png` and `tools/release/icon/`;
 - `src/main/resources/assets/img/xftl_icon.png`;
 - `dist/`.

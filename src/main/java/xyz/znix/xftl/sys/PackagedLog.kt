@@ -10,8 +10,8 @@ import java.time.LocalDateTime
 /**
  * The packaged game has no console, so it copies what it prints (including
  * any crash) into a log file, for players to send with bug reports:
- * `%LOCALAPPDATA%\Chonkestrel\log.txt` on Windows, and
- * `~/Library/Logs/Chonkestrel/log.txt` on macOS. Each run replaces the last
+ * `%LOCALAPPDATA%\FTL-Multiplayer\log.txt` on Windows, and
+ * `~/Library/Logs/FTL-Multiplayer/log.txt` on macOS. Each run replaces the last
  * one's log.
  *
  * The log's somewhere that can be found without the OS-specific code (see
@@ -24,10 +24,10 @@ object PackagedLog {
             val home = System.getProperty("user.home") ?: return null
             return when {
                 os.contains("win") -> (System.getenv("LOCALAPPDATA")?.let { Path.of(it) }
-                    ?: Path.of(home, "AppData", "Local")).resolve("Chonkestrel/log.txt")
+                    ?: Path.of(home, "AppData", "Local")).resolve("FTL-Multiplayer/log.txt")
 
-                os.contains("mac") -> Path.of(home, "Library/Logs/Chonkestrel/log.txt")
-                else -> Path.of(home, ".local/state/Chonkestrel/log.txt")
+                os.contains("mac") -> Path.of(home, "Library/Logs/FTL-Multiplayer/log.txt")
+                else -> Path.of(home, ".local/state/FTL-Multiplayer/log.txt")
             }
         }
 
@@ -52,7 +52,7 @@ object PackagedLog {
         System.setErr(PrintStream(Tee(System.err, log), true))
         val version = System.getProperty("xftl.version") ?: ""
         val build = System.getProperty("jpackage.app-version") ?: ""
-        println("Chonkestrel $version (build $build), started ${LocalDateTime.now()}")
+        println("FTL Multiplayer $version (build $build), started ${LocalDateTime.now()}")
         println("Java ${System.getProperty("java.version")} on ${System.getProperty("os.name")} " +
                 "${System.getProperty("os.version")} (${System.getProperty("os.arch")})")
     }

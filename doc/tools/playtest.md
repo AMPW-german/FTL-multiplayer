@@ -1,7 +1,7 @@
 # The automatic playtest
 
 The automatic playtest plays a game by itself, from a new game with the
-Chonkestrel, faster than real time, and writes a report (where it went,
+default player ship, faster than real time, and writes a report (where it went,
 what it fought and bought, every exception) with screenshots of every
 fight and event:
 
@@ -161,7 +161,7 @@ With `playerTactics`, the battle driver fights as a player would:
   when it jumps) for the boarders to be
   dealt with, the fires to be put out, the breaches mended, the systems
   repaired and the crew healed (at a dangerous one, it jumps on). The
-  medbay is turned on for them (the Chonkestrel starts with it off), taking
+  medbay is turned on for them (the default ship starts with it off), taking
   the power from the weapons if it has to, and the crew's AI sends the hurt
   to it, healing them fully when the ship's calm.
 - It vents the rooms on fire or with boarders in that none of its crew are
@@ -205,7 +205,7 @@ who's still hurt, where, and the medbays' power.
   down, by the third to sixth sector: each fight against two or three ships
   costs about ten points of hull, and the repairs (2-4 scrap a point) and
   upgrades take more scrap than the fights give. Either the playtest needs
-  to fight better, or the Chonkestrel's early game is too hard without
+  to fight better, or the early game is too hard without
   debug mode.
 - **Hazards without the scanners:** until it can afford Long-Range
   Scanners it can't see hazards, and jumps into suns and asteroid fields.

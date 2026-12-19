@@ -41,8 +41,8 @@ class Credits(scene: InGameState) {
             y += after
         }
 
-        add("PROJECT", titleFont, Colour.white, TITLE_SPACING)
-        add("CHONKESTREL", titleFont, Colour.white, SECTION_GAP * 2)
+        add("FTL", titleFont, Colour.white, TITLE_SPACING)
+        add("MULTIPLAYER", titleFont, Colour.white, SECTION_GAP * 2)
         for ((heading, names) in SECTIONS) {
             add(heading.uppercase(), headingFont, Constants.UI_BUTTON_HOVER, HEADING_SPACING)
             for (name in names)

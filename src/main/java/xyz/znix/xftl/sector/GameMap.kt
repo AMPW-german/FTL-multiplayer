@@ -401,9 +401,8 @@ class GameMap private constructor(
         }
 
         // In act 2, the vanilla civilian sectors are rare: the Federation's
-        // space is behind the Rebel lines by then. (The Chonkestrel mod keeps
-        // them to act 1 altogether.) The homeworlds aren't: one that didn't
-        // turn up in act 1 is as likely as any other sector.
+        // space is behind the Rebel lines by then. The homeworlds aren't: one
+        // that didn't turn up in act 1 is as likely as any other sector.
         fun isRare(sectorClass: SectorClass, type: SectorType) =
             act > 1 && sectorClass == SectorClass.CIVILIAN && type.act == null && !type.unique
 

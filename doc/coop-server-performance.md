@@ -12,7 +12,7 @@ Command:
 
 ```sh
 XFTL_DATAFILE="$PWD/ftl.dat" ./gradlew jmhJar --no-daemon
-XFTL_DATAFILE="$PWD/ftl.dat" java -jar build/libs/wormhole-jmh.jar \
+XFTL_DATAFILE="$PWD/ftl.dat" java -jar build/libs/FTL-Multiplayer-jmh.jar \
   -wi 0 -i 1 -r 1s -f 1 -bm sample '.*CoopFleetCombatBenchmark.*'
 ```
 

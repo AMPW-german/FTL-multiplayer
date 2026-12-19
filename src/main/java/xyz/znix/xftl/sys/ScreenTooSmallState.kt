@@ -88,8 +88,8 @@ class ScreenTooSmallState(private val game: MainGame, private val screens: List<
 
     companion object {
         /**
-         * The smallest screen the big ships' interface fits on, such as the
-         * Chonkestrel's with three enemy ships.
+         * The smallest screen the large-ship interface fits on with three
+         * enemy ships.
          */
         const val MIN_WIDTH = 1920
         const val MIN_HEIGHT = 1080

@@ -23,5 +23,5 @@ object SaveTransfer {
     }
 
     /** The exported file's name. */
-    const val FILE_NAME = "chonkestrel-save.xml"
+    const val FILE_NAME = "ftl-multiplayer-save.xml"
 }

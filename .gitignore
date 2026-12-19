@@ -41,6 +41,6 @@ __pycache__/
 /.claude
 
 # The app's icons, made by `make icon` (see BUILD.md)
-/tools/release/chonkestrel-hangar.png
+/tools/release/ftl-multiplayer-hangar.png
 /tools/release/icon/
 /src/main/resources/assets/img/xftl_icon.png
