@@ -169,13 +169,15 @@ class Opponent(val ship: Ship, player: Ship, slot: Int, game: InGameState) {
 
         /**
          * How many enemy ships a headless co-op fleet of [playerHullCount]
-         * surviving hulls fights at once, including the main one: exactly
-         * one per hull, so the retail difficulty alone controls how hard
-         * each of them is.
+         * surviving hulls fights at once, including the main one: the
+         * encounter's usual [encounterShipCount] multiplied by the hulls,
+         * so the retail difficulty alone controls how hard each of them is.
+         * The total is limited by the space for enemy windows on the screen.
          */
         @JvmStatic
-        fun coopEnemyShipCount(playerHullCount: Int): Int {
-            return playerHullCount.coerceIn(1, MAX_ENEMY_SHIPS)
+        fun coopEnemyShipCount(playerHullCount: Int, encounterShipCount: Int): Int {
+            val hulls = playerHullCount.coerceIn(1, MAX_ENEMY_SHIPS)
+            return (encounterShipCount.coerceAtLeast(1) * hulls).coerceAtMost(MAX_ENEMY_SHIPS)
         }
 
         /**

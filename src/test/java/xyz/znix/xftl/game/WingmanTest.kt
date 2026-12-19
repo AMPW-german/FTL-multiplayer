@@ -355,12 +355,12 @@ class WingmanTest {
     }
 
     @Test
-    fun testCoopAloneShipFightsAlone() {
-        // A scripted solo encounter stays solo even in a three-hull fleet
+    fun testCoopAloneShipIsDuplicatedForEveryHull() {
+        // A scripted solo encounter has one of its ship for every fleet hull
         val kit = createCoopKit(2, "TEST_ALONE_FIGHT")
         assertNotNull(kit.state.enemy)
         assertTrue(kit.state.enemy!!.spec!!.alone)
-        assertTrue(kit.state.wingmen.isEmpty())
+        assertEquals(2, kit.state.wingmen.size)
     }
 
     @Test
@@ -373,13 +373,15 @@ class WingmanTest {
 
     @Test
     fun testCoopEnemyShipCount() {
-        assertEquals(1, Opponent.coopEnemyShipCount(0))
-        assertEquals(1, Opponent.coopEnemyShipCount(1))
-        assertEquals(2, Opponent.coopEnemyShipCount(2))
-        assertEquals(3, Opponent.coopEnemyShipCount(3))
+        assertEquals(1, Opponent.coopEnemyShipCount(0, 1))
+        assertEquals(1, Opponent.coopEnemyShipCount(1, 1))
+        assertEquals(2, Opponent.coopEnemyShipCount(2, 1))
+        assertEquals(3, Opponent.coopEnemyShipCount(3, 1))
 
-        // The hull count is capped at the most enemy ships there can be
-        assertEquals(3, Opponent.coopEnemyShipCount(9))
+        // Multi-ship encounters are multiplied too, limited by the screen's space
+        assertEquals(2, Opponent.coopEnemyShipCount(1, 2))
+        assertEquals(3, Opponent.coopEnemyShipCount(2, 2))
+        assertEquals(3, Opponent.coopEnemyShipCount(9, 1))
     }
 
     private fun acceptSurrender(kit: InGameTest) =

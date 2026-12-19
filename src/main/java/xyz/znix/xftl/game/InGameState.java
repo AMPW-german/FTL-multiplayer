@@ -2673,23 +2673,19 @@ public class InGameState extends MainGame.GameState {
         int count = plan != null ? plan.getSize() : Opponent.rampedEnemyShipCount(player.getType(), getEnemy().getType(),
                 sectorInfo.getColumnNumber(), gameMap.getSectorCount(), Random.Default);
 
-        // In a headless co-op fleet the number of enemy ships scales with the
-        // surviving captain-owned hulls in the fleet instead: disconnected
-        // captains' hulls count while they're present, destroyed ones don't.
-        // Ships scripted to fight alone still do, and co-op wingmen are
-        // vanilla-sized, as the fleet's hulls are.
+        // In a headless co-op fleet the encounter's usual number of enemy
+        // ships is multiplied by the surviving captain-owned hulls instead:
+        // disconnected captains' hulls count while they're present, destroyed
+        // ones don't. Co-op wingmen are vanilla-sized, as the fleet's hulls are.
         List<Ship> coopFleet = getHeadlessCoopPlayerShips();
         boolean coopFleetFight = coopFleet.size() > 1;
         if (coopFleetFight) {
-            count = 1;
-            if (!getEnemy().getSpec().getAlone()) {
-                int surviving = 0;
-                for (Ship hull : coopFleet) {
-                    if (!hull.isDead())
-                        surviving++;
-                }
-                count = Opponent.coopEnemyShipCount(surviving);
+            int surviving = 0;
+            for (Ship hull : coopFleet) {
+                if (!hull.isDead())
+                    surviving++;
             }
+            count = Opponent.coopEnemyShipCount(surviving, count);
         }
         // The screenshots and videos want exactly the ships they asked for
         if (debugWingmanSpecs != null) {
