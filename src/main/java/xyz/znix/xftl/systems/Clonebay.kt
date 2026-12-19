@@ -279,8 +279,11 @@ class Clonebay(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         // Kill crew in the opposite order they are cloned in.
         queue.removeAt(queue.size - 1)
-        if (ship.isPlayerShip)
+        if (ship.isPlayerShip) {
             ship.sys.stats.crewLost++
+            if (ship.sys.isCoopMultiplayer)
+                ship.coopCrewLost++
+        }
     }
 
     override fun saveSystem(elem: Element, refs: ObjectRefs) {

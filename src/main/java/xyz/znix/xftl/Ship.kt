@@ -275,6 +275,10 @@ class Ship(
     // How much scrap the player has (see startingScrap for player ships)
     var scrap: Int = startingScrap(sys.difficulty, 1)
 
+    /** Per-hull co-op score inputs: rewards credited to this hull, and its crew lost for good. */
+    var coopScrapCollected: Int = 0
+    var coopCrewLost: Int = 0
+
     // How far through charging the FTL drive, 1=fully charged.
     // These only apply to the player, enemies use a fixed timer.
     var ftlChargeProgress: Float = 0f
@@ -3064,6 +3068,10 @@ class Ship(
         SaveUtil.addAttrFloat(elem, "ftlProgress", ftlChargeProgress)
         SaveUtil.addAttrInt(elem, "reactorPower", purchasedReactorPower)
         SaveUtil.addAttrInt(elem, "health", health)
+        if (sys.isCoopMultiplayer) {
+            SaveUtil.addTagInt(elem, "coopScrapCollected", coopScrapCollected, 0)
+            SaveUtil.addTagInt(elem, "coopCrewLost", coopCrewLost, 0)
+        }
 
         SaveUtil.addTagInt(elem, "escapeHealth", escapeHealth, 0)
         SaveUtil.addTagInt(elem, "surrenderHealth", surrenderHealth, 0)
@@ -3248,6 +3256,8 @@ class Ship(
         ftlChargeProgress = SaveUtil.getAttrFloat(rootElem, "ftlProgress")
         purchasedReactorPower = SaveUtil.getAttrInt(rootElem, "reactorPower")
         health = SaveUtil.getAttrInt(rootElem, "health")
+        coopScrapCollected = SaveUtil.getOptionalTagInt(rootElem, "coopScrapCollected") ?: 0
+        coopCrewLost = SaveUtil.getOptionalTagInt(rootElem, "coopCrewLost") ?: 0
 
         escapeHealth = SaveUtil.getOptionalTagInt(rootElem, "escapeHealth") ?: 0
         surrenderHealth = SaveUtil.getOptionalTagInt(rootElem, "surrenderHealth") ?: 0

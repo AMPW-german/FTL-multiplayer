@@ -7,7 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.znix.xftl.coop.protocol.CampaignBallotKind
 import xyz.znix.xftl.coop.protocol.CampaignEventPresentation
+import xyz.znix.xftl.coop.protocol.CoopGameOutcome
 import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.CoopPlayerScore
 import xyz.znix.xftl.coop.protocol.SnapshotShip
 import xyz.znix.xftl.game.SaveProfile
 
@@ -76,6 +78,12 @@ class CoopClientSessionTest {
             CoopMessage.CampaignBallotState(2, CampaignBallotKind.EVENT, 4, listOf(1), emptyList(), emptyMap(), null, 0),
         )
         session.handleMessage(CoopMessage.CommandResult(8, true, 9, 20, "accepted"))
+        val finished = CoopMessage.GameFinished(
+            CoopGameOutcome.VICTORY,
+            listOf(CoopPlayerScore(1, "captain", 2450, 830, 1)),
+        )
+        session.handleMessage(finished)
+        assertEquals(finished, session.gameFinished)
 
         val restarted = CoopMessage.GameRestarted("game", 5, 30)
         session.handleMessage(restarted)
@@ -85,6 +93,7 @@ class CoopClientSessionTest {
         assertNull(session.pause)
         assertNull(session.event)
         assertNull(session.ballot)
+        assertNull(session.gameFinished)
         assertTrue(session.commandResults.isEmpty())
 
         session.handleMessage(snapshot(encounterId = 4, tick = 99, revision = 99))

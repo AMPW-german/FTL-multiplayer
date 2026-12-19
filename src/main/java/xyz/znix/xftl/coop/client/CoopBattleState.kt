@@ -7,6 +7,7 @@ import xyz.znix.xftl.augments.AugmentBlueprint
 import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.BeamTarget
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
+import xyz.znix.xftl.coop.protocol.CoopGameOutcome
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.coop.protocol.CoopPingSurface
@@ -606,6 +607,7 @@ class CoopBattleState(
     private val alliedViewRotation: Int get() = main.profile.coopFleetRotation
     private var leaveInProgress = false
     private var quitAfterLeave = false
+    private var gameFinishedDismissed = false
     private var lastStoreBeaconKey: String? = null
     private var lastStoreButtonVisible: Boolean? = null
 
@@ -865,6 +867,7 @@ class CoopBattleState(
         acknowledgedHackingTargets.clear()
         commandRevision = null
         upgradeSessionDirty = false
+        gameFinishedDismissed = false
         lastStoreBeaconKey = null
         lastStoreButtonVisible = null
         scene.shipUI.closeMenuWindow()
@@ -1228,9 +1231,69 @@ class CoopBattleState(
                 drawPauseAndReconnectStatus(uiContainer, g)
             }
             drawPings(uiContainer, g)
+            drawGameFinished(uiContainer, g)
             if (status.isNotBlank())
                 font.drawStringCentred(0f, (uiContainer.height - 8).toFloat(), uiContainer.width.toFloat(), status, Colour.white)
         }
+    }
+
+    private fun gameFinishedVisible(): Boolean =
+        !gameFinishedDismissed && session.gameFinished != null
+
+    private fun gameFinishedPanel(container: GameContainer, result: CoopMessage.GameFinished): IntArray {
+        val width = 560
+        val height = 178 + result.scores.size * 25
+        return intArrayOf((container.width - width) / 2, (container.height - height) / 2, width, height)
+    }
+
+    private fun drawGameFinished(container: GameContainer, g: Graphics) {
+        val result = session.gameFinished ?: return
+        if (gameFinishedDismissed)
+            return
+        val (x, y, w, h) = gameFinishedPanel(container, result)
+        scene.windowRenderer.render(x, y, w, h)
+
+        val titleKey = when (result.outcome) {
+            CoopGameOutcome.VICTORY -> "gameover_title_victory"
+            else -> "gameover_title_gameover"
+        }
+        val bodyKey = when (result.outcome) {
+            CoopGameOutcome.VICTORY -> "gameover_win"
+            CoopGameOutcome.HULL_DESTROYED -> "gameover_blowup"
+            CoopGameOutcome.CREW_LOST -> "gameover_crew"
+            CoopGameOutcome.BASE_DESTROYED -> "gameover_fedbase"
+        }
+        font.drawStringCentred(x.toFloat(), y + 34f, w.toFloat(), scene.translator[titleKey], Colour.white)
+        smallFont.wrapString(scene.translator[bodyKey], w - 80).forEachIndexed { index, line ->
+            smallFont.drawStringCentred(x.toFloat(), y + 59f + index * 17, w.toFloat(), line, Colour.lightGray)
+        }
+
+        smallFont.drawString(x + 40f, y + 105f, "CAPTAIN", Colour.lightGray)
+        smallFont.drawStringCentred(x + 260f, y + 105f, 70f, "SCRAP", Colour.lightGray)
+        smallFont.drawStringCentred(x + 335f, y + 105f, 70f, "CREW LOST", Colour.lightGray)
+        smallFont.drawStringLeftAligned(x + w - 40f, y + 105f, "SCORE", Colour.lightGray)
+        result.scores.sortedBy { it.seatId }.forEachIndexed { index, score ->
+            val baseline = y + 130f + index * 25
+            val captain = score.playerName + if (score.seatId == session.seatId) " (YOU)" else ""
+            smallFont.drawString(x + 40f, baseline, captain.take(26), Colour.white)
+            smallFont.drawStringCentred(x + 260f, baseline, 70f, score.scrapCollected.toString(), Colour.white)
+            smallFont.drawStringCentred(x + 335f, baseline, 70f, score.crewLost.toString(), Colour.white)
+            smallFont.drawStringLeftAligned(x + w - 40f, baseline, score.score.toString(), Colour.white)
+        }
+
+        drawButton(g, x + w / 2 - 55, y + h - 42, 110, "CLOSE", true)
+    }
+
+    private fun handleGameFinishedClick(button: Int, x: Int, y: Int, container: GameContainer): Boolean {
+        val result = session.gameFinished ?: return false
+        if (gameFinishedDismissed)
+            return false
+        if (button == Input.MOUSE_LEFT_BUTTON) {
+            val (panelX, panelY, panelW, panelH) = gameFinishedPanel(container, result)
+            if (hit(x, y, panelX + panelW / 2 - 55, panelY + panelH - 42, 110, 28))
+                gameFinishedDismissed = true
+        }
+        return true
     }
 
     private fun pingPosition(container: GameContainer, ping: CoopMessage.PlayerPing): Pair<Float, Float>? {
@@ -1702,6 +1765,9 @@ class CoopBattleState(
     }
 
     override fun mousePressed(button: Int, x: Int, y: Int) {
+        val uiX = uiCoordinate(x)
+        val uiY = uiCoordinate(y)
+        if (handleGameFinishedClick(button, uiX, uiY, interfaceContainer(main.gameContainer))) return
         if (button == Input.MOUSE_MIDDLE_BUTTON) {
             trySendPing(x, y)
             return
@@ -1712,8 +1778,6 @@ class CoopBattleState(
             scene.shipUI.mouseClick(button, x, y, ConstPoint(pos[0], pos[1]))
             return
         }
-        val uiX = uiCoordinate(x)
-        val uiY = uiCoordinate(y)
         if (handleOverlayClick(button, uiX, uiY)) return
         if (handleAlliedPanelClick(uiX, uiY)) return
 
@@ -2278,6 +2342,11 @@ class CoopBattleState(
     }
 
     override fun keyPressed(key: Int, c: Char) {
+        if (gameFinishedVisible()) {
+            if (key == Input.KEY_ESCAPE || key == Input.KEY_ENTER)
+                gameFinishedDismissed = true
+            return
+        }
         if (key == pauseKeyCode()) {
             toggleTacticalPause()
             return

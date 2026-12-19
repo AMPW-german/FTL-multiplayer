@@ -3534,7 +3534,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     }
 
     fun showGameOverScreen(outcome: GameOverWindow.Outcome) {
-        game.markFinished()
+        game.markFinished(outcome)
         game.achievementTracker.gameOver(outcome)
         currentWindow = GameOverWindow(game, outcome, game.recordGame(outcome))
     }

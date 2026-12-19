@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 64
+const val COOP_PROTOCOL_VERSION = 65
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -116,6 +116,21 @@ enum class CoopPingSurface {
     NAVIGATION_MAP,
     SECTOR_MAP,
 }
+
+enum class CoopGameOutcome {
+    VICTORY,
+    HULL_DESTROYED,
+    CREW_LOST,
+    BASE_DESTROYED,
+}
+
+data class CoopPlayerScore(
+    val seatId: Int,
+    val playerName: String,
+    val score: Int,
+    val scrapCollected: Int,
+    val crewLost: Int,
+)
 
 data class LobbySeat(
     val seatId: Int,
@@ -812,6 +827,7 @@ sealed interface CoopMessage {
     data class SessionEnded(val reason: String, val continuationGameId: String) : CoopMessage
     data class SeatDeparted(val seatId: Int, val playerName: String) : CoopMessage
     data class GameRestarted(val gameId: String, val encounterId: Long, val revision: Long) : CoopMessage
+    data class GameFinished(val outcome: CoopGameOutcome, val scores: List<CoopPlayerScore>) : CoopMessage
     data class PauseState(
         val tacticalPaused: Boolean,
         val ownerSeatId: Int?,
@@ -1666,6 +1682,19 @@ object CoopFrameCodec {
                     out.writeString(message.gameId)
                     out.writeLong(message.encounterId)
                     out.writeLong(message.revision)
+                }
+                is CoopMessage.GameFinished -> {
+                    require(message.scores.size <= MAX_SEATS)
+                    out.writeByte(59)
+                    out.writeByte(message.outcome.ordinal)
+                    out.writeByte(message.scores.size)
+                    message.scores.sortedBy { it.seatId }.forEach { score ->
+                        out.writeInt(score.seatId)
+                        out.writeString(score.playerName)
+                        out.writeInt(score.score)
+                        out.writeInt(score.scrapCollected)
+                        out.writeInt(score.crewLost)
+                    }
                 }
                 is CoopMessage.ShipJumpedAway -> {
                     out.writeByte(55)
@@ -2645,6 +2674,25 @@ object CoopFrameCodec {
             52 -> CoopMessage.SessionEnded(input.readString(), input.readString())
             53 -> CoopMessage.SeatDeparted(input.readInt(), input.readString())
             54 -> CoopMessage.GameRestarted(input.readString(), input.readLong(), input.readLong())
+            59 -> {
+                val outcome = CoopGameOutcome.entries.getOrNull(input.readUnsignedByte())
+                    ?: throw IOException("Unknown game outcome")
+                val count = input.readUnsignedByte()
+                if (count > MAX_SEATS)
+                    throw IOException("Too many player scores")
+                CoopMessage.GameFinished(
+                    outcome,
+                    List(count) {
+                        CoopPlayerScore(
+                            input.readInt(),
+                            input.readString(),
+                            input.readInt(),
+                            input.readInt(),
+                            input.readInt(),
+                        )
+                    },
+                )
+            }
             55 -> CoopMessage.ShipJumpedAway(input.readLong(), input.readLong())
             56 -> CoopMessage.PlayerPing(
                 input.readInt().also { if (it !in 1..MAX_SEATS) throw IOException("Invalid ping seat") },

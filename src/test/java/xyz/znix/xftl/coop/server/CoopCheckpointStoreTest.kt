@@ -47,6 +47,10 @@ class CoopCheckpointStoreTest {
                     CoopMessage.FleetGift(1, 0, 2, 1, 0, 0, 0, emptyList(), listOf(donatedCrewId)),
                 ),
             )
+            runtime.shipForSeat(1)!!.coopScrapCollected = 320
+            runtime.shipForSeat(1)!!.coopCrewLost = 1
+            runtime.shipForSeat(2)!!.coopScrapCollected = 210
+            runtime.shipForSeat(2)!!.coopCrewLost = 2
             val path = temporary.root.toPath().resolve("campaign.coop.xml")
             val store = CoopCheckpointStore(path, loaded.gameplayFingerprint)
             val seats = listOf(CheckpointSeat(1, "captain"), CheckpointSeat(2, "guest", pingColourRgb = 0x35C7FF))
@@ -64,6 +68,10 @@ class CoopCheckpointStoreTest {
             assertEquals(runtime.game.player.type.name, restored.game.player.type.name)
             assertEquals(loaded.defaultPlayerShipBlueprintId, restoredRuntime.shipForSeat(2)!!.type.name)
             assertEquals(2, restored.game.opponents.single().coopSeatId)
+            assertEquals(320, restoredRuntime.shipForSeat(1)!!.coopScrapCollected)
+            assertEquals(1, restoredRuntime.shipForSeat(1)!!.coopCrewLost)
+            assertEquals(210, restoredRuntime.shipForSeat(2)!!.coopScrapCollected)
+            assertEquals(2, restoredRuntime.shipForSeat(2)!!.coopCrewLost)
             val restoredGuest = restoredRuntime.shipForSeat(2)!!
             val restoredCrew = restoredGuest.crew.filterIsInstance<LivingCrew>()
                 .first { it.info.name == donatedCrewName }
