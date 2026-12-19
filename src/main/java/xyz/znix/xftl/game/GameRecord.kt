@@ -335,7 +335,7 @@ data class GameRecord(
             GameRecord(
                 score = int("score"),
                 outcome = GameOverWindow.Outcome.valueOf(elem.getAttributeValue("outcome")),
-                difficulty = Difficulty.valueOf(elem.getAttributeValue("difficulty")),
+                difficulty = Difficulty.fromSaveValue(elem.getAttributeValue("difficulty")),
                 shipName = shipName(elem.getAttributeValue("ship") ?: ""),
                 startTime = elem.getAttributeValue("start")?.toLong() ?: 0L,
                 durationSeconds = int("duration"),

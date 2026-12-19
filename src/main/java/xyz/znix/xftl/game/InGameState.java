@@ -436,7 +436,7 @@ public class InGameState extends MainGame.GameState {
             throw new IllegalArgumentException("Cannot load a game with content that doesn't match it's AE state!");
         }
 
-        difficulty = Difficulty.valueOf(root.getAttributeValue("difficulty"));
+        difficulty = Difficulty.fromSaveValue(root.getAttributeValue("difficulty"));
         // Older saves don't have one, and use the one XFTL_NAMES picks
         namePreset = root.getAttributeValue("namePreset");
         // (nor this, and were off)

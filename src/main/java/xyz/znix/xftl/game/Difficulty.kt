@@ -106,4 +106,17 @@ enum class Difficulty(
 
     /** True if this is at least as hard as [other]. */
     fun atLeast(other: Difficulty): Boolean = ordinal >= other.ordinal
+
+    companion object {
+        /**
+         * Read a difficulty written to a save, profile or statistics record.
+         * Saves from before Insane was removed continue as Hard instead.
+         */
+        @JvmStatic
+        fun fromSaveValue(name: String?): Difficulty {
+            if (name == "INSANE")
+                return HARD
+            return valueOf(name ?: throw IllegalArgumentException("Missing difficulty"))
+        }
+    }
 }

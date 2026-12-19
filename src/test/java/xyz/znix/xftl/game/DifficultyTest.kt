@@ -14,6 +14,11 @@ class DifficultyTest {
     }
 
     @Test
+    fun legacyInsaneSavesContinueAsHard() {
+        assertEquals(Difficulty.HARD, Difficulty.fromSaveValue("INSANE"))
+    }
+
+    @Test
     fun theValues() {
         fun <T> row(expected: List<T>, value: (Difficulty) -> T) =
             assertEquals(expected, Difficulty.entries.map(value))
