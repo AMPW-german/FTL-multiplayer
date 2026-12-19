@@ -25,7 +25,7 @@ object ShipScaling {
      * This is one if the ships are the same size. Otherwise it starts at one
      * in the first sector, so the player's starting crew can hold off one
      * ship's boarders, and rises to twice the size ratio by the last sector
-     * (or a sector later on easy, earlier on hard, and two sectors earlier on insane): one to four times
+     * (or a sector later on easy, earlier on hard): one to four times
      * for a ship twice the size of the vanilla ships.
      *
      * [sector] is the vanilla sector number, as used for the difficulty.

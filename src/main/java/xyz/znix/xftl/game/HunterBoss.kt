@@ -202,7 +202,7 @@ class HunterBoss private constructor(val sector: Sector, val game: InGameState) 
             beacon.clearEnvironment()
         }
 
-        sector.startFleetPursuit(realBeacon, game.difficulty)
+        sector.startFleetPursuit(realBeacon)
     }
 
     /**

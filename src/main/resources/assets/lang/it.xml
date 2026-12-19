@@ -88,7 +88,6 @@
     <text name="xftl_ach_best">Partita migliore: \1</text>
     <text name="xftl_ach_locked">Bloccato</text>
     <text name="xftl_ach_out_of_reach">Non più ottenibile in questa partita</text>
-    <text name="xftl_ach_insane">Sbloccato a FOLLE</text>
     <text name="xftl_new_game_names">NOMI EQUIP.</text>
     <!-- Wild Space, in the new game window: how strange the events get (see WildSpace) -->
     <text name="xftl_wild_title">SPAZIO SELVAGGIO</text>
@@ -100,7 +99,6 @@
     <text name="xftl_relation_ally">Alleato</text>
     <!-- After an event hires a mercenary for the next fight (see InGameState.hireMercenary) -->
     <text name="xftl_mercenary_hired">I mercenari si uniranno a te nel prossimo combattimento.</text>
-    <text name="xftl_insane_button">FOLLE</text>
     <text name="xftl_names_default">Predefiniti</text>
     <text name="xftl_names_random">Casuali</text>
     <text name="xftl_names_all">TUTTI</text>

@@ -101,20 +101,16 @@ class AchievementTrackerTest {
     }
 
     @Test
-    fun aWinOnHardOrInsaneUnlocksTheHardOne() {
-        for (difficulty in listOf(Difficulty.HARD, Difficulty.INSANE)) {
-            val (_, tracker, profile) = tracked(difficulty)
-            tracker.gameOver(GameOverWindow.Outcome.WIN)
-            // at the game's difficulty
-            assertEquals(difficulty, profile.getAchievement(hard)?.difficulty)
-            assertEquals(difficulty, profile.getAchievement(win)?.difficulty)
-        }
-
-        // An insane unlock is saved with the profile
-        val (_, tracker, profile) = tracked(Difficulty.INSANE)
+    fun aWinOnHardUnlocksTheHardOne() {
+        val (_, tracker, profile) = tracked(Difficulty.HARD)
         tracker.gameOver(GameOverWindow.Outcome.WIN)
+        // at the game's difficulty
+        assertEquals(Difficulty.HARD, profile.getAchievement(hard)?.difficulty)
+        assertEquals(Difficulty.HARD, profile.getAchievement(win)?.difficulty)
+
+        // The unlock is saved with the profile
         val loaded = SaveProfile.fromDocument(profile.save())
-        assertEquals(Difficulty.INSANE, loaded.getAchievement(hard)?.difficulty)
+        assertEquals(Difficulty.HARD, loaded.getAchievement(hard)?.difficulty)
     }
 
     @Test

@@ -829,9 +829,9 @@ class JumpWindow(
         g.colour = Colour.white
     }
 
-    // How far the fleet advances on the next jump (with its extra step, on insane)
+    // How far the fleet advances on the next jump
     private fun nextFleetAdvance(): Int = sector.getFleetAdvanceFor(
-        game.currentBeacon, game.player.type.shipSize, sector.isFleetExtraStep(game.difficulty)
+        game.currentBeacon, game.player.type.shipSize
     )
 
     private fun drawDangerZone(g: Graphics) {
@@ -877,9 +877,7 @@ class JumpWindow(
      */
     private fun drawFleetForecast(g: Graphics) {
         val shipSize = game.player.type.shipSize
-        val every = game.difficulty.fleetExtraStepEvery
         var modifier = sector.fleetAdvanceModifier
-        var fleetJumps = sector.fleetJumps
         val centre = Point(sector.dangerZoneCentre)
         val radius = Sector.DANGER_ZONE_RADIUS.f
 
@@ -888,11 +886,9 @@ class JumpWindow(
             val advance = if (jump == 1) {
                 nextFleetAdvance()
             } else {
-                val step = sector.getFleetAdvance(false, shipSize, modifier)
-                if (every > 0 && (fleetJumps + 1) % every == 0) step * 2 else step
+                sector.getFleetAdvance(false, shipSize, modifier)
             }
             centre.x += advance
-            fleetJumps++
             modifier -= modifier.sign
 
             if (jump > 1) {

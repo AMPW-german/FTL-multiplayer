@@ -109,7 +109,6 @@ enum class CoopDifficulty {
     EASY,
     NORMAL,
     HARD,
-    INSANE,
 }
 
 enum class CoopPingSurface {

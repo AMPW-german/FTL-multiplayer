@@ -90,7 +90,6 @@
     <text name="xftl_ach_best">Bestes Spiel: \1</text>
     <text name="xftl_ach_locked">Gesperrt</text>
     <text name="xftl_ach_out_of_reach">In diesem Spiel nicht mehr zu erreichen</text>
-    <text name="xftl_ach_insane">Freigeschaltet auf WAHNSINN</text>
     <text name="xftl_new_game_names">CREW-NAMEN</text>
     <!-- Wild Space, in the new game window: how strange the events get (see WildSpace) -->
     <text name="xftl_wild_title">WILDES ALL</text>
@@ -102,7 +101,6 @@
     <text name="xftl_relation_ally">Verbündet</text>
     <!-- After an event hires a mercenary for the next fight (see InGameState.hireMercenary) -->
     <text name="xftl_mercenary_hired">Die Söldner kämpfen in deinem nächsten Gefecht an deiner Seite.</text>
-    <text name="xftl_insane_button">WAHNSINN</text>
     <text name="xftl_names_default">Standard</text>
     <text name="xftl_names_random">Zufällig</text>
     <text name="xftl_names_all">ALLE</text>

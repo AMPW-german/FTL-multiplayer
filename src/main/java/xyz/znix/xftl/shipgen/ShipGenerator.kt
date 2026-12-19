@@ -36,7 +36,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
         sys: InGameState, spec: EnemyShipSpec, sector: Int, difficulty: Difficulty, seed: Int? = null,
         shape: ShipShape = ShipShape.NORMAL
     ): Ship {
-        // Shift everything back a sector on easy, and on a sector on insane.
+        // Shift everything back a sector on easy.
         // This is thus -1 for the first sector on easy.
         val effectiveSector = sector + difficulty.sectorOffset
 
@@ -162,7 +162,7 @@ class ShipGenerator(val df: Datafile, val bp: BlueprintManager) {
             SystemCategory.GENERAL -> generalPower -= power
         }
 
-        // More on hard, and more again on insane
+        // More on hard
         generalPower += difficulty.extraGeneralPower
 
         // Place the optional systems

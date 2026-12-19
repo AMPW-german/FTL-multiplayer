@@ -430,7 +430,7 @@ class SaveProfile private constructor() {
             val difficultyName = elem.getAttributeValue("diff")
 
             unlockedAchievements[id] = AchievementUnlockInfo(
-                Difficulty.valueOf(difficultyName)
+                Difficulty.fromSaveValue(difficultyName)
             )
         }
 
@@ -446,7 +446,7 @@ class SaveProfile private constructor() {
             val difficultyName = elem.getAttributeValue("diff")
 
             unlockedShips[id] = AchievementUnlockInfo(
-                Difficulty.valueOf(difficultyName)
+                Difficulty.fromSaveValue(difficultyName)
             )
         }
 

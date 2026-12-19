@@ -321,20 +321,20 @@ class WingmanTest {
     }
 
     @Test
-    fun testCoopSector1CrewedFightHasOneFewerEnemyThanHulls() {
-        // Two fleet hulls fight exactly one enemy in sector 1
+    fun testCoopCrewedFightHasOneEnemyPerHull() {
+        // Two fleet hulls fight exactly two enemies, including the main one
         val two = createCoopKit(1, "TEST_CREWED_FIGHT")
         assertNotNull(two.state.enemy)
-        assertTrue(two.state.wingmen.isEmpty())
+        assertEquals(1, two.state.wingmen.size)
 
-        // Three hulls fight exactly two
+        // Three hulls fight exactly three
         val three = createCoopKit(2, "TEST_CREWED_FIGHT")
         assertNotNull(three.state.enemy)
-        assertEquals(1, three.state.wingmen.size)
+        assertEquals(2, three.state.wingmen.size)
 
         // Updating the game doesn't add any more
         three.state.updateGameState(0.01f)
-        assertEquals(1, three.state.wingmen.size)
+        assertEquals(2, three.state.wingmen.size)
     }
 
     @Test
@@ -348,48 +348,40 @@ class WingmanTest {
         val destroyed = kit.state.addHeadlessCoopAlly(3, "PLAYER_SHIP_COOP_SEAT")
         destroyed.health = 0
 
-        // Only two hulls survive, so the sector 1 crewed fight has one enemy
+        // Only two hulls survive, so they fight two enemies
         kit.state.loadEventShip(kit.state.eventManager["TEST_CREWED_FIGHT"].resolve())
         assertNotNull(kit.state.enemy)
-        assertTrue(kit.state.wingmen.isEmpty())
+        assertEquals(1, kit.state.wingmen.size)
     }
 
     @Test
-    fun testCoopAloneShipFightsAlone() {
-        // A scripted solo encounter stays solo even in a three-hull fleet
+    fun testCoopAloneShipIsDuplicatedForEveryHull() {
+        // A scripted solo encounter has one of its ship for every fleet hull
         val kit = createCoopKit(2, "TEST_ALONE_FIGHT")
         assertNotNull(kit.state.enemy)
         assertTrue(kit.state.enemy!!.spec!!.alone)
-        assertTrue(kit.state.wingmen.isEmpty())
+        assertEquals(2, kit.state.wingmen.size)
     }
 
     @Test
-    fun testCoopAutomatedSector1FightIsInBounds() {
-        // The exact count is random, but it rolls from the post-sector-1
-        // range rather than the crewed reduction (which would be exactly two)
+    fun testCoopAutomatedFightHasOneEnemyPerHull() {
         val kit = createCoopKit(2, "TEST_FIGHT")
         assertNotNull(kit.state.enemy)
         assertTrue(kit.state.enemy!!.isAutoScout)
-        assertTrue(kit.state.wingmen.size in 0..2)
+        assertEquals(2, kit.state.wingmen.size)
     }
 
     @Test
     fun testCoopEnemyShipCount() {
-        // Sector 1 crewed fights are deterministic: one fewer than the hulls
-        assertEquals(1, Opponent.coopEnemyShipCount(1, 1, automated = false, Random(0)))
-        assertEquals(1, Opponent.coopEnemyShipCount(2, 1, automated = false, Random(0)))
-        assertEquals(2, Opponent.coopEnemyShipCount(3, 1, automated = false, Random(0)))
-        // The hull count is capped at the most enemy ships there can be
-        assertEquals(2, Opponent.coopEnemyShipCount(9, 1, automated = false, Random(0)))
+        assertEquals(1, Opponent.coopEnemyShipCount(0, 1))
+        assertEquals(1, Opponent.coopEnemyShipCount(1, 1))
+        assertEquals(2, Opponent.coopEnemyShipCount(2, 1))
+        assertEquals(3, Opponent.coopEnemyShipCount(3, 1))
 
-        // Automated ships skip the sector 1 reduction, and sector 2 rolls
-        // the full range either way: fixed seeds hit both ends of it
-        val autoSector1 = (0 until 200).map { Opponent.coopEnemyShipCount(3, 1, automated = true, Random(it)) }.toSet()
-        assertEquals(setOf(1, 2, 3), autoSector1)
-        val crewedSector2 = (0 until 200).map { Opponent.coopEnemyShipCount(3, 2, automated = false, Random(it)) }.toSet()
-        assertEquals(setOf(1, 2, 3), crewedSector2)
-        val cappedSector2 = (0 until 200).map { Opponent.coopEnemyShipCount(9, 5, automated = false, Random(it)) }.toSet()
-        assertEquals(setOf(1, 2, 3), cappedSector2)
+        // Multi-ship encounters are multiplied too, limited by the screen's space
+        assertEquals(2, Opponent.coopEnemyShipCount(1, 2))
+        assertEquals(3, Opponent.coopEnemyShipCount(2, 2))
+        assertEquals(3, Opponent.coopEnemyShipCount(9, 1))
     }
 
     private fun acceptSurrender(kit: InGameTest) =

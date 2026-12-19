@@ -2842,7 +2842,8 @@ class HeadlessGameContentTest {
             guestShip.fuelCount = 0
             val originalBeacon = game.currentBeacon
             val sector = originalBeacon.sector
-            val fleetJumpsBefore = sector.fleetJumps
+            val fleetXBefore = sector.dangerZoneCentre.x
+            val fleetAdvance = sector.getFleetAdvanceFor(originalBeacon, game.player.type.shipSize)
             val fuelBefore = ships.map { it.fuelCount }
 
             val choices = runtime.campaignChoices()
@@ -2851,7 +2852,10 @@ class HeadlessGameContentTest {
             assertTrue(runtime.commitCampaignChoice(waitChoice.choiceId))
 
             assertSame(originalBeacon, game.currentBeacon)
-            assertEquals(fleetJumpsBefore + 1, sector.fleetJumps)
+            assertEquals(
+                fleetXBefore + fleetAdvance,
+                sector.dangerZoneCentre.x,
+            )
             assertEquals(fuelBefore, ships.map { it.fuelCount })
             assertEquals(List(ships.size) { 0f }, ships.map { it.ftlChargeProgress })
             assertNotNull(runtime.headlessEventState())

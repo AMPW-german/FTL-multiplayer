@@ -436,7 +436,7 @@ public class InGameState extends MainGame.GameState {
             throw new IllegalArgumentException("Cannot load a game with content that doesn't match it's AE state!");
         }
 
-        difficulty = Difficulty.valueOf(root.getAttributeValue("difficulty"));
+        difficulty = Difficulty.fromSaveValue(root.getAttributeValue("difficulty"));
         // Older saves don't have one, and use the one XFTL_NAMES picks
         namePreset = root.getAttributeValue("namePreset");
         // (nor this, and were off)
@@ -2673,24 +2673,19 @@ public class InGameState extends MainGame.GameState {
         int count = plan != null ? plan.getSize() : Opponent.rampedEnemyShipCount(player.getType(), getEnemy().getType(),
                 sectorInfo.getColumnNumber(), gameMap.getSectorCount(), Random.Default);
 
-        // In a headless co-op fleet the number of enemy ships scales with the
-        // surviving captain-owned hulls in the fleet instead: disconnected
-        // captains' hulls count while they're present, destroyed ones don't.
-        // Ships scripted to fight alone still do, and co-op wingmen are
-        // vanilla-sized, as the fleet's hulls are.
+        // In a headless co-op fleet the encounter's usual number of enemy
+        // ships is multiplied by the surviving captain-owned hulls instead:
+        // disconnected captains' hulls count while they're present, destroyed
+        // ones don't. Co-op wingmen are vanilla-sized, as the fleet's hulls are.
         List<Ship> coopFleet = getHeadlessCoopPlayerShips();
         boolean coopFleetFight = coopFleet.size() > 1;
         if (coopFleetFight) {
-            count = 1;
-            if (!getEnemy().getSpec().getAlone()) {
-                int surviving = 0;
-                for (Ship hull : coopFleet) {
-                    if (!hull.isDead())
-                        surviving++;
-                }
-                int nominalSector = gameMap.nominalSectorNumber(sectorInfo.getColumnNumber());
-                count = Opponent.coopEnemyShipCount(surviving, nominalSector, getEnemy().isAutoScout(), Random.Default);
+            int surviving = 0;
+            for (Ship hull : coopFleet) {
+                if (!hull.isDead())
+                    surviving++;
             }
+            count = Opponent.coopEnemyShipCount(surviving, count);
         }
         // The screenshots and videos want exactly the ships they asked for
         if (debugWingmanSpecs != null) {
@@ -4528,11 +4523,6 @@ public class InGameState extends MainGame.GameState {
     public void advanceFleet() {
         Sector sector = currentBeacon.getSector();
 
-        // Whether the fleet takes an extra step this jump (on insane, see
-        // Difficulty.fleetExtraStepEvery), then count this jump
-        boolean extraStep = sector.isFleetExtraStep(difficulty);
-        sector.setFleetJumps(sector.getFleetJumps() + 1);
-
         // The last stand works differently, capturing two beacons per jump.
         if (sector.isLastStand()) {
             advanceFleetLastStand();
@@ -4558,8 +4548,7 @@ public class InGameState extends MainGame.GameState {
 
         Point dangerZone = sector.getDangerZoneCentre();
 
-        // (with the extra step, if it's due)
-        int advance = sector.getFleetAdvanceFor(currentBeacon, player.getType().getShipSize(), extraStep);
+        int advance = sector.getFleetAdvanceFor(currentBeacon, player.getType().getShipSize());
 
         dangerZone.setX(dangerZone.getX() + advance);
 
@@ -4648,17 +4637,11 @@ public class InGameState extends MainGame.GameState {
     public void initialiseLastStandFleetTargets(Sector sector) {
         if (!sector.isLastStand())
             return;
-        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector, true));
+        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector));
     }
 
-    private int lastStandFleetTargetCount(Sector sector, boolean firstJump) {
-        // On insane, the fleet takes one more on the first jump, as it starts
-        // a jump closer, and one more on each extra step (see Difficulty).
+    private int lastStandFleetTargetCount(Sector sector) {
         int taken = LAST_STAND_BEACONS_TAKEN;
-        if (firstJump)
-            taken += difficulty.getFleetHeadStartJumps();
-        if (sector.isFleetExtraStep(difficulty))
-            taken++;
 
         int modifier = sector.getFleetAdvanceModifier();
         if (modifier < 0)
@@ -4697,9 +4680,8 @@ public class InGameState extends MainGame.GameState {
             boss.advanceFleet();
         }
 
-        // Mark the beacons that will fall next time. fleetJumps has already
-        // counted this jump, so isFleetExtraStep describes the next one.
-        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector, false));
+        // Mark the beacons that will fall next time.
+        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector));
 
         // The modifier is a counter of how long we apply no or double pursuit,
         // so we have to bring it back towards zero.

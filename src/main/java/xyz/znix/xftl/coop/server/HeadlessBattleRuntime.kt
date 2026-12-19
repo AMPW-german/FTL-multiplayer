@@ -1310,7 +1310,7 @@ class HeadlessBattleRuntime(
             index to choiceId
         }.toMap()
         val hasFleet = !sector.isLastStand && sector.hasFleet
-        val nextAdvance = sector.getFleetAdvanceFor(current, game.player.type.shipSize, sector.isFleetExtraStep(game.difficulty))
+        val nextAdvance = sector.getFleetAdvanceFor(current, game.player.type.shipSize)
         val currentFleetZoneX = if (hasFleet) {
             sector.dangerZoneCentre.x + Sector.DANGER_ZONE_RADIUS
         } else null
@@ -1319,13 +1319,9 @@ class HeadlessBattleRuntime(
         if (hasFleet) {
             var centreX = sector.dangerZoneCentre.x + nextAdvance
             var modifier = sector.fleetAdvanceModifier
-            var fleetJumps = sector.fleetJumps
             var remaining = 59
             while (remaining-- > 0) {
-                val step = sector.getFleetAdvance(false, game.player.type.shipSize, modifier)
-                val every = game.difficulty.fleetExtraStepEvery
-                centreX += if (every > 0 && (fleetJumps + 1) % every == 0) step * 2 else step
-                fleetJumps++
+                centreX += sector.getFleetAdvance(false, game.player.type.shipSize, modifier)
                 modifier -= modifier.sign
                 futureFleetCenters += centreX
                 val centre = xyz.znix.xftl.math.Point(centreX, sector.dangerZoneCentre.y)
