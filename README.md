@@ -5,6 +5,8 @@ built on XFTL and running on the game's original `ftl.dat`. This branch aims
 to stay as close as possible to retail FTL, changing the rules only where
 multiplayer requires it.
 
+Current release: **v0.1.0** (early access).
+
 The Chonkestrel mod and its extended campaign are not part of the multiplayer
 experience. Co-op uses the stock eight-sector campaign, stock player ships,
 sectors, events, enemies and equipment.

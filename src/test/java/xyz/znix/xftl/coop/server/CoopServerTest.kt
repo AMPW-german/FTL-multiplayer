@@ -772,7 +772,7 @@ class CoopServerTest {
             assertEquals(targetResult.revision + 1, moveResult.revision)
             assertEquals(2, handled.get())
 
-            val queued = CoopMessage.Command(3, 1, 9, moveResult.revision, CoopCommandKind.SET_DOOR_OPEN, 1)
+            val queued = CoopMessage.Command(3, 1, 9, moveResult.revision, CoopCommandKind.ACTIVATE_CLOAKING, 1)
             host.send(queued)
             assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
             assertEquals(2, handled.get())
@@ -784,13 +784,13 @@ class CoopServerTest {
             host.send(
                 CoopMessage.Command(
                     5, 1, 9, moveResult.revision, CoopCommandKind.CANCEL_ORDER,
-                    CoopCommandKind.SET_DOOR_OPEN.ordinal.toLong(),
+                    CoopCommandKind.ACTIVATE_CLOAKING.ordinal.toLong(),
                 )
             )
             assertEquals("CANCELLED", host.receive<CoopMessage.CommandResult>().reason)
             assertEquals("CANCELLED", host.receive<CoopMessage.CommandResult>().reason)
 
-            val drainQueued = CoopMessage.Command(6, 1, 9, moveResult.revision, CoopCommandKind.SET_DOOR_OPEN, 1)
+            val drainQueued = CoopMessage.Command(6, 1, 9, moveResult.revision, CoopCommandKind.ACTIVATE_CLOAKING, 1)
             host.send(drainQueued)
             assertEquals("QUEUED_PAUSED", host.receive<CoopMessage.CommandResult>().reason)
             host.send(CoopMessage.Command(7, 1, 7, moveResult.revision, CoopCommandKind.SET_SYSTEM_POWER, 2))
