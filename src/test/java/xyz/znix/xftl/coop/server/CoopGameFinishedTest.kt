@@ -8,6 +8,7 @@ import xyz.znix.xftl.coop.protocol.CoopFrameCodec
 import xyz.znix.xftl.coop.protocol.CoopGameOutcome
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.game.GameOverWindow
+import xyz.znix.xftl.game.InGameState
 import xyz.znix.xftl.testkit.InGameTest
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -16,6 +17,25 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 
 class CoopGameFinishedTest {
+    @Test
+    fun perHullScoreInputsSurviveSaveGameState() {
+        val kit = InGameTest(extraBlueprints = listOf(TEST_SHIP_BLUEPRINT), playerShip = TEST_SHIP)
+        val ally = kit.state.addHeadlessCoopAlly(2, TEST_SHIP)
+        HeadlessBattleRuntime(kit.state, seatShips = mapOf(1 to kit.player, 2 to ally))
+        kit.player.coopScrapCollected = 300
+        kit.player.coopCrewLost = 1
+        ally.coopScrapCollected = 150
+        ally.coopCrewLost = 2
+
+        val loaded = InGameState(null, kit.state.content, kit.state.saveGameState())
+
+        assertEquals(300, loaded.player.coopScrapCollected)
+        assertEquals(1, loaded.player.coopCrewLost)
+        val loadedAlly = loaded.opponents.single { it.coopSeatId == 2 }.ship
+        assertEquals(150, loadedAlly.coopScrapCollected)
+        assertEquals(2, loadedAlly.coopCrewLost)
+    }
+
     @Test
     fun serverBroadcastsFinishedScoresAndReplaysThemToReconnectingCaptains() {
         val factory = object : CoopRuntimeFactory {
