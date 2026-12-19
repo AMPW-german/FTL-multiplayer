@@ -688,7 +688,7 @@ class GameMap private constructor(
      * The sector in [columnNumber], numbered from 1 as in a sixteen-sector
      * game (see [nominalSectorNumber]), as the difficulty plays it, for how
      * hard the first sectors are: a sector earlier on easy, a sector later
-     * on hard, and two sectors later on insane ([Difficulty.mapSectorOffset]).
+     * on hard ([Difficulty.mapSectorOffset]).
      */
     fun effectiveSectorNumber(columnNumber: Int, difficulty: Difficulty): Int {
         return nominalSectorNumber(columnNumber) + difficulty.mapSectorOffset

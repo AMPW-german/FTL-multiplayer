@@ -89,7 +89,6 @@
     <text name="xftl_ach_best">Meilleure partie : \1</text>
     <text name="xftl_ach_locked">Bloqué</text>
     <text name="xftl_ach_out_of_reach">Impossible à obtenir dans cette partie</text>
-    <text name="xftl_ach_insane">Débloqué en mode DÉMENT</text>
     <text name="xftl_new_game_names">NOMS</text>
     <!-- Wild Space, in the new game window: how strange the events get (see WildSpace) -->
     <text name="xftl_wild_title">ESPACE SAUVAGE</text>
@@ -101,7 +100,6 @@
     <text name="xftl_relation_ally">Allié</text>
     <!-- After an event hires a mercenary for the next fight (see InGameState.hireMercenary) -->
     <text name="xftl_mercenary_hired">Les mercenaires vous rejoindront lors de votre prochain combat.</text>
-    <text name="xftl_insane_button">DÉMENT</text>
     <text name="xftl_names_default">Par défaut</text>
     <text name="xftl_names_random">Aléatoire</text>
     <text name="xftl_names_all">TOUS</text>

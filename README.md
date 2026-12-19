@@ -15,7 +15,8 @@ sectors, events, enemies and equipment.
 - The fleet shares one sector map, beacon, timeline and encounter. Captains
   vote on jumps, event choices and retreats.
 - Combat scales up to one simultaneous enemy per surviving player ship, with
-  every allied hull visible and directly inspectable.
+  every allied hull visible and directly inspectable. On Normal that scaling
+  fills the enemy fleet by sector 3; on Hard, by sector 2.
 - Crew can assist allied ships, including through teleporters, without
   changing ownership. Resources, equipment and crew can be gifted at safe
   beacons.

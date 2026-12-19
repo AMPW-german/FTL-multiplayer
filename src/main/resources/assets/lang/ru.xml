@@ -96,7 +96,6 @@
     <text name="xftl_ach_best">Лучшая игра: \1</text>
     <text name="xftl_ach_locked">Закрыто</text>
     <text name="xftl_ach_out_of_reach">В этой игре уже не открыть</text>
-    <text name="xftl_ach_insane">Уровень сложности «БЕЗУМИЕ»</text>
 
     <!-- New game -->
     <text name="xftl_new_game_names">ИМЕНА ЭКИПАЖА</text>
@@ -110,7 +109,6 @@
     <text name="xftl_relation_ally">Союзник</text>
     <!-- After an event hires a mercenary for the next fight (see InGameState.hireMercenary) -->
     <text name="xftl_mercenary_hired">Наемники присоединятся к вам в следующем бою.</text>
-    <text name="xftl_insane_button">БЕЗУМИЕ</text>
     <text name="xftl_names_default">Стандартные</text>
     <text name="xftl_names_random">Случайные</text>
     <text name="xftl_names_all">ВСЕ</text>

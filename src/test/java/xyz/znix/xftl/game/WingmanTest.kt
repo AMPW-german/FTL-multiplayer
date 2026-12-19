@@ -375,21 +375,36 @@ class WingmanTest {
 
     @Test
     fun testCoopEnemyShipCount() {
-        // Sector 1 crewed fights are deterministic: one fewer than the hulls
-        assertEquals(1, Opponent.coopEnemyShipCount(1, 1, automated = false, Random(0)))
-        assertEquals(1, Opponent.coopEnemyShipCount(2, 1, automated = false, Random(0)))
-        assertEquals(2, Opponent.coopEnemyShipCount(3, 1, automated = false, Random(0)))
-        // The hull count is capped at the most enemy ships there can be
-        assertEquals(2, Opponent.coopEnemyShipCount(9, 1, automated = false, Random(0)))
+        fun count(hulls: Int, sector: Int, difficulty: Difficulty, automated: Boolean = false, seed: Int = 0) =
+            Opponent.coopEnemyShipCount(hulls, sector, automated, Random(seed), difficulty)
 
-        // Automated ships skip the sector 1 reduction, and sector 2 rolls
-        // the full range either way: fixed seeds hit both ends of it
-        val autoSector1 = (0 until 200).map { Opponent.coopEnemyShipCount(3, 1, automated = true, Random(it)) }.toSet()
+        // Sector 1 crewed fights are deterministic: one fewer than the hulls
+        for (difficulty in Difficulty.entries) {
+            assertEquals(1, count(1, 1, difficulty))
+            assertEquals(1, count(2, 1, difficulty))
+            assertEquals(2, count(3, 1, difficulty))
+        }
+        // The hull count is capped at the most enemy ships there can be
+        assertEquals(2, count(9, 1, Difficulty.NORMAL))
+
+        // Automated ships skip the sector 1 reduction
+        val autoSector1 = (0 until 200).map { count(3, 1, Difficulty.NORMAL, automated = true, seed = it) }.toSet()
         assertEquals(setOf(1, 2, 3), autoSector1)
-        val crewedSector2 = (0 until 200).map { Opponent.coopEnemyShipCount(3, 2, automated = false, Random(it)) }.toSet()
-        assertEquals(setOf(1, 2, 3), crewedSector2)
-        val cappedSector2 = (0 until 200).map { Opponent.coopEnemyShipCount(9, 5, automated = false, Random(it)) }.toSet()
+
+        // Easy keeps the full random range after sector 1
+        val easySector2 = (0 until 200).map { count(3, 2, Difficulty.EASY, seed = it) }.toSet()
+        assertEquals(setOf(1, 2, 3), easySector2)
+        val cappedSector2 = (0 until 200).map { count(9, 5, Difficulty.EASY, seed = it) }.toSet()
         assertEquals(setOf(1, 2, 3), cappedSector2)
+
+        // Normal closes the range in sector 2 and always fills it from sector 3
+        val normalSector2 = (0 until 200).map { count(3, 2, Difficulty.NORMAL, seed = it) }.toSet()
+        assertEquals(setOf(2, 3), normalSector2)
+        assertEquals(3, count(3, 3, Difficulty.NORMAL))
+
+        // Hard always fills it from sector 2
+        assertEquals(3, count(3, 2, Difficulty.HARD))
+        assertEquals(2, count(2, 2, Difficulty.HARD))
     }
 
     private fun acceptSurrender(kit: InGameTest) =

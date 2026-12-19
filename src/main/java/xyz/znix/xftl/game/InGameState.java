@@ -2689,7 +2689,7 @@ public class InGameState extends MainGame.GameState {
                         surviving++;
                 }
                 int nominalSector = gameMap.nominalSectorNumber(sectorInfo.getColumnNumber());
-                count = Opponent.coopEnemyShipCount(surviving, nominalSector, getEnemy().isAutoScout(), Random.Default);
+                count = Opponent.coopEnemyShipCount(surviving, nominalSector, getEnemy().isAutoScout(), Random.Default, difficulty);
             }
         }
         // The screenshots and videos want exactly the ships they asked for
@@ -4528,11 +4528,6 @@ public class InGameState extends MainGame.GameState {
     public void advanceFleet() {
         Sector sector = currentBeacon.getSector();
 
-        // Whether the fleet takes an extra step this jump (on insane, see
-        // Difficulty.fleetExtraStepEvery), then count this jump
-        boolean extraStep = sector.isFleetExtraStep(difficulty);
-        sector.setFleetJumps(sector.getFleetJumps() + 1);
-
         // The last stand works differently, capturing two beacons per jump.
         if (sector.isLastStand()) {
             advanceFleetLastStand();
@@ -4558,8 +4553,7 @@ public class InGameState extends MainGame.GameState {
 
         Point dangerZone = sector.getDangerZoneCentre();
 
-        // (with the extra step, if it's due)
-        int advance = sector.getFleetAdvanceFor(currentBeacon, player.getType().getShipSize(), extraStep);
+        int advance = sector.getFleetAdvanceFor(currentBeacon, player.getType().getShipSize());
 
         dangerZone.setX(dangerZone.getX() + advance);
 
@@ -4648,17 +4642,11 @@ public class InGameState extends MainGame.GameState {
     public void initialiseLastStandFleetTargets(Sector sector) {
         if (!sector.isLastStand())
             return;
-        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector, true));
+        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector));
     }
 
-    private int lastStandFleetTargetCount(Sector sector, boolean firstJump) {
-        // On insane, the fleet takes one more on the first jump, as it starts
-        // a jump closer, and one more on each extra step (see Difficulty).
+    private int lastStandFleetTargetCount(Sector sector) {
         int taken = LAST_STAND_BEACONS_TAKEN;
-        if (firstJump)
-            taken += difficulty.getFleetHeadStartJumps();
-        if (sector.isFleetExtraStep(difficulty))
-            taken++;
 
         int modifier = sector.getFleetAdvanceModifier();
         if (modifier < 0)
@@ -4697,9 +4685,8 @@ public class InGameState extends MainGame.GameState {
             boss.advanceFleet();
         }
 
-        // Mark the beacons that will fall next time. fleetJumps has already
-        // counted this jump, so isFleetExtraStep describes the next one.
-        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector, false));
+        // Mark the beacons that will fall next time.
+        chooseLastStandFleetTargets(sector, lastStandFleetTargetCount(sector));
 
         // The modifier is a counter of how long we apply no or double pursuit,
         // so we have to bring it back towards zero.

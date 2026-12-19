@@ -658,7 +658,6 @@ class ExtinguishFireTask(ai: FriendlyCrewAI, room: Room) : AITask(ai, room) {
 
 class ManningTask(ai: FriendlyCrewAI, room: Room) : AITask(ai, room) {
     override fun priorityWithoutDanger(crew: AbstractCrew): Int {
-        // (insane does as hard does)
         val isHard = room.ship.sys.difficulty.atLeast(Difficulty.HARD)
 
         // See the original XFTL's doc/crew-ai

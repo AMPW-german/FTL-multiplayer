@@ -172,7 +172,7 @@ data class GameRecord(
          * The score for a game: 1 for each scrap collected, 10 for each beacon
          * explored, 20 for each ship defeated and 50 for each sector reached,
          * less 10 for each crewmember lost, then times the difficulty's
-         * multiplier (half on easy, half again on hard, double on insane), and
+         * multiplier (half on easy, half again on hard), and
          * doubled for a win.
          */
         @JvmStatic

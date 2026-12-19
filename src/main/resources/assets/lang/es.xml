@@ -89,7 +89,6 @@
     <text name="xftl_ach_best">Mejor partida: \1</text>
     <text name="xftl_ach_locked">Bloqueado</text>
     <text name="xftl_ach_out_of_reach">Ya no se puede conseguir en esta partida</text>
-    <text name="xftl_ach_insane">Desbloqueado en LOCURA</text>
     <text name="xftl_new_game_names">NOMBRES</text>
     <!-- Wild Space, in the new game window: how strange the events get (see WildSpace) -->
     <text name="xftl_wild_title">ESPACIO SALVAJE</text>
@@ -101,7 +100,6 @@
     <text name="xftl_relation_ally">Aliado</text>
     <!-- After an event hires a mercenary for the next fight (see InGameState.hireMercenary) -->
     <text name="xftl_mercenary_hired">Los mercenarios se unirán a ti en tu próximo combate.</text>
-    <text name="xftl_insane_button">LOCURA</text>
     <text name="xftl_names_default">Predet.</text>
     <text name="xftl_names_random">Al azar</text>
     <text name="xftl_names_all">TODOS</text>

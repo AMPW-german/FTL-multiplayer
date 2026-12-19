@@ -339,7 +339,6 @@ class AchievementTracker(private val game: InGameState) {
     fun gameOver(outcome: GameOverWindow.Outcome) {
         if (outcome == GameOverWindow.Outcome.WIN) {
             event(Kind.WIN)
-            // (a win on insane, harder still, counts too)
             if (game.difficulty.atLeast(Difficulty.HARD))
                 event(Kind.WIN_HARD)
             event(Kind.CREW_AT_WIN, livingCrew())

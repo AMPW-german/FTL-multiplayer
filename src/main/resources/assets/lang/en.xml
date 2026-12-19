@@ -102,7 +102,6 @@
     <text name="xftl_ach_best">Best game: \1</text>
     <text name="xftl_ach_locked">Locked</text>
     <text name="xftl_ach_out_of_reach">Can't be earned in this game any more</text>
-    <text name="xftl_ach_insane">Unlocked on INSANE</text>
     <!-- The main menu's new game window -->
     <text name="xftl_new_game_names">CREW NAMES</text>
     <!-- Wild Space, in the new game window: how strange the events get (see WildSpace) -->
@@ -115,8 +114,6 @@
     <text name="xftl_relation_ally">Ally</text>
     <!-- After an event hires a mercenary for the next fight (see InGameState.hireMercenary) -->
     <text name="xftl_mercenary_hired">The mercenaries will join you in your next fight.</text>
-    <!-- The fourth difficulty's name (see Difficulty), as vanilla's easy_button and so on -->
-    <text name="xftl_insane_button">INSANE</text>
     <text name="xftl_names_default">Default</text>
     <text name="xftl_names_random">Random</text>
     <text name="xftl_names_all">ALL</text>

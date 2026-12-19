@@ -66,23 +66,6 @@ class Sector {
     var fleetAdvanceModifier: Int = 0
 
     /**
-     * How many times the Rebel fleet's advanced in this sector (each jump,
-     * and each wait out of fuel), even before it's taken up the chase: for
-     * its extra steps on insane (see [isFleetExtraStep]).
-     */
-    var fleetJumps: Int = 0
-
-    /**
-     * Whether the Rebel fleet takes an extra step on its next advance: every
-     * [Difficulty.fleetExtraStepEvery]th jump in the sector (the 4th, 8th
-     * and so on, on insane).
-     */
-    fun isFleetExtraStep(difficulty: Difficulty): Boolean {
-        val every = difficulty.fleetExtraStepEvery
-        return every > 0 && (fleetJumps + 1) % every == 0
-    }
-
-    /**
      * Whether the Rebel fleet's taken up the chase here, in a sector that
      * started without it: once its hunting boss is beaten (see
      * [startFleetPursuit]).
@@ -99,17 +82,14 @@ class Sector {
     /**
      * Bring the Rebel fleet into a sector that had none, once its hunting
      * boss is beaten at [from] (see HunterBoss.bossBeaten): it turns up
-     * [FLEET_CHASE_JUMPS] jumps' worth behind that beacon (less the
-     * [Difficulty.fleetHeadStartJumps]), and advances from there as in any
-     * other sector.
+     * [FLEET_CHASE_JUMPS] jumps' worth behind that beacon, and advances
+     * from there as in any other sector.
      */
-    @JvmOverloads
-    fun startFleetPursuit(from: Beacon, difficulty: Difficulty = Difficulty.NORMAL) {
+    fun startFleetPursuit(from: Beacon) {
         if (hasFleet)
             return
         fleetPursuing = true
-        val jumps = FLEET_CHASE_JUMPS - difficulty.fleetHeadStartJumps
-        val behind = from.pos.x - DANGER_ZONE_RADIUS - jumps * DANGER_ZONE_ADVANCE
+        val behind = from.pos.x - DANGER_ZONE_RADIUS - FLEET_CHASE_JUMPS * DANGER_ZONE_ADVANCE
         dangerZoneCentre.x = maxOf(dangerZoneCentre.x, behind)
     }
 
@@ -376,10 +356,7 @@ class Sector {
         startBeacon = tmpStartBeacon ?: error("Failed to place a starting beacon!")
         finishBeacon = tmpFinishBeacon ?: error("Failed to place a finish beacon!")
 
-        // On insane, the fleet starts a jump's worth closer (see
-        // Difficulty.fleetHeadStartJumps), so it takes each beacon a jump sooner
-        val headStart = (difficulty.fleetHeadStartJumps * DANGER_ZONE_ADVANCE * type.fleetSpeed).toInt()
-        dangerZoneCentre = Point(-959 + headStart, rand.nextInt(DANGER_ZONE_MIN_Y, DANGER_ZONE_MAX_Y))
+        dangerZoneCentre = Point(-959, rand.nextInt(DANGER_ZONE_MIN_Y, DANGER_ZONE_MAX_Y))
 
         // The flagship is set up by GameMap.generateSector
     }
@@ -405,13 +382,10 @@ class Sector {
 
     /**
      * How far the rebel fleet advances when the player jumps from a beacon,
-     * with a ship of the given size: twice as far with an [extraStep] (see
-     * [isFleetExtraStep]).
+     * with a ship of the given size.
      */
-    @JvmOverloads
-    fun getFleetAdvanceFor(beacon: Beacon, playerShipSize: Int, extraStep: Boolean = false): Int {
-        val advance = getFleetStepFor(beacon, playerShipSize)
-        return if (extraStep) advance * 2 else advance
+    fun getFleetAdvanceFor(beacon: Beacon, playerShipSize: Int): Int {
+        return getFleetStepFor(beacon, playerShipSize)
     }
 
     // How far the rebel fleet advances in one step, from [beacon]
@@ -695,8 +669,6 @@ class Sector {
         SaveUtil.addAttrRef(elem, "sectorInfo", refs, info)
 
         SaveUtil.addAttrInt(elem, "fleetAdvanceModifier", fleetAdvanceModifier)
-        if (fleetJumps != 0)
-            SaveUtil.addAttrInt(elem, "fleetJumps", fleetJumps)
         if (fleetPursuing)
             SaveUtil.addAttrBool(elem, "fleetPursuing", true)
         SaveUtil.addAttrBool(elem, "mapRevealed", mapRevealed)
@@ -774,7 +746,6 @@ class Sector {
 
         fleetAdvanceModifier = SaveUtil.getAttrInt(elem, "fleetAdvanceModifier")
         // (an older save has none)
-        fleetJumps = SaveUtil.getOptionalAttrInt(elem, "fleetJumps") ?: 0
         fleetPursuing = elem.getAttributeValue("fleetPursuing")?.toBoolean() ?: false
         mapRevealed = SaveUtil.getAttrBool(elem, "mapRevealed")
         // Older saves don't have it

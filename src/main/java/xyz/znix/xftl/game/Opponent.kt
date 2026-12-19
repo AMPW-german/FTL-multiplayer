@@ -174,16 +174,36 @@ class Opponent(val ship: Ship, player: Ship, slot: Int, game: InGameState) {
          *
          * In the first sector crewed encounters spawn one fewer ships than
          * the fleet has hulls, so the opening fight isn't too hard; automated
-         * ships ([Ship.isAutoScout]) skip that reduction. From the second sector on (and for automated ships
-         * throughout) the number is rolled uniformly, without the single
-         * player's ramp.
+         * ships ([Ship.isAutoScout]) skip that reduction.
+         *
+         * After that, the least ships spawned scales with the difficulty:
+         * easy keeps the full random range; normal closes it to one short of
+         * the fleet's size in the second sector and always fights a full
+         * enemy fleet from the third; hard always fights a full enemy fleet
+         * from the second.
          */
         @JvmStatic
-        fun coopEnemyShipCount(playerHullCount: Int, sector: Int, automated: Boolean, random: Random): Int {
+        fun coopEnemyShipCount(
+            playerHullCount: Int,
+            sector: Int,
+            automated: Boolean,
+            random: Random,
+            difficulty: Difficulty,
+        ): Int {
             val max = playerHullCount.coerceIn(1, MAX_ENEMY_SHIPS)
             if (sector == 1 && !automated)
                 return (max - 1).coerceAtLeast(1)
-            return random.nextInt(1, max + 1)
+
+            val min = when (difficulty) {
+                Difficulty.EASY -> 1
+                Difficulty.NORMAL -> when {
+                    sector <= 1 -> 1
+                    sector == 2 -> (max - 1).coerceAtLeast(1)
+                    else -> max
+                }
+                Difficulty.HARD -> if (sector <= 1) 1 else max
+            }
+            return random.nextInt(min.coerceAtMost(max), max + 1)
         }
 
         /**

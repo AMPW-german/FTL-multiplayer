@@ -27,7 +27,6 @@ class GameRecordTest {
         assertEquals(1360, GameRecord.score(stats, 5, false, Difficulty.NORMAL))
         assertEquals(680, GameRecord.score(stats, 5, false, Difficulty.EASY))
         assertEquals(2040, GameRecord.score(stats, 5, false, Difficulty.HARD))
-        assertEquals(2720, GameRecord.score(stats, 5, false, Difficulty.INSANE))
         assertEquals(2720, GameRecord.score(stats, 5, true, Difficulty.NORMAL))
         assertEquals(0, GameRecord.score(GameStats().apply { crewLost = 9 }, 0, false, Difficulty.NORMAL))
     }
