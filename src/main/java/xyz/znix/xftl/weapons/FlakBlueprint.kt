@@ -62,7 +62,7 @@ class FlakBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
         override fun fireFrameHit() {
             for (spec in projectileSpecs) {
                 for (i in 0 until spec.count) {
-                    val projectile = FlakProjectile(waitingToFireAt!!, spec)
+                    val projectile = FlakProjectile(interceptedTarget(waitingToFireAt!!), spec)
 
                     // For the swarm missile this function will be called multiple
                     // times, so we can't pick our own angle in this function.
@@ -89,7 +89,7 @@ class FlakBlueprint(xml: Element) : AbstractWeaponBlueprint(xml) {
 
             for (spec in projectileSpecs) {
                 for (i in 0 until spec.count) {
-                    val projectile = FlakProjectile(possibleTargets.random(), spec)
+                    val projectile = FlakProjectile(interceptedTarget(possibleTargets.random()), spec)
                     projectile.entryAngle = angle
                     projectile.setInitialPath(origin, endPos)
                     ship.projectiles += projectile

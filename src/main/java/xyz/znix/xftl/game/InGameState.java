@@ -127,6 +127,16 @@ public class InGameState extends MainGame.GameState {
 
     private boolean coopMultiplayer;
 
+    // The rebel escorts the co-op flagship fight keeps alongside the boss
+    // (see spawnFlagshipEscorts), and the respawn timers for destroyed ones.
+    private int flagshipEscortTargetCount;
+    private final List<Float> flagshipEscortRespawnTimers = new ArrayList<>();
+    private final Set<Ship> flagshipEscortRespawnQueued = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    private static final float FLAGSHIP_ESCORT_RESPAWN_DELAY = 10f;
+    private static final float FLAGSHIP_ESCORT_INTERCEPT_CHANCE = 0.5f;
+    private static final String FLAGSHIP_ESCORT_SPEC = "REBEL";
+
     /**
      * The enemy ship we last spawned wingmen for, so they're only spawned
      * once per enemy ship.
@@ -1445,6 +1455,7 @@ public class InGameState extends MainGame.GameState {
         currentBeacon.setShip(null);
 
         setEnemy(boss.createShip(), true);
+        spawnWingmen();
     }
 
     /**
@@ -2653,6 +2664,130 @@ public class InGameState extends MainGame.GameState {
     }
 
     /**
+     * Spawn the random rebel ships escorting the flagship in co-op, so the
+     * hostile ships in the fight (the flagship included) match the fleet's
+     * player count.
+     */
+    private void spawnFlagshipEscorts() {
+        if (!coopMultiplayer || getEnemy() == null || !(getEnemy().getBoss() instanceof FlagshipBoss))
+            return;
+        if (!eventManager.hasShip(FLAGSHIP_ESCORT_SPEC))
+            return;
+
+        int playerCount = getHeadlessCoopPlayerShips().size();
+        flagshipEscortTargetCount = Opponent.coopEnemyShipCount(playerCount, 1) - 1;
+        flagshipEscortRespawnQueued.clear();
+        flagshipEscortRespawnTimers.clear();
+
+        boolean added = false;
+        while (countActiveFlagshipEscorts() < flagshipEscortTargetCount) {
+            addWingman(buildFlagshipEscort(), true);
+            added = true;
+        }
+        if (added)
+            opponentsChanged();
+    }
+
+    private Ship buildFlagshipEscort() {
+        EnemyShipSpec spec = eventManager.getShip(FLAGSHIP_ESCORT_SPEC);
+        int sector = currentBeacon.getSector().getDifficultySectorNumber();
+        return content.generator.buildShip(this, spec, sector, difficulty, null, ShipShape.NORMAL);
+    }
+
+    /** Whether a co-op flagship fight is active, with [boss] still its main ship. */
+    private boolean isCoopFlagshipFight() {
+        return coopMultiplayer && getEnemy() != null && getEnemy().getBoss() instanceof FlagshipBoss;
+    }
+
+    /**
+     * The living hostile rebel escorts in the active co-op flagship fight.
+     * Since ordinary bosses never have wingmen, every hostile non-allied
+     * wingman in that fight is one of its escorts.
+     */
+    private List<Opponent> activeFlagshipEscorts() {
+        if (!isCoopFlagshipFight())
+            return Collections.emptyList();
+        List<Opponent> escorts = new ArrayList<>();
+        for (Opponent opponent : getWingmen()) {
+            Ship ship = opponent.getShip();
+            if (opponent.getHostile() && !opponent.getAlly() && !ship.isDead())
+                escorts.add(opponent);
+        }
+        return escorts;
+    }
+
+    private int countActiveFlagshipEscorts() {
+        return activeFlagshipEscorts().size();
+    }
+
+    /** True if [opponent] is one of the active flagship fight's rebel escorts. */
+    private boolean isFlagshipEscort(Opponent opponent) {
+        if (!isCoopFlagshipFight() || opponent == getMainOpponent())
+            return false;
+        return opponent.getHostile() && !opponent.getAlly() && opponent.getCoopSeatId() == null;
+    }
+
+    /**
+     * Pick where a projectile fired by [source] at [target] really goes in
+     * the co-op flagship fight: half of the shots aimed at the flagship are
+     * intercepted by one of its rebel escorts, at a random room.
+     */
+    @NotNull
+    public Room coopFlagshipProjectileTarget(@NotNull Ship source, @NotNull Room target) {
+        Ship targetShip = target.getShip();
+        if (!coopMultiplayer || !source.getCoopFleetMember() || targetShip == null
+                || !(targetShip.getBoss() instanceof FlagshipBoss))
+            return target;
+
+        List<Opponent> escorts = activeFlagshipEscorts();
+        if (escorts.isEmpty() || Random.Default.nextFloat() >= FLAGSHIP_ESCORT_INTERCEPT_CHANCE)
+            return target;
+
+        Ship escort = escorts.get(Random.Default.nextInt(escorts.size())).getShip();
+        return escort.getRooms().get(Random.Default.nextInt(escort.getRooms().size()));
+    }
+
+    /** Tick the destroyed escorts' respawn timers, replacing each after ten seconds. */
+    private void updateFlagshipEscortRespawns(float dt) {
+        if (!isCoopFlagshipFight()) {
+            flagshipEscortRespawnTimers.clear();
+            flagshipEscortRespawnQueued.clear();
+            flagshipEscortTargetCount = 0;
+            return;
+        }
+        if (flagshipEscortRespawnTimers.isEmpty())
+            return;
+
+        boolean added = false;
+        for (int i = flagshipEscortRespawnTimers.size() - 1; i >= 0; i--) {
+            float remaining = flagshipEscortRespawnTimers.get(i) - dt;
+            if (remaining > 0f) {
+                flagshipEscortRespawnTimers.set(i, remaining);
+                continue;
+            }
+            flagshipEscortRespawnTimers.remove(i);
+            if (countActiveFlagshipEscorts() >= flagshipEscortTargetCount)
+                continue;
+            addWingman(buildFlagshipEscort(), true);
+            added = true;
+        }
+        if (added)
+            opponentsChanged();
+    }
+
+    /** Once the flagship is driven off, its escorts break off with it rather than holding the fleet in combat. */
+    private void routFlagshipEscorts(Ship flagship) {
+        for (Opponent opponent : new ArrayList<>(opponents)) {
+            if (opponent.getShip() == flagship || opponent.getCoopSeatId() != null || opponent.getAlly() || !opponent.getHostile())
+                continue;
+            opponent.getShip().setEscapeTimer(0f);
+            flagshipEscortRespawnQueued.remove(opponent.getShip());
+        }
+        flagshipEscortRespawnTimers.clear();
+        flagshipEscortTargetCount = 0;
+    }
+
+    /**
      * Spawn wingmen for the enemy ship, if the player's ship is big enough
      * to fight several of them at once and the enemy ship has just become hostile.
      */
@@ -2661,9 +2796,13 @@ public class InGameState extends MainGame.GameState {
             return;
         wingmenSpawnedFor = getEnemy();
 
-        // Bosses and scripted ships without a spec are always alone
-        if (getEnemy().getBoss() != null || getEnemy().getSpec() == null)
+        // Bosses and scripted ships without a spec are always alone, except
+        // for the co-op flagship's rebel escorts.
+        if (getEnemy().getBoss() != null || getEnemy().getSpec() == null) {
+            if (getEnemy().getBoss() instanceof FlagshipBoss)
+                spawnFlagshipEscorts();
             return;
+        }
 
         // Use the plan made when the ship was loaded, if there is one, and
         // otherwise (such as after loading a saved game) the usual number
@@ -2758,6 +2897,9 @@ public class InGameState extends MainGame.GameState {
                     ship.getColossal().update(dt);
             }
 
+            if (isFlagshipEscort(opponent) && ship.isDead() && flagshipEscortRespawnQueued.add(ship))
+                flagshipEscortRespawnTimers.add(FLAGSHIP_ESCORT_RESPAWN_DELAY);
+
             if (ship.isGone()) {
                 // Be sure to check it's still hostile: if its crew were
                 // already killed, it can't give a second lot of rewards
@@ -2774,8 +2916,12 @@ public class InGameState extends MainGame.GameState {
                 // The Ossuary Schematics salvage its drones as drone parts
                 if (opponent.getHostile() && player.hasAugment(AugmentBlueprint.OSSUARY_SCHEMATICS))
                     player.setDronesCount(player.getDronesCount() + countDrones(ship));
-                if (ship.getBoss() != null)
+                if (ship.getBoss() != null) {
                     ship.getBoss().bossShipKilled(ship);
+                    if (ship.getBoss() instanceof FlagshipBoss)
+                        routFlagshipEscorts(ship);
+                }
+                flagshipEscortRespawnQueued.remove(ship);
                 removeOpponent(opponent);
                 continue;
             }
@@ -2836,6 +2982,8 @@ public class InGameState extends MainGame.GameState {
             // A crew-killed ship stays, with its hull closed once the
             // player's boarders are taken home, until the player jumps away
         }
+
+        updateFlagshipEscortRespawns(dt);
 
         // Once nobody's left fighting the player, its allies' work is done,
         // and they jump away
@@ -3143,6 +3291,13 @@ public class InGameState extends MainGame.GameState {
         if (getEnemy() != null && wingmenSpawnedFor == getEnemy()) {
             SaveUtil.INSTANCE.addAttrBool(root, "wingmenSpawned", true);
         }
+        if (flagshipEscortTargetCount > 0)
+            SaveUtil.INSTANCE.addAttrInt(root, "flagshipEscortTarget", flagshipEscortTargetCount);
+        for (Float timer : flagshipEscortRespawnTimers) {
+            Element timerElem = new Element("flagshipEscortRespawn");
+            SaveUtil.INSTANCE.addAttrFloat(timerElem, "timer", timer);
+            root.addContent(timerElem);
+        }
 
         // The game-wide counters events add to
         stats.saveToXML(root);
@@ -3251,6 +3406,12 @@ public class InGameState extends MainGame.GameState {
         fleetRewards.loadFromXML(root, refs);
         boolean wingmenSpawned = root.getAttributeValue("wingmenSpawned") != null
                 && SaveUtil.INSTANCE.getAttrBool(root, "wingmenSpawned");
+        Integer escortTarget = SaveUtil.INSTANCE.getOptionalAttrInt(root, "flagshipEscortTarget");
+        flagshipEscortTargetCount = escortTarget == null ? 0 : escortTarget;
+        flagshipEscortRespawnTimers.clear();
+        for (Element timerElem : root.getChildren("flagshipEscortRespawn"))
+            flagshipEscortRespawnTimers.add(SaveUtil.INSTANCE.getAttrFloat(timerElem, "timer"));
+        flagshipEscortRespawnQueued.clear();
         stats = GameStats.loadFromXML(root);
         achievementTracker.loadFromXML(root);
         fuelDistressOn = Boolean.parseBoolean(root.getAttributeValue("fuelDistress"));
