@@ -150,7 +150,7 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
     }
 
     protected open fun fireFrameHit() {
-        val projectile = buildProjectile(waitingToFireAt!!)
+        val projectile = buildProjectile(interceptedTarget(waitingToFireAt!!))
         projectile.entryAngle = entryAngle
         projectile.coopSourceShip = ship
         launchProjectile(projectile)
@@ -196,9 +196,10 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
         // If this is a multi-shot weapon, only fire a single shot.
         // We don't have any way of doing more than that.
 
-        val projectile = buildProjectile(target)
+        val intercepted = interceptedTarget(target)
+        val projectile = buildProjectile(intercepted)
         projectile.coopSourceShip = drone.ownerShip
-        target.ship.projectiles += projectile
+        intercepted.ship.projectiles += projectile
 
         // Draw the projectile on top of the ship. By default it's
         // set to draw under the ship, as it expects to be launched
@@ -319,6 +320,9 @@ abstract class AbstractProjectileWeaponInstance(type: AbstractWeaponBlueprint, s
             damageCloak()
         }
     }
+
+    /** The room this shot really goes for after the co-op flagship's escorts intercept it. */
+    protected fun interceptedTarget(target: Room): Room = ship.sys.coopFlagshipProjectileTarget(ship, target)
 
     protected abstract fun buildProjectile(target: Room): AbstractWeaponProjectile
 }
