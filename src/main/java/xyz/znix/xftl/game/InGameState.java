@@ -137,6 +137,13 @@ public class InGameState extends MainGame.GameState {
     // until the rest are
     private final FleetRewards fleetRewards = new FleetRewards(this);
 
+    // Combat scrap is pooled in multiplayer before it is split evenly between
+    // the fleet's hulls. The remainder stays here, so later combat rewards
+    // split the lifetime total rather than losing it. The events are
+    // identity-keyed: an event object can be reused outside combat later.
+    private final Set<Event> coopCombatRewardEvents = Collections.newSetFromMap(new IdentityHashMap<>());
+    private int coopCombatScrapPool;
+
     // How many ships with a Zoltan Shield the player's boarders have killed
     // the crew of in this fight (see zoltanShieldBoarded)
     private int zoltanShieldsBoarded;
@@ -2604,14 +2611,14 @@ public class InGameState extends MainGame.GameState {
      * (see BigShipRewards), which is shown first.
      */
     private void showFullRewards(@Nullable Ship ship, Event resolved) {
-        showEventDialogue(resolved, Random.Default.nextInt());
+        showCombatRewardEventDialogue(resolved, Random.Default.nextInt());
 
         DialogueWindow.SyntheticEvent salvage = ship == null ? null : BigShipRewards.salvage(this, ship, resolved, Random.Default);
         if (salvage != null) {
             if (shipUI != null)
                 shipUI.showSyntheticDialogue(salvage);
             else
-                giveHeadlessCoopPlainResources(salvage.getResources());
+                giveHeadlessCoopCombatPlainResources(salvage.getResources());
         }
     }
 
@@ -3147,6 +3154,8 @@ public class InGameState extends MainGame.GameState {
         achievementTracker.saveToXML(root);
         if (fuelDistressOn)
             SaveUtil.INSTANCE.addAttrBool(root, "fuelDistress", true);
+        if (coopCombatScrapPool != 0)
+            SaveUtil.INSTANCE.addAttrInt(root, "coopCombatScrapPool", coopCombatScrapPool);
         if (pendingMercenary != null)
             root.setAttribute("mercenary", pendingMercenary);
         for (Map.Entry<String, Integer> counter : counters.entrySet()) {
@@ -3250,6 +3259,8 @@ public class InGameState extends MainGame.GameState {
         stats = GameStats.loadFromXML(root);
         achievementTracker.loadFromXML(root);
         fuelDistressOn = Boolean.parseBoolean(root.getAttributeValue("fuelDistress"));
+        Integer combatScrapPool = SaveUtil.INSTANCE.getOptionalAttrInt(root, "coopCombatScrapPool");
+        coopCombatScrapPool = combatScrapPool == null ? 0 : combatScrapPool;
         pendingMercenary = root.getAttributeValue("mercenary");
         for (Element counterElem : root.getChildren("counter")) {
             counters.put(SaveUtil.INSTANCE.getAttr(counterElem, "name"), SaveUtil.INSTANCE.getAttrInt(counterElem, "value"));
@@ -4053,28 +4064,55 @@ public class InGameState extends MainGame.GameState {
      * rewards without crew, damage, upgrades, intruders or pursuit changes.
      */
     public void giveHeadlessCoopPlainResources(@NotNull ResourceSet resources) {
+        giveHeadlessCoopPlainResources(resources, false);
+    }
+
+    /**
+     * Give combat rewards to every hull, pooling positive scrap first so the
+     * fleet splits the total rather than every hull copying it.
+     */
+    public void giveHeadlessCoopCombatPlainResources(@NotNull ResourceSet resources) {
+        giveHeadlessCoopPlainResources(resources, true);
+    }
+
+    private void giveHeadlessCoopPlainResources(@NotNull ResourceSet resources, boolean poolCombatScrap) {
         List<Ship> ships = getHeadlessCoopPlayerShips();
         if (ships.size() < 2) {
             givePlayerResources(resources);
             return;
         }
 
+        int scrap = coopScrapShare(resources.getScrap(), ships.size(), poolCombatScrap);
         for (Ship ship : ships) {
             ResourceSet copy = new ResourceSet();
             for (Resource resource : Resource.values())
                 copy.set(resource, resources.get(resource) == null ? 0 : resources.get(resource));
+            copy.setScrap(scrap);
             copyItemsForCoopShip(resources, ship, copy);
             applyPlayerResources(copy, ship, false, null, null);
         }
     }
 
     public void giveHeadlessCoopEventResources(@NotNull ResourceSet resources, @NotNull Event event) {
+        giveHeadlessCoopEventResources(resources, event, false);
+    }
+
+    /**
+     * Give a combat event's rewards to every hull, with positive scrap pooled
+     * and divided evenly rather than copied in full.
+     */
+    public void giveHeadlessCoopCombatEventResources(@NotNull ResourceSet resources, @NotNull Event event) {
+        giveHeadlessCoopEventResources(resources, event, true);
+    }
+
+    private void giveHeadlessCoopEventResources(@NotNull ResourceSet resources, @NotNull Event event, boolean poolCombatScrap) {
         List<Ship> ships = getHeadlessCoopPlayerShips();
         if (ships.size() < 2) {
             givePlayerResources(resources);
             return;
         }
 
+        int scrap = coopScrapShare(resources.getScrap(), ships.size(), poolCombatScrap);
         List<ResolvedEventDamage> damageTargets = resolveEventDamageTargets(resources);
         Integer intruderRoomIndex = resources.getIntruders().isEmpty()
                 ? null
@@ -4090,6 +4128,7 @@ public class InGameState extends MainGame.GameState {
             ResourceSet shipResources = copyEventResourcesForShip(
                     resources, event, ship, usedCrewNames, usedCrewColours
             );
+            shipResources.setScrap(scrap);
             applyPlayerResources(shipResources, ship, false, intruderRoomIndex, damageTargets);
         }
 
@@ -4113,6 +4152,36 @@ public class InGameState extends MainGame.GameState {
         copy.getDamage().addAll(resources.getDamage());
         copy.getUpgrades().addAll(resources.getUpgrades());
         applyPlayerResources(copy, targetShip, false, null, null);
+    }
+
+    /**
+     * The per-hull share of positive combat scrap, with any remainder kept
+     * pooled so later combat rewards can split it too. Costs (negative scrap)
+     * and non-combat rewards are not pooled.
+     */
+    private int coopScrapShare(int scrap, int shipCount, boolean poolCombatScrap) {
+        if (!poolCombatScrap || scrap <= 0)
+            return scrap;
+        coopCombatScrapPool += scrap;
+        int share = coopCombatScrapPool / shipCount;
+        coopCombatScrapPool -= share * shipCount;
+        return share;
+    }
+
+    /** The per-hull combat scrap share a reward preview should show, without consuming it. */
+    public int previewCoopCombatScrapShare(int scrap) {
+        int shipCount = getHeadlessCoopPlayerShips().size();
+        if (scrap <= 0 || shipCount == 0)
+            return scrap;
+        return (coopCombatScrapPool + scrap) / shipCount;
+    }
+
+    boolean isCoopCombatRewardEvent(Event event) {
+        return coopCombatRewardEvents.contains(event);
+    }
+
+    boolean consumeCoopCombatRewardEvent(Event event) {
+        return coopCombatRewardEvents.remove(event);
     }
 
     private void copyItemsForCoopShip(ResourceSet source, Ship targetShip, ResourceSet copy) {
@@ -4840,7 +4909,21 @@ public class InGameState extends MainGame.GameState {
     }
 
     public void showEventDialogue(Event event, int seed) {
+        showEventDialogue(event, seed, false);
+    }
+
+    /**
+     * Show a ship victory or crew-kill reward event. In headless co-op its
+     * positive scrap is pooled with the fight's other combat scrap and split.
+     */
+    public void showCombatRewardEventDialogue(Event event, int seed) {
+        showEventDialogue(event, seed, true);
+    }
+
+    private void showEventDialogue(Event event, int seed, boolean combatReward) {
         event = insteadOf(event);
+        if (combatReward && shipUI == null)
+            coopCombatRewardEvents.add(event);
         // The UI is null for automated tests
         if (shipUI != null) {
             shipUI.showEventDialogue(event, seed);

@@ -14,7 +14,7 @@ import xyz.znix.xftl.testkit.InGameTest
  * the other ships' copies of it only give their resources.
  */
 class FleetRewardsTest {
-    private val kit = InGameTest(extraEvents = listOf(EVENTS))
+    private val kit = InGameTest(extraBlueprints = listOf(COOP_SHIP), extraEvents = listOf(EVENTS))
     private val rewards = FleetRewards(kit.state)
 
     private fun event(name: String) = kit.state.eventManager[name] as Event
@@ -24,6 +24,18 @@ class FleetRewardsTest {
         assertTrue(rewards.add(kit.player, event("PLAIN_REWARD")))
         assertFalse(rewards.isEmpty)
         assertNull(rewards.takeSpecial())
+    }
+
+    @Test
+    fun pooledCombatScrapIsSplitAcrossTheCoopFleet() {
+        val ally = kit.state.addHeadlessCoopAlly(2, "PLAYER_SHIP_FLEET_REWARD_TEST")
+        val scrapBefore = listOf(kit.player.scrap, ally.scrap)
+
+        assertTrue(rewards.add(kit.player, event("PLAIN_REWARD")))
+        assertTrue(rewards.add(kit.player, event("PLAIN_REWARD")))
+        rewards.show()
+
+        assertEquals(scrapBefore.map { it + 10 }, listOf(kit.player.scrap, ally.scrap))
     }
 
     @Test
@@ -41,6 +53,21 @@ class FleetRewardsTest {
     }
 
     companion object {
+        private const val COOP_SHIP = """
+<FTL>
+    <shipBlueprint name="PLAYER_SHIP_FLEET_REWARD_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <weapons power="1" max="1" room="3"/>
+        </systemList>
+    </shipBlueprint>
+</FTL>
+"""
+
         private const val EVENTS = """
 <FTL>
     <event name="PLAIN_REWARD">
