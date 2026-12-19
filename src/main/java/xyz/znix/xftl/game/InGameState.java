@@ -2688,8 +2688,7 @@ public class InGameState extends MainGame.GameState {
                     if (!hull.isDead())
                         surviving++;
                 }
-                int nominalSector = gameMap.nominalSectorNumber(sectorInfo.getColumnNumber());
-                count = Opponent.coopEnemyShipCount(surviving, nominalSector, getEnemy().isAutoScout(), Random.Default, difficulty);
+                count = Opponent.coopEnemyShipCount(surviving);
             }
         }
         // The screenshots and videos want exactly the ships they asked for
