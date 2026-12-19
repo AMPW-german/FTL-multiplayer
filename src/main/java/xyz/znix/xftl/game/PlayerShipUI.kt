@@ -290,7 +290,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     // The escape menu follows the resolution scale, but not the player's
     // interface adjustment. The menu scene's windows aren't the escape menu.
     private val pauseScale: Float
-        get() = if (game.isMenuScene) uiScale else InterfaceScale.resolutionScale(game.mainGame.gameContainer)
+        get() = if (game.pauseMenuScaleFollowsInterfaceAdjustment) uiScale else InterfaceScale.resolutionScale(game.mainGame.gameContainer)
 
     private fun uiCoordinate(value: Int): Int = InterfaceScale.coordinate(value, uiScale)
 
