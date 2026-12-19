@@ -605,6 +605,7 @@ class CoopBattleState(
     private var lastStoreButtonVisible: Boolean? = null
 
     init {
+        scene.pauseMenuScaleFollowsInterfaceAdjustment = false
         scene.shipUI.coopCrewStationHandler = ::handleCrewStationsClicked
         scene.shipUI.coopBeamTargetHandler = ::handleBeamTargeted
         scene.shipUI.coopCloakingActivationHandler = ::handleCloakingActivated

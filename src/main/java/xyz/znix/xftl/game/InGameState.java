@@ -64,6 +64,12 @@ public class InGameState extends MainGame.GameState {
     // True for the main menu's scene (see forMainMenu)
     private boolean menuScene;
 
+    // True while its pause-slot windows are the main menu's, drawn in the
+    // player's interface-adjustment scale rather than the escape menu's
+    // resolution-only one. Co-op battles reuse a menu-scene shell without
+    // its menu scaling.
+    private boolean pauseMenuScaleFollowsInterfaceAdjustment;
+
     // The crew names preset picked for this game in the main menu (see
     // CrewNameManager), or null for the one XFTL_NAMES picks
     @Nullable
@@ -357,6 +363,7 @@ public class InGameState extends MainGame.GameState {
                         boolean stockCampaignRules, boolean penultimateSectorStart) {
         this(mainGame, content);
         this.menuScene = menuScene;
+        this.pauseMenuScaleFollowsInterfaceAdjustment = menuScene;
         this.difficulty = difficulty;
         // Before the crew are made, as they're named straight away
         this.namePreset = namePreset;
@@ -409,6 +416,7 @@ public class InGameState extends MainGame.GameState {
                         boolean stockCampaignRules) {
         this(mainGame, content);
         this.menuScene = menuScene;
+        this.pauseMenuScaleFollowsInterfaceAdjustment = menuScene;
 
         Element root = saveGame.getRootElement();
         if (!root.getName().equals("xftlSaveGame")) {
@@ -3884,6 +3892,14 @@ public class InGameState extends MainGame.GameState {
      */
     public boolean isMenuScene() {
         return menuScene;
+    }
+
+    public boolean getPauseMenuScaleFollowsInterfaceAdjustment() {
+        return pauseMenuScaleFollowsInterfaceAdjustment;
+    }
+
+    public void setPauseMenuScaleFollowsInterfaceAdjustment(boolean follows) {
+        pauseMenuScaleFollowsInterfaceAdjustment = follows;
     }
 
     /**
