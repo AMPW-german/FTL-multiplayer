@@ -601,6 +601,19 @@ class CoopTargetingTest {
         )
     }
 
+    @Test
+    fun multiChargeWeaponStateIsInTheBattleSnapshot() {
+        val kit = coopBattleKit(playerShip = "PLAYER_SHIP_COOP_CHARGE_TEST")
+        val weapon = kit.player.hardpoints[0].weapon!!
+        weapon.extraCharges = 2
+        weapon.timeCharged = 2.5f
+        val runtime = HeadlessBattleRuntime(kit.state)
+
+        val snapshot = runtime.snapshot(1).ships.first { !it.hostile }.weapons.single()
+        assertEquals(2, snapshot.extraCharges)
+        assertEquals(0.25f, snapshot.chargeProgress, 0.0001f)
+    }
+
     private fun coopBattleKit(
         playerShip: String = "PLAYER_SHIP_COOP_TEST",
         enemyShip: String = "COOP_TARGET_ENEMY",
@@ -1364,6 +1377,14 @@ private const val COOP_BLUEPRINTS = """
         <iconImage>dummy_anim</iconImage>
         <image>dummy_anim</image>
     </weaponBlueprint>
+    <weaponBlueprint name="TEST_COOP_CHARGE_LASER">
+        <type>LASER</type>
+        <cooldown>10</cooldown>
+        <chargeLevels>3</chargeLevels>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <iconImage>dummy_anim</iconImage>
+        <image>dummy_anim</image>
+    </weaponBlueprint>
     <crewBlueprint name="repair">
         <cost>1</cost>
     </crewBlueprint>
@@ -1443,6 +1464,19 @@ private const val COOP_BLUEPRINTS = """
         </systemList>
         <weaponList count="1" missiles="0">
             <weapon name="TEST_COOP_LASER"/>
+        </weaponList>
+    </shipBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_COOP_CHARGE_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <weapons power="3" max="3" room="3"/>
+        </systemList>
+        <weaponList count="1" missiles="0">
+            <weapon name="TEST_COOP_CHARGE_LASER"/>
         </weaponList>
     </shipBlueprint>
     <shipBlueprint name="PLAYER_SHIP_COOP_TELEPORT_TEST" layout="test_ship" img="test_ship">

@@ -304,7 +304,12 @@ internal fun syncCoopProjectionPowerState(
             equipmentChanged = true
         }
         val weapon = hardpoint.weapon ?: continue
-        weapon.setCoopProjectionState(weaponSnapshot.powered, weaponSnapshot.chargeProgress, weaponSnapshot.chainCount)
+        weapon.setCoopProjectionState(
+            weaponSnapshot.powered,
+            weaponSnapshot.chargeProgress,
+            weaponSnapshot.chainCount,
+            weaponSnapshot.extraCharges,
+        )
         weapon.setCoopProjectionFiringState(weaponSnapshot.firing, weaponSnapshot.firingProgress)
     }
     if (equipmentChanged || systemLayoutChanged)

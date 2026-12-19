@@ -74,9 +74,10 @@ abstract class AbstractWeaponInstance(val type: AbstractWeaponBlueprint, val shi
     val maxExtraCharges get() = maxTotalCharges - 1
 
     /** Install server-authoritative power/charge state in a co-op projection ship. */
-    fun setCoopProjectionState(powered: Boolean, chargeProgress: Float, chainCount: Int = 0) {
+    fun setCoopProjectionState(powered: Boolean, chargeProgress: Float, chainCount: Int = 0, extraCharges: Int = 0) {
         isPowered = powered
         this.chainCount = chainCount.coerceAtLeast(0)
+        this.extraCharges = extraCharges.coerceIn(0, maxExtraCharges)
         timeCharged = (chargeTime * chargeProgress.coerceIn(0f, 1f)).coerceAtMost(chargeTime)
         slide = if (powered) 1f else 0f
     }
@@ -101,10 +102,23 @@ abstract class AbstractWeaponInstance(val type: AbstractWeaponBlueprint, val shi
             (slide - slideSpeed).coerceAtLeast(0f)
         }
         if (isPowered) {
-            if (canCharge)
-                timeCharged = (timeCharged + dt).coerceAtMost(chargeTime)
+            if (canCharge) {
+                timeCharged += dt
+                if (timeCharged >= chargeTime) {
+                    if (extraCharges < maxExtraCharges) {
+                        timeCharged = 0f
+                        extraCharges++
+                    } else {
+                        timeCharged = chargeTime
+                    }
+                }
+            }
         } else {
             timeCharged = (timeCharged - dt * 10).coerceAtLeast(0f)
+            if (timeCharged == 0f) {
+                extraCharges = 0
+                chainCount = 0
+            }
         }
         updateCoopProjectionFiring(dt)
     }

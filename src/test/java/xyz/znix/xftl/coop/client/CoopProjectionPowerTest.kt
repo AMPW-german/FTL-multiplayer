@@ -178,6 +178,42 @@ class CoopProjectionPowerTest {
     }
 
     @Test
+    fun multiChargeWeaponSnapshotInstallsAndAdvancesExtraCharges() {
+        val kit = InGameTest(
+            extraBlueprints = listOf(BLUEPRINTS),
+            playerShip = "PLAYER_SHIP_PROJECTION_POWER",
+        )
+        val ship = kit.player
+
+        syncCoopProjectionPowerState(
+            ship,
+            emptyList(),
+            listOf(
+                SnapshotWeapon(
+                    slot = 0,
+                    blueprintId = "TEST_PROJECTION_CHARGE_LASER",
+                    powered = true,
+                    chargeProgress = 0.5f,
+                    targetRoomId = null,
+                    autofire = false,
+                    extraCharges = 1,
+                ),
+            ),
+            emptyList(),
+        )
+
+        val weapon = ship.hardpoints[0].weapon!!
+        assertEquals(1, weapon.extraCharges)
+        assertEquals(5f, weapon.timeCharged, 0.0001f)
+
+        weapon.updateCoopProjectionWeaponState(5f, canCharge = true)
+        assertEquals(2, weapon.extraCharges)
+        assertEquals(0f, weapon.timeCharged, 0.0001f)
+        weapon.updateCoopProjectionWeaponState(10f, canCharge = true)
+        assertEquals(3, weapon.totalReadyCharges)
+    }
+
+    @Test
     fun artilleryChargeProgressInstallsIntoProjectionSystem() {
         val kit = InGameTest(
             extraBlueprints = listOf(BLUEPRINTS),
@@ -692,6 +728,19 @@ class CoopProjectionPowerTest {
             <amount>2</amount>
             <count>3</count>
         </boost>
+        <power>2</power>
+        <cost>10</cost>
+        <rarity>0</rarity>
+        <weaponArt>generic_test_weapon</weaponArt>
+        <iconImage>dummy_anim</iconImage>
+    </weaponBlueprint>
+
+    <weaponBlueprint name="TEST_PROJECTION_CHARGE_LASER">
+        <type>LASER</type>
+        <damage>1</damage>
+        <shots>1</shots>
+        <cooldown>10</cooldown>
+        <chargeLevels>3</chargeLevels>
         <power>2</power>
         <cost>10</cost>
         <rarity>0</rarity>

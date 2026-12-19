@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 63
+const val COOP_PROTOCOL_VERSION = 64
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -262,6 +262,7 @@ data class SnapshotWeapon(
     val autofire: Boolean,
     val firing: Boolean = false,
     val firingProgress: Float = 0f,
+    val extraCharges: Int = 0,
 )
 
 data class SnapshotDronePower(val slot: Int, val powered: Boolean)
@@ -1177,6 +1178,7 @@ object CoopFrameCodec {
                             out.writeBoolean(weapon.autofire)
                             out.writeBoolean(weapon.firing)
                             out.writeFloat(weapon.firingProgress)
+                            out.writeInt(weapon.extraCharges)
                         }
                         out.writeByte(ship.dronePower.size)
                         ship.dronePower.forEach { drone ->
@@ -2061,16 +2063,29 @@ object CoopFrameCodec {
                     if (weaponCount > MAX_SNAPSHOT_WEAPONS)
                         throw IOException("Too many weapons in ship snapshot")
                     val weapons = List(weaponCount) {
+                        val weaponSlot = input.readInt()
+                        val weaponBlueprintId = input.readString()
+                        val weaponPowered = input.readBoolean()
+                        val weaponChargeProgress = input.readFloat()
+                        val weaponChainCount = input.readInt()
+                        val weaponTargetRoomId = input.readLong().takeIf { it != 0L }
+                        val weaponAutofire = input.readBoolean()
+                        val weaponFiring = input.readBoolean()
+                        val weaponFiringProgress = input.readFloat()
+                        val weaponExtraCharges = input.readInt()
+                        if (weaponExtraCharges < 0)
+                            throw IOException("Invalid weapon extra charge count")
                         SnapshotWeapon(
-                            input.readInt(),
-                            input.readString(),
-                            input.readBoolean(),
-                            input.readFloat(),
-                            input.readInt(),
-                            input.readLong().takeIf { it != 0L },
-                            input.readBoolean(),
-                            input.readBoolean(),
-                            input.readFloat(),
+                            weaponSlot,
+                            weaponBlueprintId,
+                            weaponPowered,
+                            weaponChargeProgress,
+                            weaponChainCount,
+                            weaponTargetRoomId,
+                            weaponAutofire,
+                            weaponFiring,
+                            weaponFiringProgress,
+                            weaponExtraCharges,
                         )
                     }
                     val dronePowerCount = input.readUnsignedByte()

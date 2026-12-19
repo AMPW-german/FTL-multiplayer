@@ -229,6 +229,7 @@ data class BattleWeaponSnapshot(
     val autofire: Boolean,
     val firing: Boolean = false,
     val firingProgress: Float = 0f,
+    val extraCharges: Int = 0,
 )
 
 data class BattleDronePowerSnapshot(val slot: Int, val powered: Boolean)
@@ -1605,6 +1606,7 @@ class HeadlessBattleRuntime(
                     target?.autofire == true,
                     weapon.isFiring,
                     weapon.coopFiringProgress,
+                    weapon.extraCharges,
                 )
             },
             ownerSeatId,
