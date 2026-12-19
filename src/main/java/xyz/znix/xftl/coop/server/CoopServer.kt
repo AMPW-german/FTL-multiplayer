@@ -1625,6 +1625,7 @@ class CoopServer(
                 message.kind == CoopCommandKind.TARGET_HACKING ||
                 message.kind == CoopCommandKind.ACTIVATE_HACKING ||
                 message.kind == CoopCommandKind.ACTIVATE_LOCKDOWN ||
+                message.kind == CoopCommandKind.ACTIVATE_BATTERY ||
                 message.kind == CoopCommandKind.MOVE_CREW ||
                 message.kind == CoopCommandKind.SET_SYSTEM_POWER ||
                 message.kind == CoopCommandKind.SET_WEAPON_POWER ||
