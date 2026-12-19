@@ -1913,6 +1913,8 @@ class CoopServer(
                     game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
                 }
                 val snapshotRequired = musicChanged || navigationJumpCompleted || jumpArrivalCompleted
+                // Commands can consume drone parts between simulation steps, so compare
+                // with the last broadcast rather than only across advance().
                 if (activeRuntime.resourceCounts() != game.lastBroadcastResources)
                     broadcastFleetResources(game, activeRuntime)
                 if (advanced > 0) {
