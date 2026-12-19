@@ -24,7 +24,6 @@ private const val MAX_SNAPSHOT_SYSTEMS = 64
 private const val MAX_SNAPSHOT_POWER_SOURCES = 8
 private const val MAX_SNAPSHOT_CREW = 128
 private const val MAX_SNAPSHOT_WEAPONS = 16
-private const val MAX_SNAPSHOT_WEAPON_EXTRA_CHARGES = 64
 private const val MAX_SNAPSHOT_AUGMENTS = 16
 private const val MAX_SNAPSHOT_CARGO = 32
 private const val MAX_SNAPSHOT_PROJECTILES = 192
@@ -2074,7 +2073,7 @@ object CoopFrameCodec {
                         val weaponFiring = input.readBoolean()
                         val weaponFiringProgress = input.readFloat()
                         val weaponExtraCharges = input.readInt()
-                        if (weaponExtraCharges !in 0..MAX_SNAPSHOT_WEAPON_EXTRA_CHARGES)
+                        if (weaponExtraCharges < 0)
                             throw IOException("Invalid weapon extra charge count")
                         SnapshotWeapon(
                             weaponSlot,
