@@ -17,6 +17,7 @@ import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.coop.protocol.LobbySeat
 import xyz.znix.xftl.coop.protocol.SnapshotCrew
 import xyz.znix.xftl.coop.protocol.SnapshotDoor
+import xyz.znix.xftl.coop.protocol.SeatResources
 import xyz.znix.xftl.coop.protocol.SnapshotDronePower
 import xyz.znix.xftl.coop.protocol.SnapshotRoom
 import xyz.znix.xftl.coop.protocol.SnapshotShip
@@ -1073,7 +1074,9 @@ class CoopServer(
     }
 
     private fun broadcastFleetResources(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
-        val state = activeRuntime.resourcesState(game.revision)
+        val counts = activeRuntime.resourceCounts()
+        game.lastBroadcastResources = counts
+        val state = CoopMessage.FleetResourcesState(game.revision, counts.values.toList())
         game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
     }
 
@@ -1894,7 +1897,6 @@ class CoopServer(
                 val activeRuntime = game.runtime ?: return@submit
                 if (!game.started || game.ended)
                     return@submit
-                val resourcesBefore = activeRuntime.resourceCounts()
                 val advanced = activeRuntime.advance(elapsed)
                 val navigationJumpCompleted = activeRuntime.consumeNavigationJumpCompleted()
                 val jumpArrivalCompleted = activeRuntime.consumeJumpArrivalCompleted()
@@ -1911,9 +1913,11 @@ class CoopServer(
                     game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
                 }
                 val snapshotRequired = musicChanged || navigationJumpCompleted || jumpArrivalCompleted
+                // Commands can consume drone parts between simulation steps, so compare
+                // with the last broadcast rather than only across advance().
+                if (activeRuntime.resourceCounts() != game.lastBroadcastResources)
+                    broadcastFleetResources(game, activeRuntime)
                 if (advanced > 0) {
-                    if (activeRuntime.resourceCounts() != resourcesBefore)
-                        broadcastFleetResources(game, activeRuntime)
                     if (activeRuntime.tick % 4L == 0L || snapshotRequired)
                         broadcastBattleSnapshot(game)
                 } else if (snapshotRequired) {
@@ -2199,6 +2203,7 @@ class CoopServer(
         var rollbackNotice: String? = null
         var checkpointRevision: Long? = null
         var runtime: HeadlessBattleRuntime? = null
+        var lastBroadcastResources: Map<Int, SeatResources>? = null
         var storeTransactions: CoopStoreTransactions? = null
         var lastRuntimeNanos = System.nanoTime()
         val tickQueued = AtomicBoolean(false)
