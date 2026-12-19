@@ -225,8 +225,11 @@ abstract class LivingCrew(blueprint: CrewBlueprint, anims: Animations, room: Roo
         val clonebay = owner?.clonebay
         if (clonebay == null) {
             // Without a clonebay, the player's lost them for good
-            if (owner != null && owner.isPlayerShip)
+            if (owner != null && owner.isPlayerShip) {
                 owner.sys.stats.crewLost++
+                if (owner.sys.isCoopMultiplayer)
+                    owner.coopCrewLost++
+            }
             return
         }
         clonebay.addDeadCrew(this)

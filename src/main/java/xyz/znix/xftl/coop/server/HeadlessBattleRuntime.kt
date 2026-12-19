@@ -20,7 +20,9 @@ import xyz.znix.xftl.coop.protocol.CampaignSectorClass
 import xyz.znix.xftl.coop.protocol.CAMPAIGN_WAIT_CHOICE_ID
 import xyz.znix.xftl.coop.protocol.COOP_TARGET_AUTOFIRE_FLAG
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
+import xyz.znix.xftl.coop.protocol.CoopGameOutcome
 import xyz.znix.xftl.coop.protocol.CoopMessage
+import xyz.znix.xftl.coop.protocol.CoopPlayerScore
 import xyz.znix.xftl.coop.protocol.SeatResources
 import xyz.znix.xftl.coop.protocol.SnapshotAntiShipBattery
 import xyz.znix.xftl.coop.protocol.SnapshotAntiShipBatteryTarget
@@ -52,6 +54,9 @@ import xyz.znix.xftl.coop.protocol.StoreCrewOffer
 import xyz.znix.xftl.coop.protocol.StoreOfferKind
 import xyz.znix.xftl.coop.protocol.StoreSaleSlot
 import xyz.znix.xftl.game.DialogueWindow
+import xyz.znix.xftl.game.Difficulty
+import xyz.znix.xftl.game.GameRecord
+import xyz.znix.xftl.game.GameStats
 import xyz.znix.xftl.game.HeadlessEventShipLoadGate
 import xyz.znix.xftl.game.EnergySource
 import xyz.znix.xftl.game.HeadlessEventSnapshot
@@ -244,6 +249,27 @@ data class BattleSnapshot(
     val musicTrackTitle: String?,
     val musicDanger: Boolean,
 )
+
+/**
+ * The standard score for one co-op captain: fleet progress and defeated ships
+ * are shared, while scrap rewards and permanent crew losses belong to their hull.
+ */
+internal fun cooperativeSeatScore(
+    sharedStats: GameStats,
+    sector: Int,
+    win: Boolean,
+    difficulty: Difficulty,
+    scrapCollected: Int,
+    crewLost: Int,
+): Int {
+    val seatStats = GameStats()
+    seatStats.beaconsExplored = sharedStats.beaconsExplored
+    seatStats.shipsDestroyed = sharedStats.shipsDestroyed
+    seatStats.shipsCrewKilled = sharedStats.shipsCrewKilled
+    seatStats.scrapCollected = scrapCollected
+    seatStats.crewLost = crewLost
+    return GameRecord.score(seatStats, sector, win, difficulty)
+}
 
 class HeadlessBattleRuntime(
     val game: InGameState,
@@ -462,6 +488,27 @@ class HeadlessBattleRuntime(
 
     fun resourceCounts(): Map<Int, SeatResources> = seatShips.toSortedMap().mapValues { (seatId, ship) ->
         SeatResources(seatId, ship.fuelCount, ship.missilesCount, ship.dronesCount, ship.scrap)
+    }
+
+    fun playerScores(outcome: CoopGameOutcome): List<CoopPlayerScore> {
+        val sector = game.currentBeacon.sector.sectorNumber + 1
+        val win = outcome == CoopGameOutcome.VICTORY
+        return seatShips.toSortedMap().map { (seatId, ship) ->
+            CoopPlayerScore(
+                seatId,
+                "",
+                cooperativeSeatScore(
+                    game.stats,
+                    sector,
+                    win,
+                    game.difficulty,
+                    ship.coopScrapCollected,
+                    ship.coopCrewLost,
+                ),
+                ship.coopScrapCollected,
+                ship.coopCrewLost,
+            )
+        }
     }
 
     fun resourcesState(revision: Long): CoopMessage.FleetResourcesState =

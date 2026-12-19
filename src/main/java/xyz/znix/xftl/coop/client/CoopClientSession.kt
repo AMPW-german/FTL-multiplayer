@@ -32,6 +32,7 @@ class CoopClientSession(val client: CoopClient) {
     var checkpointNotice: CoopMessage.CheckpointNotice? = null
     var leaveResult: CoopMessage.LeaveGameResult? = null
     var sessionEnded: CoopMessage.SessionEnded? = null
+    var gameFinished: CoopMessage.GameFinished? = null
     var gameRestarted: CoopMessage.GameRestarted? = null
     val departureNotices = ArrayDeque<CoopMessage.SeatDeparted>()
     val shipsJumpedAway = ArrayDeque<CoopMessage.ShipJumpedAway>()
@@ -89,6 +90,7 @@ class CoopClientSession(val client: CoopClient) {
             }
             is CoopMessage.LeaveGameResult -> leaveResult = message
             is CoopMessage.SessionEnded -> sessionEnded = message
+            is CoopMessage.GameFinished -> gameFinished = message
             is CoopMessage.GameRestarted -> restart(message)
             is CoopMessage.SeatDeparted -> departureNotices.addLast(message)
             is CoopMessage.ShipJumpedAway -> shipsJumpedAway.addLast(message)
@@ -114,6 +116,7 @@ class CoopClientSession(val client: CoopClient) {
         reconnectVote = null
         checkpointNotice = null
         seatReserved = null
+        gameFinished = null
         departureNotices.clear()
         shipsJumpedAway.clear()
         pings.clear()

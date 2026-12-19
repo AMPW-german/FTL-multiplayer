@@ -12,6 +12,7 @@ import xyz.znix.xftl.coop.protocol.EventSystemUpgradeReward
 import xyz.znix.xftl.coop.protocol.CoopCommandKind
 import xyz.znix.xftl.coop.protocol.CoopDifficulty
 import xyz.znix.xftl.coop.protocol.CoopFrameCodec
+import xyz.znix.xftl.coop.protocol.CoopGameOutcome
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.coop.protocol.DEFAULT_COOP_PING_RGB
 import xyz.znix.xftl.coop.protocol.LobbySeat
@@ -24,6 +25,7 @@ import xyz.znix.xftl.coop.protocol.SnapshotShip
 import xyz.znix.xftl.coop.protocol.SnapshotSystem
 import xyz.znix.xftl.coop.protocol.SnapshotWeapon
 import xyz.znix.xftl.Ship
+import xyz.znix.xftl.game.GameOverWindow
 import xyz.znix.xftl.game.StoreData
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -499,6 +501,7 @@ class CoopServer(
             )
         }
         peer.send(CoopMessage.GameStarted(game.id))
+        game.gameFinished?.let(peer::send)
         sendPauseState(game)
         if (game.reconnectVoteOpen)
             broadcastReconnectVote(game)
@@ -783,6 +786,7 @@ class CoopServer(
 
         clearCheckpoint(game.id)
         game.runtime = newRuntime
+        game.gameFinished = null
         game.storeTransactions = CoopStoreTransactions(newRuntime.game)
         game.encounterId++
         game.revision++
@@ -1383,6 +1387,7 @@ class CoopServer(
         game.revision++
         peer.send(CoopMessage.SeatReclaimed(game.id, seat.id, newCredential))
         peer.send(CoopMessage.GameStarted(game.id))
+        game.gameFinished?.let(peer::send)
         sendPauseState(game)
         broadcastLobby(game)
         refreshCampaignEligibility(game)
@@ -1897,6 +1902,7 @@ class CoopServer(
                 val activeRuntime = game.runtime ?: return@submit
                 if (!game.started || game.ended)
                     return@submit
+                broadcastGameFinishedIfNeeded(game, activeRuntime)
                 val advanced = activeRuntime.advance(elapsed)
                 val navigationJumpCompleted = activeRuntime.consumeNavigationJumpCompleted()
                 val jumpArrivalCompleted = activeRuntime.consumeJumpArrivalCompleted()
@@ -1925,6 +1931,7 @@ class CoopServer(
                 }
                 if (navigationJumpCompleted)
                     persistCheckpointIfStable(game, activeRuntime)
+                broadcastGameFinishedIfNeeded(game, activeRuntime)
                 advanceCampaign(game, activeRuntime, advanced > 0)
                 } finally {
                     game.tickQueued.set(false)
@@ -1973,6 +1980,26 @@ class CoopServer(
         } else if (ballot.reopenAfterTimeout(System.currentTimeMillis())) {
             broadcastCampaignBallot(game)
         }
+    }
+
+    private fun broadcastGameFinishedIfNeeded(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        if (game.gameFinished != null || !activeRuntime.game.isFinished)
+            return
+        val outcome = when (activeRuntime.game.finishedOutcome) {
+            GameOverWindow.Outcome.WIN -> CoopGameOutcome.VICTORY
+            GameOverWindow.Outcome.LOOSE_HULL -> CoopGameOutcome.HULL_DESTROYED
+            GameOverWindow.Outcome.LOOSE_CREW -> CoopGameOutcome.CREW_LOST
+            GameOverWindow.Outcome.LOOSE_BASE_DESTROYED -> CoopGameOutcome.BASE_DESTROYED
+            null -> return
+        }
+        val message = CoopMessage.GameFinished(
+            outcome,
+            activeRuntime.playerScores(outcome).map { score ->
+                score.copy(playerName = game.seats[score.seatId]?.name ?: "Seat ${score.seatId}")
+            },
+        )
+        game.gameFinished = message
+        game.seats.values.mapNotNull { it.connection }.forEach { it.send(message) }
     }
 
     private fun broadcastBattleSnapshot(game: Lobby) {
@@ -2203,6 +2230,7 @@ class CoopServer(
         var rollbackNotice: String? = null
         var checkpointRevision: Long? = null
         var runtime: HeadlessBattleRuntime? = null
+        var gameFinished: CoopMessage.GameFinished? = null
         var lastBroadcastResources: Map<Int, SeatResources>? = null
         var storeTransactions: CoopStoreTransactions? = null
         var lastRuntimeNanos = System.nanoTime()

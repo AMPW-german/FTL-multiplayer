@@ -61,6 +61,9 @@ public class InGameState extends MainGame.GameState {
     // Set once the game's lost or won, so it isn't saved any more
     private boolean finished;
 
+    @Nullable
+    private GameOverWindow.Outcome finishedOutcome;
+
     // True for the main menu's scene (see forMainMenu)
     private boolean menuScene;
 
@@ -4054,6 +4057,12 @@ public class InGameState extends MainGame.GameState {
         return finished;
     }
 
+    /** How the game ended, once it has; null while it's still running. */
+    @Nullable
+    public GameOverWindow.Outcome getFinishedOutcome() {
+        return finishedOutcome;
+    }
+
     /**
      * True for the main menu's scene (see {@link #forMainMenu}).
      */
@@ -4114,11 +4123,17 @@ public class InGameState extends MainGame.GameState {
      */
     public void gameOver(GameOverWindow.Outcome outcome) {
         gameOverShown = true;
+        finishedOutcome = outcome;
         if (shipUI != null) {
             shipUI.showGameOverScreen(outcome);
         } else {
             markFinished();
         }
+    }
+
+    public void markFinished(GameOverWindow.Outcome outcome) {
+        finishedOutcome = outcome;
+        markFinished();
     }
 
     public void markFinished() {
@@ -4493,8 +4508,11 @@ public class InGameState extends MainGame.GameState {
         player.setDronesCount(player.getDronesCount() + resources.getDroneParts());
         player.setMissilesCount(player.getMissilesCount() + resources.getMissiles());
         player.setScrap(player.getScrap() + resources.getScrap());
-        if (resources.getScrap() > 0)
+        if (resources.getScrap() > 0) {
             stats.setScrapCollected(stats.getScrapCollected() + resources.getScrap());
+            if (isCoopMultiplayer())
+                player.setCoopScrapCollected(player.getCoopScrapCollected() + resources.getScrap());
+        }
 
         for (Blueprint item : resources.getItems()) {
             player.addBlueprint(item, true);
@@ -4523,6 +4541,8 @@ public class InGameState extends MainGame.GameState {
             }
 
             stats.setCrewLost(stats.getCrewLost() + 1);
+            if (isCoopMultiplayer())
+                player.setCoopCrewLost(player.getCoopCrewLost() + 1);
             if (info.getTurnHostile()) {
                 crew.setOwnerShip(null);
             } else {

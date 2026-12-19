@@ -391,6 +391,13 @@ class CoopFrameCodecTest {
             CoopMessage.SessionEnded("HOST_LEFT", "game"),
             CoopMessage.SeatDeparted(2, "guest"),
             CoopMessage.GameRestarted("game", 8, 19),
+            CoopMessage.GameFinished(
+                CoopGameOutcome.VICTORY,
+                listOf(
+                    CoopPlayerScore(1, "captain", 2450, 830, 1),
+                    CoopPlayerScore(2, "guest", 2290, 720, 2),
+                ),
+            ),
             CoopMessage.ShipJumpedAway(8, 42),
             CoopMessage.PauseState(true, 1, false, 5),
             CoopMessage.ReconnectVoteState(listOf(1, 3), 1, 0, false, false, 5),
