@@ -591,6 +591,87 @@ class CoopServerTest {
     }
 
     @Test
+    fun resourceCountsChangedByCommandsAreReplicatedWithoutWaitingForAJump() {
+        var runtime: HeadlessBattleRuntime? = null
+        val runtimeFactory = object : CoopRuntimeFactory {
+            override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
+                error("Per-seat hulls are required")
+
+            override fun createFleet(gameId: String, seats: List<CoopSeatLoadout>): HeadlessBattleRuntime =
+                createFleet(gameId, seats, CoopDifficulty.NORMAL)
+
+            override fun createFleet(
+                gameId: String,
+                seats: List<CoopSeatLoadout>,
+                difficulty: CoopDifficulty,
+            ): HeadlessBattleRuntime {
+                val kit = InGameTest(
+                    extraBlueprints = listOf(RESOURCE_SYNC_SHIP_XML),
+                    playerShip = RESOURCE_SYNC_PLAYER_SHIP,
+                )
+                kit.powerUpAll()
+                val seatShips = mutableMapOf(1 to kit.player)
+                seats.filter { it.seatId != 1 }.forEach { loadout ->
+                    seatShips[loadout.seatId] = kit.state.addHeadlessCoopAlly(loadout.seatId, RESOURCE_SYNC_PLAYER_SHIP)
+                }
+                return HeadlessBattleRuntime(kit.state, seatShips = seatShips).also { runtime = it }
+            }
+        }
+
+        withServer(
+            runtimeFactory = runtimeFactory,
+            availableHullIds = setOf(RESOURCE_SYNC_PLAYER_SHIP),
+            defaultHullId = RESOURCE_SYNC_PLAYER_SHIP,
+        ) { server ->
+            val host = connect(server)
+            val lobby = create(host)
+            val guest = connect(server)
+            join(guest, lobby.inviteCode)
+            host.receive<CoopMessage.LobbyState>()
+            val revision = start(host, guest)
+
+            val activeRuntime = runtime ?: error("Runtime was not created")
+            val hostShip = activeRuntime.shipForSeat(1) ?: error("Host ship missing")
+            assertEquals(2, hostShip.dronesCount)
+            assertEquals(
+                2,
+                host.receiveIgnoringSessionNoiseWithin<CoopMessage.FleetResourcesState>()
+                    .seats.single { it.seatId == 1 }.droneParts,
+            )
+            assertEquals(
+                2,
+                guest.receiveIgnoringSessionNoiseWithin<CoopMessage.FleetResourcesState>()
+                    .seats.single { it.seatId == 1 }.droneParts,
+            )
+
+            var commandId = 1L
+            var commandRevision = revision
+            var result: CoopMessage.CommandResult
+            do {
+                host.send(CoopMessage.Command(commandId, 1, 0, commandRevision, CoopCommandKind.SET_DRONE_POWER, 1))
+                result = host.receiveIgnoringSessionNoiseWithin()
+                if (result.reason == "STALE_REVISION") {
+                    commandRevision = result.revision
+                    commandId++
+                }
+            } while (result.reason == "STALE_REVISION" && commandId < 10)
+            assertTrue(result.reason, result.accepted)
+            assertEquals(1, hostShip.dronesCount)
+
+            assertEquals(
+                1,
+                host.receiveIgnoringSessionNoiseWithin<CoopMessage.FleetResourcesState>()
+                    .seats.single { it.seatId == 1 }.droneParts,
+            )
+            assertEquals(
+                1,
+                guest.receiveIgnoringSessionNoiseWithin<CoopMessage.FleetResourcesState>()
+                    .seats.single { it.seatId == 1 }.droneParts,
+            )
+        }
+    }
+
+    @Test
     fun duplicateCommandsReturnOneAuthoritativeResultAndOldIdsAreRejected() {
         val handled = AtomicInteger()
         withServer(commandHandler = { _, _, command ->
@@ -1167,6 +1248,24 @@ class CoopServerTest {
         fun <T : CoopMessage> receive(): T =
             requireNotNull(CoopFrameCodec.read(input)) { "Server closed the connection" } as T
 
+        inline fun <reified T : CoopMessage> receiveIgnoringSessionNoiseWithin(timeoutMillis: Long = 2_000): T {
+            val deadline = System.currentTimeMillis() + timeoutMillis
+            while (System.currentTimeMillis() < deadline) {
+                val message = receive<CoopMessage>()
+                if (message is T)
+                    return message
+                if (message !is CoopMessage.BattleSnapshot &&
+                    message !is CoopMessage.CampaignBallotState &&
+                    message !is CoopMessage.CampaignEventState &&
+                    message !is CoopMessage.FleetResourcesState &&
+                    message !is CoopMessage.LobbyState &&
+                    message !is CoopMessage.PauseState &&
+                    message !is CoopMessage.StoreInventoryState)
+                    error("Expected ${T::class.simpleName}, got $message")
+            }
+            throw AssertionError("Timed out waiting for ${T::class.simpleName}")
+        }
+
         inline fun <reified T : CoopMessage> receiveIgnoringSessionNoise(): T {
             while (true) {
                 val message = receive<CoopMessage>()
@@ -1196,3 +1295,37 @@ class CoopServerTest {
         override fun close() = socket.close()
     }
 }
+
+internal const val RESOURCE_SYNC_PLAYER_SHIP = "PLAYER_SHIP_RESOURCE_SYNC_TEST"
+
+internal const val RESOURCE_SYNC_SHIP_XML = """
+<FTL>
+    <systemBlueprint name="drones">
+        <type>drones</type>
+        <startPower>1</startPower>
+        <maxPower>1</maxPower>
+        <cost>1</cost>
+        <upgradeCost/>
+    </systemBlueprint>
+    <droneBlueprint name="TEST_RESOURCE_SYNC_REPAIR">
+        <type>SHIP_REPAIR</type>
+        <power>1</power>
+        <speed>5</speed>
+        <droneImage>test_ship_repair</droneImage>
+    </droneBlueprint>
+    <shipBlueprint name="PLAYER_SHIP_RESOURCE_SYNC_TEST" layout="test_ship" img="test_ship">
+        <health amount="30"/>
+        <maxPower amount="30"/>
+        <systemList>
+            <oxygen power="1" max="1" room="0"/>
+            <pilot power="1" max="1" room="1"/>
+            <engines power="1" max="1" room="2"/>
+            <weapons power="1" max="1" room="3"/>
+            <drones power="1" max="1" room="4"/>
+        </systemList>
+        <droneList count="1" drones="2">
+            <drone name="TEST_RESOURCE_SYNC_REPAIR"/>
+        </droneList>
+    </shipBlueprint>
+</FTL>
+"""
