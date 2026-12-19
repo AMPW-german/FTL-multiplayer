@@ -16,6 +16,7 @@ import xyz.znix.xftl.coop.protocol.CoopFrameCodec
 import xyz.znix.xftl.coop.protocol.CoopMessage
 import xyz.znix.xftl.game.BossRewards
 import xyz.znix.xftl.game.DialogueWindow
+import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.ResourceSet
 import xyz.znix.xftl.sector.Event
 import xyz.znix.xftl.testkit.InGameTest
@@ -27,6 +28,52 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 
 class CoopEventRewardsTest {
+    @Test
+    fun combatScrapIsSplitEvenlyWithRemaindersCarriedIntoLaterCombatRewards() {
+        val kit = rewardTestKit()
+        val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        val event = rewardEvent(kit, "TEST_FIXED_WEAPON_REWARD")
+        val resources = ResourceSet().apply { this[Resource.SCRAP] = 11 }
+        val scrapBefore = listOf(kit.player.scrap, ally.scrap)
+
+        kit.state.giveHeadlessCoopCombatEventResources(resources, event)
+        assertEquals(scrapBefore.map { it + 5 }, listOf(kit.player.scrap, ally.scrap))
+
+        kit.state.giveHeadlessCoopCombatEventResources(resources, event)
+        assertEquals(scrapBefore.map { it + 11 }, listOf(kit.player.scrap, ally.scrap))
+    }
+
+    @Test
+    fun nonCombatScrapRewardsStillCopyToEachCoopHull() {
+        val kit = rewardTestKit()
+        val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        val event = rewardEvent(kit, "TEST_FIXED_WEAPON_REWARD")
+        val resources = ResourceSet().apply { this[Resource.SCRAP] = 11 }
+        val scrapBefore = listOf(kit.player.scrap, ally.scrap)
+
+        kit.state.giveHeadlessCoopEventResources(resources, event)
+
+        assertEquals(scrapBefore.map { it + 11 }, listOf(kit.player.scrap, ally.scrap))
+    }
+
+    @Test
+    fun combatRewardEventPreviewAndApplicationUseTheSplitScrapShare() {
+        val kit = rewardTestKit()
+        val ally = kit.state.addHeadlessCoopAlly(2, REWARD_SHIP)
+        val runtime = HeadlessBattleRuntime(
+            kit.state,
+            seatShips = mapOf(1 to kit.player, 2 to ally),
+        )
+        val scrapBefore = listOf(kit.player.scrap, ally.scrap)
+
+        kit.state.showCombatRewardEventDialogue(rewardEvent(kit, "TEST_SCRAP_REWARD"), 19)
+        val snapshot = runtime.headlessEventState()?.second ?: error("No combat reward event is open")
+        assertEquals(5, snapshot.rewards.resources[Resource.SCRAP.name])
+
+        assertTrue(runtime.chooseHeadlessEventOption("continue"))
+        assertEquals(scrapBefore.map { it + 5 }, listOf(kit.player.scrap, ally.scrap))
+    }
+
     @Test
     fun randomWeaponEventRollsIndependentlyForEachCoopHull() {
         val kit = rewardTestKit()
@@ -709,6 +756,10 @@ class CoopEventRewardsTest {
     <event name="TEST_FIXED_WEAPON_REWARD">
         <text>You find a specified weapon.</text>
         <weapon name="TEST_REWARD_WEAPON_1"/>
+    </event>
+    <event name="TEST_SCRAP_REWARD">
+        <text>You strip the wreck for scrap.</text>
+        <item_modify><item type="scrap" min="11" max="11"/></item_modify>
     </event>
     <event name="TEST_LIST_WEAPON_REWARD">
         <text>You find a weapon from the list.</text>

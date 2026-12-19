@@ -121,7 +121,7 @@ class FleetRewards(private val game: InGameState) {
         if (game.shipUI != null) {
             game.shipUI.showSyntheticDialogue(event)
         } else {
-            game.giveHeadlessCoopPlainResources(event.resources)
+            game.giveHeadlessCoopCombatPlainResources(event.resources)
         }
     }
 

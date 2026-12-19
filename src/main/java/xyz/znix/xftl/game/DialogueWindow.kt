@@ -934,7 +934,7 @@ class DialogueWindow private constructor(
             event.event.deserialisationId,
             event.text ?: "",
             extraText,
-            eventRewardSnapshot(event.resources),
+            eventRewardSnapshot(event.resources, game.isCoopCombatRewardEvent(event.event)),
             options.mapNotNull { option ->
                 if (option.isDebugSkip)
                     return@mapNotNull null
@@ -966,7 +966,7 @@ class DialogueWindow private constructor(
         return true
     }
 
-    private fun eventRewardSnapshot(resources: ResourceSet): EventRewardSnapshot {
+    private fun eventRewardSnapshot(resources: ResourceSet, combatScrapReward: Boolean = false): EventRewardSnapshot {
         val coopShips = if (headlessPersonalCoop) listOf(playerShip) else game.headlessCoopPlayerShips
         val itemIdsBySeat = if (headless && (headlessPersonalCoop || coopShips.size > 1) && resources.hasRandomRewardItems) {
             coopShips.mapNotNull { ship ->
@@ -978,8 +978,11 @@ class DialogueWindow private constructor(
         } else {
             emptyMap()
         }
+        val resourceAmounts = resources.entries.associate { it.key.name to it.value }.toMutableMap()
+        if (combatScrapReward && coopShips.size > 1)
+            resourceAmounts[Resource.SCRAP.name] = game.previewCoopCombatScrapShare(resources.scrap)
         return EventRewardSnapshot(
-            resources.entries.associate { it.key.name to it.value },
+            resourceAmounts,
             resources.items.map { it.name },
             resources.crew.map { it.race.name to it.name },
             resources.lostCrew.map { it.crew.info.name },
@@ -1068,8 +1071,11 @@ class DialogueWindow private constructor(
         } else {
             listOf(playerShip)
         }
+        val combatScrapReward = headless && !headlessPersonalCoop && game.consumeCoopCombatRewardEvent(event.event)
         if (headlessPersonalCoop)
             game.giveHeadlessCoopPersonalEventResources(event.resources, playerShip)
+        else if (headless && playerShips.size > 1 && combatScrapReward)
+            game.giveHeadlessCoopCombatEventResources(event.resources, event.event)
         else if (headless && playerShips.size > 1)
             game.giveHeadlessCoopEventResources(event.resources, event.event)
         else

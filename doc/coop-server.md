@@ -157,7 +157,10 @@ for each hull from the same allowed pool; duplicates appear only when those
 independent rolls choose the same blueprint. Randomly generated crew keep the
 same species but receive distinct names and appearances per hull, while
 event-named crew are duplicated unchanged. Fleet effects such as quests,
-counters, map reveal, and pursuit are applied once.
+counters, map reveal, and pursuit are applied once. Positive scrap from
+combat victories is instead pooled across the defeated hostile hulls and
+split evenly across the fleet; an indivisible remainder stays in the pool
+for later combat rewards rather than being copied to every hull.
 Campaign-map snapshots carry the server-computed scan visibility for every
 beacon; Long Range Scanners and Chorus-piercing vision are shared across
 surviving hulls, so one scanner or scout affects every captain's map.
