@@ -3676,7 +3676,7 @@ class HeadlessGameContentTest {
     }
 
     @Test
-    fun serverResolvesStockEventAfterStrictMajorityVote() {
+    fun serverWaitsForEveryVoteBeforeResolvingStockEvent() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
 
@@ -3707,83 +3707,111 @@ class HeadlessGameContentTest {
                 server.start()
                 connect(server.localPort).use { host ->
                     connect(server.localPort).use { guest ->
-                        host.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
-                        guest.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
-                        host.receive<CoopMessage.HelloAccepted>()
-                        guest.receive<CoopMessage.HelloAccepted>()
-                        host.send(CoopMessage.CreateLobby("host"))
-                        val lobby = host.receive<CoopMessage.LobbyCreated>()
-                        host.receive<CoopMessage.LobbyState>()
-                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
-                        guest.receive<CoopMessage.LobbyJoined>()
-                        host.receive<CoopMessage.LobbyState>()
-                        guest.receive<CoopMessage.LobbyState>()
-                        guest.send(CoopMessage.SetReady(true))
-                        host.receive<CoopMessage.LobbyState>()
-                        guest.receive<CoopMessage.LobbyState>()
-                        host.send(CoopMessage.StartLobby)
-                        host.receive<CoopMessage.GameStarted>()
-                        guest.receive<CoopMessage.GameStarted>()
-                        val hostEvent = host.receiveCampaignEvent()
-                        val guestEvent = guest.receiveCampaignEvent()
-                        assertEquals(withoutRewardItems(hostEvent), withoutRewardItems(guestEvent))
-                        assertTrue(hostEvent.presentation.open)
-                        val hostBallot = host.receiveCampaignBallot()
-                        val guestBallot = guest.receiveCampaignBallot()
-                        assertEquals(hostBallot, guestBallot)
-                        assertEquals(CampaignBallotKind.EVENT, hostBallot.kind)
-                        host.receiveCampaignLobbyState()
-                        guest.receiveCampaignLobbyState()
-                        val validChoice = hostEvent.presentation.choices.first {
-                            it.enabled && it.choiceId in hostBallot.choices.map { c -> c.choiceId }
-                        }
+                        connect(server.localPort).use { third ->
+                            val peers = listOf(host, guest, third)
+                            peers.forEach {
+                                it.send(CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint))
+                                it.receive<CoopMessage.HelloAccepted>()
+                            }
+                            host.send(CoopMessage.CreateLobby("host"))
+                            val lobby = host.receive<CoopMessage.LobbyCreated>()
+                            host.receive<CoopMessage.LobbyState>()
+                            guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                            guest.receive<CoopMessage.LobbyJoined>()
+                            peers.take(2).forEach { it.receive<CoopMessage.LobbyState>() }
+                            third.send(CoopMessage.JoinLobby(lobby.inviteCode, "third"))
+                            third.receive<CoopMessage.LobbyJoined>()
+                            peers.forEach { it.receive<CoopMessage.LobbyState>() }
+                            listOf(guest, third).forEach { peer ->
+                                peer.send(CoopMessage.SetReady(true))
+                                peers.forEach { it.receive<CoopMessage.LobbyState>() }
+                            }
+                            host.send(CoopMessage.StartLobby)
+                            peers.forEach { it.receive<CoopMessage.GameStarted>() }
 
-                        host.send(CoopMessage.CampaignVote(hostBallot.ballotId, hostBallot.revision, validChoice.choiceId))
-                        assertTrue(host.receive<CoopMessage.CampaignVoteResult>().accepted)
-                        val updated = host.receiveCampaignBallot()
-                        guest.receiveCampaignBallot()
-                        guest.send(CoopMessage.CampaignVote(updated.ballotId, updated.revision, validChoice.choiceId))
-                        assertTrue(guest.receive<CoopMessage.CampaignVoteResult>().accepted)
-                        val resolved = guest.receiveCampaignBallot()
-                        assertEquals(validChoice.choiceId, resolved.resolvedChoiceId)
-                        val nextEvent = guest.receiveCampaignEvent()
-                        assertTrue(nextEvent.presentation.revision > hostEvent.presentation.revision)
-                        assertFalse(nextEvent.presentation.open)
-                        assertEquals(resolved, host.receiveCampaignBallot())
-                        var navigationBallot = host.receiveCampaignBallot()
-                        while (navigationBallot.ballotId == resolved.ballotId)
-                            navigationBallot = host.receiveCampaignBallot()
-                        assertEquals(CampaignBallotKind.NAVIGATION, navigationBallot.kind)
-                        var guestNavigationBallot = guest.receiveCampaignBallot()
-                        while (guestNavigationBallot.ballotId == resolved.ballotId)
-                            guestNavigationBallot = guest.receiveCampaignBallot()
-                        assertEquals(navigationBallot, guestNavigationBallot)
-                        val battle = host.receiveBattleSnapshot()
-                        val hostShip = battle.ships.first { it.ownerSeatId == 1 }
-                        val poweredSystem = hostShip.systems.first { it.selectedPower > 0 }
-                        fun sendPowerOrder(commandId: Long, revision: Long) {
-                            host.send(
-                                redistributionCommand(
-                                    commandId,
-                                    battle.encounterId,
-                                    revision,
-                                    hostShip,
-                                    poweredSystem.id,
-                                    poweredSystem.selectedPower - 1,
+                            val events = peers.map { it.receiveCampaignEvent() }
+                            val hostEvent = events.first()
+                            assertEquals(withoutRewardItems(hostEvent), withoutRewardItems(events[1]))
+                            assertEquals(withoutRewardItems(hostEvent), withoutRewardItems(events[2]))
+                            assertTrue(hostEvent.presentation.open)
+                            val ballots = peers.map { it.receiveCampaignBallot() }
+                            val hostBallot = ballots.first()
+                            assertEquals(hostBallot, ballots[1])
+                            assertEquals(hostBallot, ballots[2])
+                            assertEquals(CampaignBallotKind.EVENT, hostBallot.kind)
+                            assertEquals(listOf(1, 2, 3), hostBallot.eligibleSeatIds)
+                            peers.forEach { it.receiveCampaignLobbyState() }
+                            val validChoice = hostEvent.presentation.choices.first {
+                                it.enabled && it.choiceId in hostBallot.choices.map { c -> c.choiceId }
+                            }
+
+                            host.send(CoopMessage.CampaignVote(hostBallot.ballotId, hostBallot.revision, validChoice.choiceId))
+                            assertTrue(host.receive<CoopMessage.CampaignVoteResult>().accepted)
+                            val firstUpdate = host.receiveCampaignBallot()
+                            assertNull(firstUpdate.resolvedChoiceId)
+                            assertEquals(firstUpdate, guest.receiveCampaignBallot())
+                            assertEquals(firstUpdate, third.receiveCampaignBallot())
+
+                            guest.send(CoopMessage.CampaignVote(firstUpdate.ballotId, firstUpdate.revision, validChoice.choiceId))
+                            val guestVoteResult = guest.receiveCampaignVoteResult()
+                            assertTrue(guestVoteResult.accepted)
+                            assertNull(guestVoteResult.resolvedChoiceId)
+                            val majorityUpdate = guest.receiveCampaignBallot()
+                            assertNull(majorityUpdate.resolvedChoiceId)
+                            assertEquals(2, majorityUpdate.votes.size)
+                            assertEquals(majorityUpdate, host.receiveCampaignBallot())
+                            assertEquals(majorityUpdate, third.receiveCampaignBallot())
+
+                            third.send(CoopMessage.CampaignVote(majorityUpdate.ballotId, majorityUpdate.revision, validChoice.choiceId))
+                            val thirdVoteResult = third.receiveCampaignVoteResult()
+                            assertTrue(thirdVoteResult.accepted)
+                            assertEquals(validChoice.choiceId, thirdVoteResult.resolvedChoiceId)
+                            val resolved = third.receiveCampaignBallot()
+                            assertEquals(validChoice.choiceId, resolved.resolvedChoiceId)
+                            val nextEvent = third.receiveCampaignEvent()
+                            assertTrue(nextEvent.presentation.revision > hostEvent.presentation.revision)
+                            assertFalse(nextEvent.presentation.open)
+                            assertEquals(resolved, host.receiveCampaignBallot())
+                            assertEquals(resolved, guest.receiveCampaignBallot())
+
+                            val navigationBallots = peers.map { peer ->
+                                var ballot = peer.receiveCampaignBallot()
+                                while (ballot.ballotId == resolved.ballotId)
+                                    ballot = peer.receiveCampaignBallot()
+                                ballot
+                            }
+                            val navigationBallot = navigationBallots.first()
+                            assertEquals(CampaignBallotKind.NAVIGATION, navigationBallot.kind)
+                            assertEquals(navigationBallot, navigationBallots[1])
+                            assertEquals(navigationBallot, navigationBallots[2])
+
+                            val battle = host.receiveBattleSnapshot()
+                            val hostShip = battle.ships.first { it.ownerSeatId == 1 }
+                            val poweredSystem = hostShip.systems.first { it.selectedPower > 0 }
+                            fun sendPowerOrder(commandId: Long, revision: Long) {
+                                host.send(
+                                    redistributionCommand(
+                                        commandId,
+                                        battle.encounterId,
+                                        revision,
+                                        hostShip,
+                                        poweredSystem.id,
+                                        poweredSystem.selectedPower - 1,
+                                    )
                                 )
-                            )
+                            }
+                            sendPowerOrder(1, battle.revision)
+                            var powerResult = host.receiveIgnoringSnapshots<CoopMessage.CommandResult>()
+                            if (powerResult.reason == "STALE_REVISION") {
+                                sendPowerOrder(2, powerResult.revision)
+                                powerResult = host.receiveIgnoringSnapshots()
+                            }
+                            assertTrue("Power order rejected: ${powerResult.reason}", powerResult.accepted)
+                            host.send(CoopMessage.CampaignVote(hostBallot.ballotId, hostBallot.revision, validChoice.choiceId))
+                            val duplicate = host.receiveCampaignVoteResult()
+                            assertFalse(duplicate.accepted)
+                            assertEquals("NO_ACTIVE_BALLOT", duplicate.reason)
                         }
-                        sendPowerOrder(1, battle.revision)
-                        var powerResult = host.receiveIgnoringSnapshots<CoopMessage.CommandResult>()
-                        if (powerResult.reason == "STALE_REVISION") {
-                            sendPowerOrder(2, powerResult.revision)
-                            powerResult = host.receiveIgnoringSnapshots()
-                        }
-                        assertTrue("Power order rejected: ${powerResult.reason}", powerResult.accepted)
-                        host.send(CoopMessage.CampaignVote(hostBallot.ballotId, hostBallot.revision, validChoice.choiceId))
-                        val duplicate = host.receiveCampaignVoteResult()
-                        assertFalse(duplicate.accepted)
-                        assertEquals("NO_ACTIVE_BALLOT", duplicate.reason)
                     }
                 }
             }

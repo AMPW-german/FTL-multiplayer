@@ -1212,7 +1212,7 @@ class CoopServer(
             choices.map { it.choiceId },
             now,
             campaignBallotTimeoutMillis,
-            allVotesRequired = kind == CampaignBallotKind.NAVIGATION,
+            allVotesRequired = true,
             unanimous = retreat,
         )
         game.campaignBallotKind = kind

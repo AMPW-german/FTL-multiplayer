@@ -166,8 +166,8 @@ beacon; Long Range Scanners and Chorus-piercing vision are shared across
 surviving hulls, so one scanner or scout affects every captain's map.
 Resource costs are offered only when every hull can pay; a blue option is
 eligible when any co-op hull meets its equipment requirement. Event text, legal choices,
-and typed reward previews are sent in revisioned state; a strict majority
-selects each choice, which is applied once.
+and typed reward previews are sent in revisioned state; every eligible captain
+must vote before a strict majority selects each choice, which is applied once.
 
 Ship-local transaction events are instead presented independently to every
 surviving captain: refuelling, repair, missile and drone-part sales,
