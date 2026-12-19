@@ -2022,7 +2022,10 @@ class CoopServer(
                     ship.powerReserve,
                     ship.blockedReactorPower,
                     ship.weapons.map {
-                        SnapshotWeapon(it.slot, it.blueprintId, it.powered, it.chargeProgress, it.chainCount, it.targetRoomId, it.autofire, it.firing, it.firingProgress)
+                        SnapshotWeapon(
+                            it.slot, it.blueprintId, it.powered, it.chargeProgress, it.chainCount,
+                            it.targetRoomId, it.autofire, it.firing, it.firingProgress, it.extraCharges,
+                        )
                     },
                     ship.ownerSeatId,
                     ship.ftlChargeProgress,

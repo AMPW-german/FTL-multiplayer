@@ -167,7 +167,7 @@ class CoopFrameCodecTest {
                         reactorPower = 8,
                         powerReserve = listOf(SnapshotPowerSource("reactor", 3), SnapshotPowerSource("battery", 1)),
                         blockedReactorPower = 2,
-                        weapons = listOf(SnapshotWeapon(0, "LASER_BURST_1", true, 0.5f, 3, 2, true, true, 0.25f)),
+                        weapons = listOf(SnapshotWeapon(0, "LASER_BURST_1", true, 0.5f, 3, 2, true, true, 0.25f, extraCharges = 2)),
                         dronePower = listOf(SnapshotDronePower(0, true), SnapshotDronePower(1, false)),
                         ownerSeatId = 1,
                         ftlChargeProgress = 0.45f,

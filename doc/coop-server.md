@@ -28,7 +28,7 @@ development shortcut: new campaigns start in the sector before the last stand,
 which is topped up to at least six stores, and each fleet hull starts with
 100,000 scrap, one Vulcan, and two Flak I guns instead of its usual weapons.
 A legacy `--fingerprint` argument is accepted only if it matches the calculated value.
-Clients must use protocol version 63 and the same build and gameplay fingerprint.
+Clients must use protocol version 64 and the same build and gameplay fingerprint.
 TCP messages use a four-byte big-endian length prefix and a maximum frame size
 of 256 KiB.
 
