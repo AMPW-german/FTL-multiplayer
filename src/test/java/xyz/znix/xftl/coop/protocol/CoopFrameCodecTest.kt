@@ -73,6 +73,7 @@ class CoopFrameCodecTest {
             CoopMessage.Command(26, 4, 12, 7, CoopCommandKind.ACTIVATE_LOCKDOWN, 0),
             CoopMessage.Command(27, 4, 13, 7, CoopCommandKind.ACTIVATE_CLOAKING, 0),
             CoopMessage.Command(28, 4, 14, 7, CoopCommandKind.ACTIVATE_BATTERY, 0),
+            CoopMessage.Command(29, 4, 22, 7, CoopCommandKind.DISMISS_CREW, 0),
             CoopMessage.Command(
                 15, 4, 2, 7, CoopCommandKind.TARGET_BEAM, 3,
                 beamTarget = BeamTarget(17, 23, 0.25f, 60),

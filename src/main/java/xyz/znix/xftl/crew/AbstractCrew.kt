@@ -1861,11 +1861,12 @@ abstract class AbstractCrew(
      * we're exactly pixel-aligned.
      */
     fun findNearestRoomPos(): RoomPoint {
-        return RoomPoint(
-            room,
-            (pixelPositionCentre.x - room.offsetX) / ROOM_SIZE,
-            (pixelPositionCentre.y - room.offsetY) / ROOM_SIZE
-        )
+        val x = (pixelPositionCentre.x - room.offsetX) / ROOM_SIZE
+        val y = (pixelPositionCentre.y - room.offsetY) / ROOM_SIZE
+        // A projection can receive a new room before its interpolated position crosses the door.
+        if (isCoopProjection)
+            return RoomPoint(room, x.coerceIn(0, room.width - 1), y.coerceIn(0, room.height - 1))
+        return RoomPoint(room, x, y)
     }
 
     private fun positionChanged() {

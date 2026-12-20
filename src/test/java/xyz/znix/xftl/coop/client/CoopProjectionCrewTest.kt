@@ -144,6 +144,23 @@ class CoopProjectionCrewTest {
     }
 
     @Test
+    fun projectionCanChangeRoomsWhileItsPixelPositionLagsBehind() {
+        val kit = InGameTest()
+        val ship = kit.player
+        val source = ship.rooms[1]
+        val destination = ship.rooms[0]
+        val crew = kit.addCrew(ship, source)
+        crew.isCoopProjection = true
+        crew.setCoopProjectionAnimation(coopAnimation(AbstractCrew.Action.MOVING, ""))
+        val target = RoomPoint(ship.rooms[2], 0, 0)
+
+        crew.setCoopProjectionState(destination, destination.offsetX.toFloat(), destination.offsetY.toFloat(), target)
+
+        assertSame(destination, crew.room)
+        assertEquals(target, crew.pathingTarget)
+    }
+
+    @Test
     fun projectionCrystalLockdownTicksAndUnsealsDoors() {
         val kit = InGameTest(
             extraBlueprints = listOf(CRYSTAL_BLUEPRINT),

@@ -57,6 +57,17 @@ class HeadlessEventShipLoadGate {
     private val loadedEvents = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Event, Boolean>())
 
     fun claim(event: Event): Boolean = loadedEvents.add(event)
+
+    internal fun save(parent: Element) {
+        loadedEvents.map { it.deserialisationId }.sorted().forEach {
+            parent.addContent(Element("loadedEvent").setAttribute("id", it))
+        }
+    }
+
+    internal fun restore(parent: Element, game: InGameState) {
+        for (element in parent.getChildren("loadedEvent"))
+            claim(game.eventManager.getByDeserialisationId(element.getAttributeValue("id")))
+    }
 }
 
 class DialogueWindow private constructor(
@@ -97,7 +108,7 @@ class DialogueWindow private constructor(
      */
     private var currentEvent: EvaluatedEvent? = null
 
-    private lateinit var options: List<EvaluatedEvent>
+    private var options: List<EvaluatedEvent> = emptyList()
 
     private val optionBoundingBoxes = ArrayList<Rectangle>()
     private var hoveredOption: Int? = null
@@ -1227,9 +1238,13 @@ class DialogueWindow private constructor(
     }
 
     fun saveToXML(elem: Element, refs: ObjectRefs) {
+        if (headless)
+            elem.setAttribute("extraText", extraText)
         currentEvent?.let { event ->
             val currentEventElem = Element("currentEvent")
             saveEEToXML(event, currentEventElem, refs)
+            if (headless && game.isCoopCombatRewardEvent(event.event))
+                currentEventElem.setAttribute("combatReward", "true")
             elem.addContent(currentEventElem)
         }
 
@@ -1239,7 +1254,7 @@ class DialogueWindow private constructor(
             elem.addContent(syntheticElem)
 
             val resourcesElem = Element("resources")
-            ev.resources.saveToXML(resourcesElem, refs)
+            ev.resources.saveToXML(resourcesElem, refs, checkpointReward = headless)
             syntheticElem.addContent(resourcesElem)
         }
 
@@ -1259,10 +1274,17 @@ class DialogueWindow private constructor(
      */
     constructor(game: InGameState, playerShip: Ship, elem: Element, refs: RefLoader, close: () -> Unit)
             : this(game, playerShip, close, false) {
+        loadFromXML(elem, refs)
+    }
 
+    private fun loadFromXML(elem: Element, refs: RefLoader) {
+        extraText = elem.getAttributeValue("extraText").orEmpty()
         val currentEventElem = elem.getChild("currentEvent")
         if (currentEventElem != null) {
-            currentEvent = loadEEFromXML(currentEventElem, refs)
+            currentEvent = loadEEFromXML(currentEventElem, refs).also {
+                if (headless && currentEventElem.getAttributeValue("combatReward") == "true")
+                    game.markCoopCombatRewardEvent(it.event)
+            }
         }
 
         for (syntheticElem in elem.getChildren("syntheticEvent")) {
@@ -1285,7 +1307,6 @@ class DialogueWindow private constructor(
         }
     }
 
-    @Suppress("UNUSED_PARAMETER")
     private fun saveEEToXML(event: EvaluatedEvent, elem: Element, refs: ObjectRefs) {
         if (event.isContinue) {
             elem.setAttribute("continue", "true")
@@ -1295,9 +1316,13 @@ class DialogueWindow private constructor(
         SaveUtil.addAttr(elem, "eventId", event.event.deserialisationId)
         SaveUtil.addAttr(elem, "choiceId", event.choice?.deserialisationId ?: "")
         SaveUtil.addAttrInt(elem, "seed", event.seed)
+        if (headless) {
+            val reward = Element("resources")
+            event.resources.saveToXML(reward, refs, checkpointReward = true)
+            elem.addContent(reward)
+        }
     }
 
-    @Suppress("UNUSED_PARAMETER")
     private fun loadEEFromXML(elem: Element, refs: RefLoader): EvaluatedEvent {
         if (elem.getAttributeValue("continue") == "true") {
             return continueEvent
@@ -1313,7 +1338,8 @@ class DialogueWindow private constructor(
 
         val seed = SaveUtil.getAttrInt(elem, "seed")
 
-        return EvaluatedEvent(event, game, choice, seed)
+        val savedResources = elem.getChild("resources")?.let { ResourceSet(it, refs, game) }
+        return EvaluatedEvent(event, game, choice, seed, resourceShip = personalResourceShip, savedResources = savedResources)
     }
 
     /**
@@ -1339,6 +1365,7 @@ class DialogueWindow private constructor(
          */
         val isDebugSkip: Boolean = false,
         val resourceShip: Ship? = null,
+        savedResources: ResourceSet? = null,
     ) {
         // The order this is used in must be deterministic, so only
         // the resources can lazy-use this.
@@ -1346,7 +1373,7 @@ class DialogueWindow private constructor(
 
         val isContinue: Boolean = eventInt == null
         val event: Event get() = eventInt ?: throw Exception("Continue does not have an event")
-        val resources by lazy { event.resolveResources(game, rand, resourceShip) }
+        val resources by lazy { savedResources ?: event.resolveResources(game, rand, resourceShip) }
         val text: String? = eventInt?.text?.resolve(rand)
 
         /**
@@ -1418,6 +1445,16 @@ class DialogueWindow private constructor(
     }
 
     companion object {
+        internal fun restoreHeadless(
+            game: InGameState,
+            ship: Ship,
+            element: Element,
+            refs: RefLoader,
+            gate: HeadlessEventShipLoadGate? = null,
+        ): DialogueWindow =
+            DialogueWindow(game, ship, {}, headless = true, headlessPersonalCoop = gate != null, shipLoadGate = gate)
+                .also { it.loadFromXML(element, refs) }
+
         internal fun forHeadless(
             game: InGameState,
             playerShip: Ship,

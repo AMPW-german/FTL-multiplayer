@@ -141,7 +141,7 @@ class CoopServerTest {
 
     @Test
     fun sessionsCanStartAndPauseIndependentlyUpToConfiguredCapacity() {
-        withServer(maxConnections = 6, maxSessions = 2, reconnectGraceMillis = 100) { server ->
+        withServer(maxConnections = 6, maxSessions = 2) { server ->
             val hostA = connect(server)
             val lobbyA = create(hostA)
             val hostB = connect(server)
@@ -384,32 +384,42 @@ class CoopServerTest {
 
 
     @Test
-    fun abandonedStartedSessionIsRemovedAfterAllReconnectDeadlinesExpire() {
-        withServer(maxConnections = 8, maxSessions = 1, reconnectGraceMillis = 100) { server ->
+    fun startedSessionKeepsItsSeatsAndCapacityEvenWhenEveryoneDisconnects() {
+        withServer(maxConnections = 4, maxSessions = 1) { server ->
             val host = connect(server)
             val lobby = create(host)
             val guest = connect(server)
-            join(guest, lobby.inviteCode)
+            val joined = join(guest, lobby.inviteCode)
             host.receive<CoopMessage.LobbyState>()
             start(host, guest)
-            host.close()
             guest.close()
+            assertEquals(CoopMessage.SeatReserved(joined.seatId, 0), host.receive())
+            assertTrue(host.receive<CoopMessage.PauseState>().reconnectHold)
+            host.receive<CoopMessage.LobbyState>()
+            host.receive<CoopMessage.ReconnectVoteState>()
+            host.close()
 
-            val deadline = System.currentTimeMillis() + 3000
-            var replacement: CoopMessage.LobbyCreated? = null
-            while (System.currentTimeMillis() < deadline && replacement == null) {
-                val probe = connect(server)
-                probe.send(CoopMessage.CreateLobby("replacement"))
-                when (val response = probe.receive<CoopMessage>()) {
-                    is CoopMessage.LobbyCreated -> replacement = response
-                    is CoopMessage.Error -> assertEquals("SERVER_FULL", response.code)
-                    else -> error("Unexpected response: $response")
-                }
-                probe.close()
-                if (replacement == null)
-                    Thread.sleep(50)
+            val returningGuest = connect(server)
+            returningGuest.send(CoopMessage.CreateLobby("replacement"))
+            assertEquals("SERVER_FULL", returningGuest.receive<CoopMessage.Error>().code)
+            returningGuest.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
+            assertEquals(joined.seatId, returningGuest.receive<CoopMessage.SeatReclaimed>().seatId)
+            returningGuest.receive<CoopMessage.GameStarted>()
+            val guestIsHeld = returningGuest.receive<CoopMessage.PauseState>().reconnectHold
+            returningGuest.receive<CoopMessage.LobbyState>()
+            if (!guestIsHeld) {
+                assertEquals(CoopMessage.SeatReserved(lobby.seatId, 0), returningGuest.receive())
+                assertTrue(returningGuest.receive<CoopMessage.PauseState>().reconnectHold)
+                returningGuest.receive<CoopMessage.LobbyState>()
             }
-            assertTrue("the abandoned session was not removed", replacement != null)
+            assertEquals(listOf(joined.seatId), returningGuest.receive<CoopMessage.ReconnectVoteState>().eligibleSeatIds)
+
+            val returningHost = connect(server)
+            returningHost.send(CoopMessage.Reconnect(lobby.gameId, lobby.seatId, lobby.reconnectCredential))
+            assertEquals(lobby.seatId, returningHost.receive<CoopMessage.SeatReclaimed>().seatId)
+            returningHost.receive<CoopMessage.GameStarted>()
+            assertFalse(returningHost.receive<CoopMessage.PauseState>().reconnectHold)
+            assertEquals(listOf(1, 2), returningHost.receive<CoopMessage.LobbyState>().connectedSeats)
         }
     }
 
@@ -881,7 +891,8 @@ class CoopServerTest {
     @Test
     fun slowReceiverIsDisconnectedWithoutBlockingOtherSeats() {
         val largeReason = "x".repeat(4000)
-        withServer(maxConnections = 6, maxSessions = 2, outboundQueueCapacity = 2, commandHandler = { _, _, command ->
+        // Fit the normal disconnect notification burst while keeping the queue easy to saturate.
+        withServer(maxConnections = 6, maxSessions = 2, outboundQueueCapacity = 4, commandHandler = { _, _, command ->
             CoopMessage.CommandResult(command.commandId, true, command.commandId, command.expectedRevision + 1, largeReason)
         }) { server ->
             val host = connect(server)
@@ -912,6 +923,7 @@ class CoopServerTest {
             val pause = guest.receive<CoopMessage.PauseState>()
             assertTrue(pause.reconnectHold)
             assertEquals(listOf(2), guest.receive<CoopMessage.LobbyState>().connectedSeats)
+            assertEquals(listOf(2), guest.receive<CoopMessage.ReconnectVoteState>().eligibleSeatIds)
 
             otherHost.send(CoopMessage.RequestPause)
             assertTrue(otherHost.receive<CoopMessage.PauseState>().tacticalPaused)
@@ -950,6 +962,7 @@ class CoopServerTest {
             assertTrue(held.tacticalPaused)
             assertTrue(held.reconnectHold)
             guest.receive<CoopMessage.LobbyState>()
+            guest.receive<CoopMessage.ReconnectVoteState>()
 
             guest.send(CoopMessage.PauseVote(true))
             val released = guest.receive<CoopMessage.PauseState>()
@@ -972,6 +985,7 @@ class CoopServerTest {
             assertEquals(2, host.receive<CoopMessage.SeatReserved>().seatId)
             host.receive<CoopMessage.PauseState>()
             host.receive<CoopMessage.LobbyState>()
+            host.receive<CoopMessage.ReconnectVoteState>()
 
             val returning = connect(server)
             returning.send(CoopMessage.Reconnect(lobby.gameId, joined.seatId, joined.reconnectCredential))
@@ -1002,7 +1016,7 @@ class CoopServerTest {
             start(host, guest)
 
             guest.close()
-            assertEquals(2, host.receive<CoopMessage.SeatReserved>().seatId)
+            assertEquals(CoopMessage.SeatReserved(joined.seatId, 0), host.receive())
             host.receive<CoopMessage.PauseState>()
             host.receive<CoopMessage.LobbyState>()
 
@@ -1013,26 +1027,6 @@ class CoopServerTest {
             assertEquals(lobby.gameId, returning.receive<CoopMessage.GameStarted>().gameId)
             assertFalse(returning.receive<CoopMessage.PauseState>().reconnectHold)
             assertEquals(listOf(1, 2), returning.receive<CoopMessage.LobbyState>().connectedSeats)
-        }
-    }
-
-    @Test
-    fun roomIdReclaimExpiresWithTheLiveSessionReconnectGrace() {
-        withServer(maxConnections = 4, reconnectGraceMillis = 100) { server ->
-            val host = connect(server)
-            val lobby = create(host)
-            val guest = connect(server)
-            join(guest, lobby.inviteCode)
-            host.receive<CoopMessage.LobbyState>()
-            start(host, guest)
-
-            guest.close()
-            host.receive<CoopMessage.SeatReserved>()
-            Thread.sleep(150)
-
-            val returning = connect(server)
-            returning.send(CoopMessage.RestoreSeatClaim(lobby.gameId, "guest"))
-            assertEquals("RESTORE_REJECTED", returning.receive<CoopMessage.Error>().code)
         }
     }
 
@@ -1083,8 +1077,8 @@ class CoopServerTest {
     }
 
     @Test
-    fun reconnectTimeoutRequiresRemainingCaptainsToVoteResumeOrEnd() {
-        withServer(reconnectGraceMillis = 100) { server ->
+    fun remainingCaptainsCanVoteToResumeOrEndInsteadOfWaiting() {
+        withServer { server ->
             val host = connect(server)
             val lobby = create(host)
             val guest = connect(server)
@@ -1113,7 +1107,7 @@ class CoopServerTest {
             assertEquals("RECONNECT_REJECTED", reconnect.receive<CoopMessage.Error>().code)
         }
 
-        withServer(reconnectGraceMillis = 100) { server ->
+        withServer { server ->
             val host = connect(server)
             val lobby = create(host)
             val guest = connect(server)
@@ -1180,7 +1174,6 @@ class CoopServerTest {
         maxConnections: Int = 3,
         maxSessions: Int = 4,
         commandHistorySize: Int = 256,
-        reconnectGraceMillis: Long = 30_000,
         inviteLifetimeMillis: Long = 5 * 60_000,
         outboundQueueCapacity: Int = 32,
         availableHullIds: Set<String> = setOf("PLAYER_SHIP_HARD"),
@@ -1200,7 +1193,6 @@ class CoopServerTest {
             maxSessions = maxSessions,
             outboundQueueCapacity = outboundQueueCapacity,
             inviteLifetimeMillis = inviteLifetimeMillis,
-            reconnectGraceMillis = reconnectGraceMillis,
             commandHistorySize = commandHistorySize,
             runtimeFactory = runtimeFactory,
             availableHullIds = availableHullIds,

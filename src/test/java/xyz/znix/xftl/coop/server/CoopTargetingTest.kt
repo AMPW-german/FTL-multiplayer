@@ -887,6 +887,8 @@ class CoopTargetingTest {
         assertEquals(0f, enemyWeapon.timeCharged, 0.0001f)
 
         cloak.timeRemaining = 0.001f
+        cloak.weaponFired()
+        assertEquals(0f, cloakSnapshot().cloakTimeRemaining!!, 0.0001f)
         repeat(2) { assertEquals(1, runtime.advance(1.0 / HeadlessBattleRuntime.TICKS_PER_SECOND)) }
         assertFalse(cloak.active)
         assertNull(cloakSnapshot().cloakTimeRemaining)

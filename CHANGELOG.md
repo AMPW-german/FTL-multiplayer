@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-19: version 0.1.1 — Co-op reliability update
+
+### Changes
+
+- Improve reconnect and checkpoint handling so started sessions remain
+  recoverable and saves capture completed navigation.
+- Add co-op crew dismissal and improve synchronization of crew, pause and
+  resource state across clients.
+
 ## 2026-12-19: version 0.1.0 — First multiplayer release
 
 The first early-access release of FTL Multiplayer, built on XFTL and each

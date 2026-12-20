@@ -242,6 +242,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
     var coopShipUpgradeHandler: ShipUpgradeHandler? = null
 
     var coopEquipmentRearrangeHandler: ((xyz.znix.xftl.coop.protocol.StoreSaleSlot, Int, xyz.znix.xftl.coop.protocol.StoreSaleSlot, Int) -> Unit)? = null
+    var coopCrewDismissHandler: ((LivingCrew) -> Unit)? = null
 
     /**
      * Server-authoritative replacement for the weapons/drones bar slot swaps
@@ -2844,6 +2845,7 @@ class PlayerShipUI(val ship: Ship, private val game: InGameState) {
         }.also {
             it.upgradeHandler = coopShipUpgradeHandler
             it.equipmentRearrangeHandler = coopEquipmentRearrangeHandler
+            it.crewDismissHandler = coopCrewDismissHandler
         }
     }
 

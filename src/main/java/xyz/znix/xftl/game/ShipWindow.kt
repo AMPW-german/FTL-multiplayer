@@ -80,6 +80,10 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
             equipmentPanel.authoritativeRearrangeHandler = value
         }
 
+    /** Server-authoritative replacement for local crew dismissal in co-op. */
+    var crewDismissHandler: ((LivingCrew) -> Unit)? = null
+
+    private var displayedCrew: List<LivingCrew> = emptyList()
     private val crewDismissWidget: WidgetContainer = game.uiLoader.load("confirm").mainWidget
     private val crewDismissWidgetPos = Point(0, 0)
     private var crewToDismiss: LivingCrew? = null
@@ -116,10 +120,14 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
         crewDismissWidget.root.updateLayout()
 
         crewDismissWidget.addButtonListener("yes") {
-            // If the crewmember is in the cloning queue, remove them from there.
-            ship.clonebay?.queue?.remove(crewToDismiss!!)
-
-            crewToDismiss!!.removeFromShip()
+            val crew = crewToDismiss ?: return@addButtonListener
+            val handler = crewDismissHandler
+            if (handler != null) {
+                handler(crew)
+            } else {
+                ship.clonebay?.queue?.remove(crew)
+                crew.removeFromShip()
+            }
             crewToDismiss = null
             updateButtons()
         }
@@ -166,6 +174,19 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
     }
 
     override fun draw(g: Graphics) {
+        if (tab == Tab.CREW) {
+            val roster = ship.sys.playerCrew
+            val crew = if (crewDismissHandler == null) roster else roster.filter { it.ownerShip === ship }
+            if (crew != displayedCrew) {
+                displayedCrew = crew.toList()
+                if (crewToDismiss !in displayedCrew)
+                    crewToDismiss = null
+                if (renamingCrew !in displayedCrew)
+                    renamingCrew = null
+                updateButtons()
+            }
+        }
+
         val backgroundImage = game.getImg("img/upgradeUI/Equipment/${tab.textureName}_main.png")
         val backgroundPos = position - ConstPoint(GLOW_WIDTH, GLOW_WIDTH)
 
@@ -622,8 +643,6 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
     }
 
     private fun drawCrew(g: Graphics) {
-        val crew = ship.sys.playerCrew
-
         crewMessageFont.drawString(position.x + 19f, position.y + 67f, game.translator["rename_note"], Colour.white)
 
         // Draw the crew boxes in rows, with the last row centred.
@@ -638,7 +657,7 @@ class ShipWindow(val game: InGameState, val ship: Ship, initialTab: Tab, private
             val rowOffset = (layout.perRow - inRow) * layout.halfSpacing
 
             val x = layout.startX + layout.spacing * column + rowOffset
-            drawCrewBox(g, crew, ConstPoint(x, 88 + CREW_ROW_HEIGHT * row), id)
+            drawCrewBox(g, displayedCrew, ConstPoint(x, 88 + CREW_ROW_HEIGHT * row), id)
         }
 
         if (crewToDismiss != null && updatingButtons) {

@@ -1,6 +1,6 @@
 package xyz.znix.xftl.coop.server
 
-import org.jdom2.Document
+import org.jdom2.Element
 import xyz.znix.xftl.AbstractSystem
 import xyz.znix.xftl.Blueprint
 import xyz.znix.xftl.Ship
@@ -61,6 +61,8 @@ import xyz.znix.xftl.game.HeadlessEventShipLoadGate
 import xyz.znix.xftl.game.EnergySource
 import xyz.znix.xftl.game.HeadlessEventSnapshot
 import xyz.znix.xftl.game.InGameState
+import xyz.znix.xftl.savegame.ObjectRefs
+import xyz.znix.xftl.savegame.RefLoader
 import xyz.znix.xftl.game.Resource
 import xyz.znix.xftl.game.StoreData
 import xyz.znix.xftl.game.loadMusicSpecs
@@ -307,6 +309,7 @@ class HeadlessBattleRuntime(
     private var jumpArrivalCompleted = false
     private var activeEventWindow: DialogueWindow? = null
     private val personalEventWindows = LinkedHashMap<Int, PersonalEventSession>()
+    private var personalEventShipLoadGate: HeadlessEventShipLoadGate? = null
     private var eventRevision = 0L
     private var accumulator = 0.0
     private var nextEntityId = 1L
@@ -329,12 +332,6 @@ class HeadlessBattleRuntime(
         navigationJumpCompleted = false
         return completed
     }
-
-    /** The unstarted opening event's rollback state, captured before its side effects run. */
-    val initialCheckpointDocument: Document? =
-        if (game.pendingHeadlessEvent != null) game.saveGameState() else null
-    val initialCheckpointEventSeed: Int? =
-        if (game.pendingHeadlessEvent != null) game.pendingHeadlessEventSeed else null
 
     init {
         require(maxCatchUpTicks > 0)
@@ -374,6 +371,8 @@ class HeadlessBattleRuntime(
         game.removeHeadlessCoopSeat(seatId, departingShip, replacementShip)
         seatShips.remove(seatId)
         personalEventWindows.remove(seatId)
+        if (personalEventWindows.isEmpty())
+            personalEventShipLoadGate = null
         if (activeEventWindow == null && personalEventWindows.isEmpty())
             setHold(SimulationHold.EVENT, false)
 
@@ -883,6 +882,43 @@ class HeadlessBattleRuntime(
         eventRevision = revision
     }
 
+    internal fun saveEventWindows(root: Element, refs: ObjectRefs) {
+        if (!hasActiveHeadlessEvent())
+            return
+        val events = Element("coopEvents")
+        activeEventWindow?.let { window ->
+            events.addContent(Element("shared").also { window.saveToXML(it, refs) })
+        }
+        personalEventShipLoadGate?.save(events)
+        for ((seatId, session) in personalEventWindows) {
+            val element = Element("personal")
+                .setAttribute("seat", seatId.toString())
+                .setAttribute("revision", session.revision.toString())
+            session.window.saveToXML(element, refs)
+            events.addContent(element)
+        }
+        root.addContent(events)
+    }
+
+    internal fun restoreEventWindows(events: Element, refs: RefLoader) {
+        activeEventWindow = events.getChild("shared")?.let {
+            DialogueWindow.restoreHeadless(game, game.player, it, refs)
+        }
+        val personalEvents = events.getChildren("personal")
+        if (personalEvents.isNotEmpty()) {
+            val gate = HeadlessEventShipLoadGate().also { it.restore(events, game) }
+            personalEventShipLoadGate = gate
+            for (element in personalEvents) {
+                val seatId = element.getAttributeValue("seat").toInt()
+                val ship = seatShips.getValue(seatId)
+                val revision = element.getAttributeValue("revision").toLong()
+                val window = DialogueWindow.restoreHeadless(game, ship, element, refs, gate)
+                personalEventWindows[seatId] = PersonalEventSession(window, revision)
+            }
+        }
+        setHold(SimulationHold.EVENT, hasActiveHeadlessEvent())
+    }
+
     fun chooseHeadlessEventOption(choiceId: String): Boolean {
         val window = activeEventWindow ?: return false
         if (!window.headlessChoose(choiceId))
@@ -902,8 +938,10 @@ class HeadlessBattleRuntime(
         session.revision = ++eventRevision
         if (session.window.headlessSnapshot() == null) {
             personalEventWindows.remove(seatId)
-            if (personalEventWindows.isEmpty())
+            if (personalEventWindows.isEmpty()) {
+                personalEventShipLoadGate = null
                 setHold(SimulationHold.EVENT, false)
+            }
         }
         return true
     }
@@ -937,6 +975,7 @@ class HeadlessBattleRuntime(
             if (window.headlessSnapshot() != null)
                 personalEventWindows[seatId] = PersonalEventSession(window, ++eventRevision)
         }
+        personalEventShipLoadGate = shipLoadGate.takeIf { personalEventWindows.isNotEmpty() }
         setHold(SimulationHold.EVENT, personalEventWindows.isNotEmpty())
     }
 
@@ -1056,6 +1095,11 @@ class HeadlessBattleRuntime(
         if (progress < 1f)
             return
 
+        finishPendingNavigationJump()
+    }
+
+    internal fun finishPendingNavigationJump() {
+        val pending = pendingNavigationJump ?: return
         pendingNavigationJump = null
         val destination = when (val target = pending.target) {
             is RouteTarget.BeaconTarget -> target.beacon
@@ -1475,6 +1519,7 @@ class HeadlessBattleRuntime(
             CoopCommandKind.TARGET_BEAM -> targetBeam(player, command)
             CoopCommandKind.SET_WEAPON_AUTO_FIRE -> setAutofire(player, command)
             CoopCommandKind.MOVE_CREW -> moveCrew(player, command)
+            CoopCommandKind.DISMISS_CREW -> dismissCrew(player, command)
             CoopCommandKind.SET_SYSTEM_POWER -> setSystemPower(player, command)
             CoopCommandKind.CANCEL_ORDER -> cancelOrder(player, command)
             CoopCommandKind.TELEPORT_GUEST -> teleportGuest(player, command)
@@ -2032,6 +2077,25 @@ class HeadlessBattleRuntime(
         if (!ownerControls && !hostControls)
             return false
         return crew.setTargetRoom(destination)
+    }
+
+    private fun dismissCrew(ship: Ship, command: CoopMessage.Command): Boolean {
+        if (command.value != 0L)
+            return false
+        val cloneQueue = ship.clonebay?.queue
+        // A crew member loaded directly into the clone queue may not be in crewsById yet.
+        val crew = crewsById[command.entityId]
+            ?: cloneQueue?.firstOrNull { entityIds[it] == command.entityId }
+            ?: return false
+        if (crew.ownerShip !== ship)
+            return false
+        val location = crew.room.ship
+        if (cloneQueue?.remove(crew) != true && (!game.isShipPresent(location) || crew !in location.crew))
+            return false
+        crew.removeFromShip()
+        crewsById.remove(command.entityId)
+        entityIds.remove(crew)
+        return true
     }
 
     private fun activateLockdown(ship: Ship, command: CoopMessage.Command): Boolean {

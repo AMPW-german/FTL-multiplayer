@@ -27,13 +27,16 @@ FTL-Multiplayer-0.1.0-macos-arm64.dmg.
 The Mac app is made with the JDK's jlink (a Java runtime with only the
 modules the game uses) and jpackage, so it has to be made on a Mac. The
 Windows and Linux ones can be made anywhere: their runtime is made by jlink
-from a Windows or Linux JDK of the same version (downloaded into
+from a compatible Java 17 JDK for each target platform (downloaded into
 dist/release/cache). On Windows, the executable is the launcher Windows'
 jpackage uses, from that JDK, and on Linux, it's a shell script. See
 doc/tools/release.md.
 
 None are signed, so macOS and Windows warn about them the first time
 they're opened.
+
+Generated custom icons are included when available. Automated builds may
+omit them and use the operating system's default app icon instead.
 """
 
 import datetime
@@ -66,8 +69,8 @@ MAC_IDENTIFIER = "org.ftlmultiplayer.app"
 MODULES = ["java.base", "java.desktop", "java.xml", "java.logging", "java.sql", "jdk.unsupported"]
 
 # What the packaged game is told when it starts (see PackagedGame). It uses
-# every crew name preset at once (see doc/game/names.md), which XFTL_NAMES can
-# still override.
+# every crew name preset at once (see doc/tools/parameters.md), which
+# XFTL_NAMES can still override.
 GAME_OPTIONS = ["-Dxftl.packaged=true", "-Dxftl.names=all"]
 
 
@@ -140,7 +143,8 @@ def package_mac(jdk, version, staging):
     dest = OUT / "mac"
     shutil.rmtree(dest, ignore_errors=True)
     options = ["-XstartOnFirstThread"] + game_options(version)
-    run(jdk / "bin" / "jpackage",
+    args = [
+        jdk / "bin" / "jpackage",
         "--type", "dmg",
         "--name", NAME,
         "--app-version", build_number(),
@@ -148,11 +152,15 @@ def package_mac(jdk, version, staging):
         "--main-jar", JAR.name,
         "--main-class", MAIN_CLASS,
         "--runtime-image", runtime,
-        "--icon", ICONS / "ftl-multiplayer.icns",
         "--java-options", " ".join(options),
         "--mac-package-identifier", MAC_IDENTIFIER,
         "--mac-package-name", NAME,
-        "--dest", dest)
+        "--dest", dest,
+    ]
+    icon = ICONS / "ftl-multiplayer.icns"
+    if icon.is_file():
+        args.extend(["--icon", icon])
+    run(*args)
 
     made = dest / f"{NAME}-{build_number()}.dmg"
     result = OUT / f"{NAME}-{version}-macos-{arch}.dmg"
@@ -241,7 +249,9 @@ def package_windows(jdk, version, staging, arch):
     shutil.rmtree(image.parent, ignore_errors=True)
     shutil.copytree(staging, image / "app")
     jlink(jdk, win_jdk / "jmods", image / "runtime")
-    shutil.copy2(ICONS / "ftl-multiplayer.ico", image / f"{NAME}.ico")
+    icon = ICONS / "ftl-multiplayer.ico"
+    if icon.is_file():
+        shutil.copy2(icon, image / f"{NAME}.ico")
 
     # The game, and the same with a console window, which shows what it
     # prints, for when it won't start. Each launcher reads the settings
@@ -281,7 +291,9 @@ def package_linux(jdk, version, staging):
     shutil.rmtree(image.parent, ignore_errors=True)
     shutil.copytree(staging, image / "app")
     jlink(jdk, linux_jdk / "jmods", image / "runtime")
-    shutil.copy2(ICONS / "ftl-multiplayer.png", image / f"{NAME}.png")
+    icon = ICONS / "ftl-multiplayer.png"
+    if icon.is_file():
+        shutil.copy2(icon, image / f"{NAME}.png")
 
     options = [f"-Djpackage.app-version={build_number()}"] + game_options(version)
     options = " ".join(f'"{o}"' for o in options)

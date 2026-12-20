@@ -348,6 +348,11 @@ public class InGameState extends MainGame.GameState {
         return new InGameState(null, content, saveGame, false, true);
     }
 
+    public static InGameState forHeadlessCoopCampaign(
+            GameContent content, Document saveGame, BiConsumer<InGameState, RefLoader> loadCheckpointState) {
+        return new InGameState(null, content, saveGame, false, true, loadCheckpointState);
+    }
+
     /**
      * A new game, with the crew names from {@code namePreset} (see CrewNameManager),
      * or from the one XFTL_NAMES picks if it's null.
@@ -434,6 +439,11 @@ public class InGameState extends MainGame.GameState {
 
     private InGameState(MainGame mainGame, GameContent content, Document saveGame, boolean menuScene,
                         boolean stockCampaignRules) {
+        this(mainGame, content, saveGame, menuScene, stockCampaignRules, null);
+    }
+
+    private InGameState(MainGame mainGame, GameContent content, Document saveGame, boolean menuScene,
+                        boolean stockCampaignRules, @Nullable BiConsumer<InGameState, RefLoader> loadCheckpointState) {
         this(mainGame, content);
         this.menuScene = menuScene;
         this.pauseMenuScaleFollowsInterfaceAdjustment = menuScene;
@@ -456,7 +466,7 @@ public class InGameState extends MainGame.GameState {
         wildSpace = WildSpace.Companion.parse(root.getAttributeValue("wildSpace"));
 
         isCurrentlyLoadingSave = true;
-        loadGameState(root, stockCampaignRules);
+        RefLoader refs = loadGameState(root, stockCampaignRules);
         isCurrentlyLoadingSave = false;
 
         // This just loads stuff from XML, we don't need to serialise it
@@ -485,6 +495,8 @@ public class InGameState extends MainGame.GameState {
         }
 
         updatePlayerCrew();
+        if (loadCheckpointState != null)
+            loadCheckpointState.accept(this, refs);
     }
 
     private InGameState(MainGame mainGame, GameContent content) {
@@ -3186,6 +3198,10 @@ public class InGameState extends MainGame.GameState {
      * a new {@link InGameState} instance.
      */
     public Document saveGameState() {
+        return saveGameState(null);
+    }
+
+    public Document saveGameState(@Nullable BiConsumer<Element, ObjectRefs> saveCheckpointState) {
         Element root = new Element("xftlSaveGame");
         root.setAttribute("enableAE", Boolean.toString(enableAdvancedEdition));
         root.setAttribute("difficulty", difficulty.name());
@@ -3351,10 +3367,12 @@ public class InGameState extends MainGame.GameState {
             root.addContent(shipUiXML);
         }
 
+        if (saveCheckpointState != null)
+            saveCheckpointState.accept(root, refs);
         return new Document(root);
     }
 
-    private void loadGameState(Element root, boolean stockCampaignRules) {
+    private RefLoader loadGameState(Element root, boolean stockCampaignRules) {
         RefLoader refs = new RefLoader();
 
         // If the player ship has a custom layout, load that.
@@ -3504,6 +3522,7 @@ public class InGameState extends MainGame.GameState {
         // We might have loaded a beacon with a store
         if (shipUI != null)
             shipUI.updateButtons();
+        return refs;
     }
 
     /**
@@ -4355,6 +4374,10 @@ public class InGameState extends MainGame.GameState {
         return coopCombatRewardEvents.remove(event);
     }
 
+    void markCoopCombatRewardEvent(Event event) {
+        coopCombatRewardEvents.add(event);
+    }
+
     private void copyItemsForCoopShip(ResourceSet source, Ship targetShip, ResourceSet copy) {
         for (Blueprint item : source.itemsForCoopShip(this, targetShip))
             copy.getItems().add(item);
@@ -5086,7 +5109,7 @@ public class InGameState extends MainGame.GameState {
     private void showEventDialogue(Event event, int seed, boolean combatReward) {
         event = insteadOf(event);
         if (combatReward && shipUI == null)
-            coopCombatRewardEvents.add(event);
+            markCoopCombatRewardEvent(event);
         // The UI is null for automated tests
         if (shipUI != null) {
             shipUI.showEventDialogue(event, seed);

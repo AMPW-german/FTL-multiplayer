@@ -614,6 +614,7 @@ class CoopBattleState(
     init {
         scene.pauseMenuScaleFollowsInterfaceAdjustment = false
         scene.shipUI.coopCrewStationHandler = ::handleCrewStationsClicked
+        scene.shipUI.coopCrewDismissHandler = ::handleCrewDismissed
         scene.shipUI.coopBeamTargetHandler = ::handleBeamTargeted
         scene.shipUI.coopCloakingActivationHandler = ::handleCloakingActivated
         scene.shipUI.coopBatteryActivationHandler = ::handleBatteryActivated
@@ -905,7 +906,7 @@ class CoopBattleState(
                     scene,
                     result.continuationGameId,
                     "FLEET SAVED",
-                    "Checkpoint saved; later progress rolled back. Use this ID as the room ID.",
+                    "Campaign saved. Use this ID as the room ID.",
                 ),
             )
             return
@@ -1049,6 +1050,7 @@ class CoopBattleState(
             scene.shipUI.setCoopGiftOpener(::openCoopGift)
             scene.shipUI.setCoopStoreVisibilityProvider(::coopStoreVisible)
             scene.shipUI.coopCrewStationHandler = ::handleCrewStationsClicked
+            scene.shipUI.coopCrewDismissHandler = ::handleCrewDismissed
             scene.shipUI.coopBeamTargetHandler = ::handleBeamTargeted
             scene.shipUI.coopHackingTargetHandler = ::handleHackingTargeted
             scene.shipUI.coopHackingActivationHandler = ::handleHackingActivated
@@ -1706,7 +1708,7 @@ class CoopBattleState(
             val vote = session.reconnectVote?.takeIf { !it.resolved }
             if (vote != null) {
                 smallFont.drawStringCentred(x.toFloat(), y + 76f, w.toFloat(),
-                    "Reconnect expired. Resume without them, or end the session?", Colour.lightGray)
+                    "Keep waiting, resume without them, or end the campaign.", Colour.lightGray)
                 drawButton(g, x + 45, y + 95, 150, "RESUME (${vote.resumeVotes})", session.seatId in vote.eligibleSeatIds)
                 drawButton(g, x + w - 195, y + 95, 150, "END (${vote.endVotes})", session.seatId in vote.eligibleSeatIds)
                 smallFont.drawStringCentred(x.toFloat(), y + 143f, w.toFloat(),
@@ -1825,6 +1827,18 @@ class CoopBattleState(
         val kind = if (save) CoopCommandKind.SAVE_CREW_POSITIONS else CoopCommandKind.RETURN_CREW_POSITIONS
         queueCommand(snap, 0L, kind, 0L)
         status = if (save) "Save stations order pending" else "Return to stations order pending"
+    }
+
+    private fun handleCrewDismissed(crew: LivingCrew) {
+        val local = localProjection() ?: return
+        val snapshot = session.snapshot ?: return
+        if (crew.ownerShip !== local.ship) return
+        val crewId = local.cloningCrew.entries.firstOrNull { it.value === crew }?.key
+            ?: projections.values.firstNotNullOfOrNull { projection ->
+                projection.crew.entries.firstOrNull { it.value === crew }?.key
+            } ?: return
+        queueCommand(snapshot, crewId, CoopCommandKind.DISMISS_CREW, 0L)
+        status = "Crew dismissal pending"
     }
 
     private fun handleLockdownActivated(crew: CrewCrystal) {

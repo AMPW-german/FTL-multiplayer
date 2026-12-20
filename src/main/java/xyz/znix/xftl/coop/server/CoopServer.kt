@@ -109,7 +109,6 @@ class CoopServer(
     private val stateQueueCapacity: Int = 128,
     private val pendingOrderCapacity: Int = 128,
     private val inviteLifetimeMillis: Long = TimeUnit.MINUTES.toMillis(5),
-    private val reconnectGraceMillis: Long = TimeUnit.SECONDS.toMillis(30),
     private val commandHistorySize: Int = 256,
     private val runtimeFactory: CoopRuntimeFactory? = null,
     private val availableHullIds: Set<String> = setOf("PLAYER_SHIP_HARD"),
@@ -124,7 +123,6 @@ class CoopServer(
         require(stateQueueCapacity > 0)
         require(pendingOrderCapacity > 0)
         require(inviteLifetimeMillis > 0)
-        require(reconnectGraceMillis > 0)
         require(commandHistorySize > 0)
         require(campaignBallotTimeoutMillis > 0)
         require(availableHullIds.isNotEmpty() && defaultHullId in availableHullIds)
@@ -179,7 +177,6 @@ class CoopServer(
             isDaemon = true
             start()
         }
-        deadlines.scheduleAtFixedRate(::expireReconnects, 100, 100, TimeUnit.MILLISECONDS)
         deadlines.scheduleAtFixedRate(::advanceRuntime, 16_666_667, 16_666_667, TimeUnit.NANOSECONDS)
     }
 
@@ -229,10 +226,6 @@ class CoopServer(
             val ship = restoredRuntime.shipForSeat(savedSeat.seatId)
                 ?: error("Checkpoint has no runtime hull for seat ${savedSeat.seatId}")
             val seat = Seat(savedSeat.seatId, savedSeat.playerName, randomToken(), null, ship.type.name, savedSeat.pingColourRgb)
-            // Saved sessions wait indefinitely for their captains. The short
-            // reconnect deadline only applies to an unexpected disconnect
-            // from a live session, not to a campaign deliberately saved for later.
-            seat.reconnectDeadline = 0
             game.seats[seat.id] = seat
         }
         restoredRuntime.setHold(SimulationHold.RECONNECT, true)
@@ -463,16 +456,13 @@ class CoopServer(
         }
         val seat = game?.takeIf { it.id == message.gameId && !it.ended }
             ?.seats?.values?.firstOrNull { it.name.equals(name, ignoreCase = true) }
-        val reclaimOpen = seat != null &&
-            (seat.reconnectDeadline == 0L || seat.reconnectDeadline > System.currentTimeMillis())
-        if (game == null || seat == null || seat.connection != null || !reclaimOpen) {
+        if (game == null || seat == null || seat.connection != null) {
             peer.send(CoopMessage.Error("RESTORE_REJECTED", "No unclaimed seat in this game matches this player name"))
             return
         }
         val newCredential = randomToken()
         seat.credentialHash = hashCredential(newCredential)
         seat.connection = peer
-        seat.reconnectDeadline = 0
         seat.pingColourRgb = message.colourRgb
         peer.seat = seat
         peer.lobbyId = game.id
@@ -503,9 +493,9 @@ class CoopServer(
         peer.send(CoopMessage.GameStarted(game.id))
         game.gameFinished?.let(peer::send)
         sendPauseState(game)
+        broadcastLobby(game)
         if (game.reconnectVoteOpen)
             broadcastReconnectVote(game)
-        broadcastLobby(game)
         refreshCampaignEligibility(game)
         game.runtime?.let {
             broadcastCampaignEvent(game, it, force = true)
@@ -549,11 +539,11 @@ class CoopServer(
         game.storeTransactions = newRuntime?.let { CoopStoreTransactions(it.game) }
         game.started = true
         game.revision++
+        newRuntime?.let { persistCheckpoint(game, it) }
         game.seats.values.forEach { it.connection?.send(CoopMessage.GameStarted(game.id)) }
         broadcastLobby(game)
         newRuntime?.let { broadcastFleetResources(game, it) }
         broadcastBattleSnapshot(game)
-        newRuntime?.let { persistSessionStartCheckpoint(game, it) }
     }
 
     private fun selectHull(peer: Peer, shipBlueprintId: String) {
@@ -706,35 +696,20 @@ class CoopServer(
     }
 
     private fun saveHostAndEndSession(peer: Peer, game: Lobby) {
-        val directory = checkpointDirectory
-        val file = directory?.resolve("${game.id}.coop.xml")
         val activeRuntime = game.runtime
-        var saved = false
-        if (file != null && activeRuntime != null && activeRuntime.isAtSafeBeacon()) {
-            saved = try {
-                java.nio.file.Files.createDirectories(directory)
-                java.nio.file.Files.deleteIfExists(directory.resolve("${game.id}.ended"))
-                CoopCheckpointStore(file, gameplayFingerprint).save(
-                    activeRuntime,
-                    game.id,
-                    game.seats.values.map { CheckpointSeat(it.id, it.name, pingColourRgb = it.pingColourRgb) },
-                    game.revision,
-                    game.ownerSeatId,
-                    game.encounterId,
-                    game.nextCampaignBallotId,
-                )
-                true
-            } catch (exception: Exception) {
-                System.err.println("Could not save co-op checkpoint for ${game.id}: ${exception.message}")
-                false
-            }
+        if (checkpointDirectory == null || activeRuntime == null) {
+            peer.send(CoopMessage.LeaveGameResult(false, false, "", "CHECKPOINT_UNAVAILABLE"))
+            return
         }
-        // Away from a stable beacon the already committed checkpoint is the
-        // save. This deliberately rolls back unsafe combat/event progress.
-        if (!saved)
-            saved = file != null && java.nio.file.Files.isRegularFile(file)
-        if (!saved || file == null) {
-            peer.send(CoopMessage.LeaveGameResult(false, false, "", "NO_COMMITTED_CHECKPOINT"))
+        // Finish a committed jump without running combat ticks; the save belongs at its destination.
+        activeRuntime.finishPendingNavigationJump()
+        val jumped = activeRuntime.consumeNavigationJumpCompleted()
+        if (jumped)
+            recordNavigationJump(game)
+        if (!persistCheckpoint(game, activeRuntime)) {
+            if (jumped)
+                broadcastNavigationArrival(game, activeRuntime)
+            peer.send(CoopMessage.LeaveGameResult(false, false, "", "CHECKPOINT_WRITE_FAILED"))
             return
         }
 
@@ -807,6 +782,7 @@ class CoopServer(
         game.restoredFromCheckpoint = false
         game.rollbackNotice = null
         game.checkpointRevision = null
+        persistCheckpoint(game, newRuntime)
         game.seats.values.mapNotNull { it.connection }.forEach {
             it.send(CoopMessage.GameRestarted(game.id, game.encounterId, game.revision))
         }
@@ -815,7 +791,6 @@ class CoopServer(
         broadcastLobby(game)
         broadcastFleetResources(game, newRuntime)
         broadcastBattleSnapshot(game)
-        persistSessionStartCheckpoint(game, newRuntime)
     }
 
     private fun clearCheckpoint(gameId: String) {
@@ -1095,41 +1070,17 @@ class CoopServer(
         game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
     }
 
-    /**
-     * A new campaign has no earlier stable checkpoint. Persist the state captured
-     * before its opening event so host-save rollback can return to that boundary.
-     */
-    private fun persistSessionStartCheckpoint(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
-        val directory = checkpointDirectory ?: return
-        if (!game.started || game.ended)
-            return
-        val store = CoopCheckpointStore(directory.resolve("${game.id}.coop.xml"), gameplayFingerprint)
-        try {
-            if (activeRuntime.initialCheckpointDocument != null && activeRuntime.initialCheckpointEventSeed != null) {
-                store.saveInitial(
-                    activeRuntime,
-                    game.id,
-                    game.seats.values.map { CheckpointSeat(it.id, it.name, pingColourRgb = it.pingColourRgb) },
-                    game.revision,
-                    game.ownerSeatId,
-                    game.encounterId,
-                    game.nextCampaignBallotId,
-                )
-            } else {
-                persistCheckpointIfStable(game, activeRuntime)
-            }
-        } catch (exception: Exception) {
-            System.err.println("Could not save initial co-op checkpoint for ${game.id}: ${exception.message}")
-        }
-    }
-
     private fun persistCheckpointIfStable(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
-        val directory = checkpointDirectory ?: return
         if (!game.started || game.ended || game.reconnectHold || game.reconnectVoteOpen ||
             game.pauseOwner != null || game.campaignBallot != null ||
             activeRuntime.hasActiveHeadlessEvent() || !activeRuntime.isAtSafeBeacon())
             return
-        try {
+        persistCheckpoint(game, activeRuntime)
+    }
+
+    private fun persistCheckpoint(game: Lobby, activeRuntime: HeadlessBattleRuntime): Boolean {
+        val directory = checkpointDirectory ?: return false
+        return try {
             CoopCheckpointStore(directory.resolve("${game.id}.coop.xml"), gameplayFingerprint).save(
                 activeRuntime,
                 game.id,
@@ -1139,8 +1090,10 @@ class CoopServer(
                 game.encounterId,
                 game.nextCampaignBallotId,
             )
+            true
         } catch (exception: Exception) {
             System.err.println("Could not save co-op checkpoint for ${game.id}: ${exception.message}")
+            false
         }
     }
 
@@ -1363,9 +1316,8 @@ class CoopServer(
             return
         }
         val game = lobbies[message.gameId]
-        val seat = game?.takeIf { it.id == message.gameId }?.seats?.get(message.seatId)
+        val seat = game?.takeIf { it.id == message.gameId && it.started && !it.ended }?.seats?.get(message.seatId)
         if (game == null || seat == null || seat.connection != null ||
-            seat.reconnectDeadline <= System.currentTimeMillis() ||
             !constantTimeEquals(seat.credentialHash, hashCredential(message.credential))
         ) {
             peer.send(CoopMessage.Error("RECONNECT_REJECTED", "Seat is unavailable or credentials are invalid"))
@@ -1374,10 +1326,9 @@ class CoopServer(
         val newCredential = randomToken()
         seat.credentialHash = hashCredential(newCredential)
         seat.connection = peer
-        seat.reconnectDeadline = 0
         peer.seat = seat
         peer.lobbyId = game.id
-        game.reconnectHold = game.seats.values.any { it.connection == null && it.reconnectDeadline > 0 }
+        game.reconnectHold = game.seats.values.any { it.connection == null }
         if (!game.reconnectHold) {
             game.reconnectVoteOpen = false
             game.resumeVotes.clear()
@@ -1390,6 +1341,8 @@ class CoopServer(
         game.gameFinished?.let(peer::send)
         sendPauseState(game)
         broadcastLobby(game)
+        if (game.reconnectVoteOpen)
+            broadcastReconnectVote(game)
         refreshCampaignEligibility(game)
         game.runtime?.let {
             broadcastCampaignEvent(game, it, force = true)
@@ -1472,7 +1425,7 @@ class CoopServer(
     private fun voteReconnect(peer: Peer, resume: Boolean) {
         val game = lobbyFor(peer) ?: return
         if (!game.reconnectVoteOpen || !game.reconnectHold) {
-            peer.send(CoopMessage.Error("NO_RECONNECT_VOTE", "No reconnect-timeout vote is open"))
+            peer.send(CoopMessage.Error("NO_RECONNECT_VOTE", "No reconnect vote is open"))
             return
         }
         val seatId = peer.seat!!.id
@@ -1627,6 +1580,7 @@ class CoopServer(
                 message.kind == CoopCommandKind.ACTIVATE_LOCKDOWN ||
                 message.kind == CoopCommandKind.ACTIVATE_BATTERY ||
                 message.kind == CoopCommandKind.MOVE_CREW ||
+                message.kind == CoopCommandKind.DISMISS_CREW ||
                 message.kind == CoopCommandKind.SET_SYSTEM_POWER ||
                 message.kind == CoopCommandKind.SET_WEAPON_POWER ||
                 message.kind == CoopCommandKind.SET_WEAPON_AUTO_FIRE ||
@@ -1639,7 +1593,10 @@ class CoopServer(
             executeCommand(game, seat, message)
         rememberResult(seat, result)
         peer.send(result)
-        if (gameplayHeld && result.accepted && immediateHeldOrder && !isShipUpgradeCommand(message.kind))
+        if (result.accepted && message.kind == CoopCommandKind.DISMISS_CREW) {
+            broadcastBattleSnapshot(game)
+            game.runtime?.let { persistCheckpointIfStable(game, it) }
+        } else if (gameplayHeld && result.accepted && immediateHeldOrder && !isShipUpgradeCommand(message.kind))
             broadcastBattleSnapshot(game)
     }
 
@@ -1795,42 +1752,6 @@ class CoopServer(
         game.seats.values.mapNotNull { it.connection }.forEach { it.send(state) }
     }
 
-    private fun expireReconnects() {
-        val now = System.currentTimeMillis()
-        lobbies.values.forEach { game ->
-            game.submit {
-                if (!game.started || !game.reconnectHold)
-                    return@submit
-                val disconnected = game.seats.values.filter { it.connection == null }
-                if (disconnected.none { it.reconnectDeadline in 1..now })
-                    return@submit
-                if (game.seats.values.none { it.connection != null }) {
-                    if (disconnected.all { it.reconnectDeadline in 1..now })
-                        endAbandonedSession(game)
-                    return@submit
-                }
-                if (game.reconnectVoteOpen)
-                    return@submit
-                game.reconnectVoteOpen = true
-                game.resumeVotes.clear()
-                game.endVotes.clear()
-                broadcastReconnectVote(game)
-            }
-        }
-    }
-
-    private fun endAbandonedSession(game: Lobby) {
-        game.ended = true
-        game.reconnectHold = false
-        game.reconnectVoteOpen = false
-        markCheckpointEnded(game)
-        game.seats.clear()
-        game.runtime = null
-        game.storeTransactions = null
-        lobbies.remove(game.id)
-        game.closeWriter()
-    }
-
     private fun disconnect(peer: Peer) {
         val seat = peer.seat ?: return
         if (seat.connection !== peer)
@@ -1853,19 +1774,18 @@ class CoopServer(
             }
             return
         }
-        seat.reconnectDeadline = System.currentTimeMillis() + reconnectGraceMillis
         game.reconnectHold = true
+        game.reconnectVoteOpen = true
         game.runtime?.setHold(SimulationHold.RECONNECT, true)
         game.releaseVotes.clear()
         game.resumeVotes.clear()
         game.endVotes.clear()
         game.revision++
-        val notice = CoopMessage.SeatReserved(seat.id, seat.reconnectDeadline)
+        val notice = CoopMessage.SeatReserved(seat.id, reconnectDeadlineMillis = 0)
         game.seats.values.mapNotNull { it.connection }.forEach { it.send(notice) }
         sendPauseState(game)
-        if (game.reconnectVoteOpen)
-            broadcastReconnectVote(game)
         broadcastLobby(game)
+        broadcastReconnectVote(game)
     }
 
     private fun submitState(action: () -> Unit): Boolean {
@@ -1908,11 +1828,9 @@ class CoopServer(
                 val navigationJumpCompleted = activeRuntime.consumeNavigationJumpCompleted()
                 val jumpArrivalCompleted = activeRuntime.consumeJumpArrivalCompleted()
                 if (navigationJumpCompleted) {
-                    game.encounterId++
-                    game.revision++
-                    broadcastStoreInventory(game, activeRuntime)
-                    broadcastFleetResources(game, activeRuntime)
-                    broadcastLobby(game)
+                    recordNavigationJump(game)
+                    persistCheckpoint(game, activeRuntime)
+                    broadcastNavigationArrival(game, activeRuntime)
                 }
                 val musicChanged = activeRuntime.consumeMusicTrackChanged()
                 activeRuntime.drainJumpedShipIds().forEach { shipId ->
@@ -1930,8 +1848,6 @@ class CoopServer(
                 } else if (snapshotRequired) {
                     broadcastBattleSnapshot(game)
                 }
-                if (navigationJumpCompleted)
-                    persistCheckpointIfStable(game, activeRuntime)
                 broadcastGameFinishedIfNeeded(game, activeRuntime)
                 advanceCampaign(game, activeRuntime, advanced > 0)
                 } finally {
@@ -1941,6 +1857,17 @@ class CoopServer(
             if (!accepted)
                 game.tickQueued.set(false)
         }
+    }
+
+    private fun recordNavigationJump(game: Lobby) {
+        game.encounterId++
+        game.revision++
+    }
+
+    private fun broadcastNavigationArrival(game: Lobby, activeRuntime: HeadlessBattleRuntime) {
+        broadcastStoreInventory(game, activeRuntime)
+        broadcastFleetResources(game, activeRuntime)
+        broadcastLobby(game)
     }
 
     private fun advanceCampaign(game: Lobby, activeRuntime: HeadlessBattleRuntime, simulationAdvanced: Boolean) {
@@ -2147,20 +2074,27 @@ class CoopServer(
 
         fun startWriter() {
             Thread({
-                while (!closed.get()) {
-                    try {
+                try {
+                    while (!closed.get()) {
                         val next = outbound.poll(50, TimeUnit.MILLISECONDS)
                             ?: latestSnapshot.getAndSet(null)
-                        if (next != null)
-                            CoopFrameCodec.write(output, next)
+                        if (next != null) {
+                            try {
+                                CoopFrameCodec.write(output, next)
+                            } catch (exception: IllegalArgumentException) {
+                                System.err.println("Could not encode co-op ${next.javaClass.simpleName}: ${exception.message}")
+                                break
+                            }
+                        }
                         if (closeWhenDrained.get() && outbound.size == 0)
-                            close()
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        break
-                    } catch (_: IOException) {
-                        close()
+                            break
                     }
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                } catch (_: IOException) {
+                    // Socket or frame write failed.
+                } finally {
+                    close()
                 }
             }, "coop-client-writer").apply {
                 isDaemon = true
@@ -2267,7 +2201,6 @@ class CoopServer(
         var credentialHash: String = hashCredential(credential)
         var connection: Peer? = connection
         var ready = false
-        var reconnectDeadline = 0L
         var lastCommandId = 0L
         val commandResults = LinkedHashMap<Long, CoopMessage.CommandResult>()
         var lastTransactionActionId = 0L

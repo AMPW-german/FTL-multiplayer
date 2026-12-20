@@ -81,7 +81,7 @@ class ResourceSet() : Map<Resource, Int> {
     // Should this really be here? It's convenient for the dialogue stuff.
     var modifyPursuit: Int = 0
 
-    val hasRandomRewardItems: Boolean get() = randomRewardItems.isNotEmpty()
+    val hasRandomRewardItems: Boolean get() = randomRewardItems.isNotEmpty() || coopItemsByShip.isNotEmpty()
 
     /**
      * Add [item], recording [randomRewardItem] when the item was only one
@@ -112,7 +112,7 @@ class ResourceSet() : Map<Resource, Int> {
      * and the later inventory update agree.
      */
     fun itemsForCoopShip(game: InGameState, ship: Ship): List<Blueprint> {
-        if (randomRewardItems.isEmpty() || game.headlessCoopPlayerShips.size <= 1)
+        if (!hasRandomRewardItems || game.headlessCoopPlayerShips.size <= 1)
             return items
         val rolls = coopItemsByShip.getOrPut(ship) {
             rollItemsForCoopShip(game, ship, Random.Default)
@@ -239,7 +239,9 @@ class ResourceSet() : Map<Resource, Int> {
         modifyPursuit = 0
     }
 
-    fun saveToXML(elem: Element, refs: ObjectRefs) {
+    fun saveToXML(elem: Element, refs: ObjectRefs) = saveToXML(elem, refs, checkpointReward = false)
+
+    internal fun saveToXML(elem: Element, refs: ObjectRefs, checkpointReward: Boolean) {
         for ((name, count) in entries) {
             elem.setAttribute(name.name, count.toString())
         }
@@ -265,6 +267,8 @@ class ResourceSet() : Map<Resource, Int> {
         }
 
         for (removeCrew in lostCrew) {
+            if (checkpointReward && !refs.contains(removeCrew.crew))
+                continue
             val crewElem = Element("removeCrew")
             crewElem.setAttribute("rid", refs[removeCrew.crew])
 
@@ -292,6 +296,20 @@ class ResourceSet() : Map<Resource, Int> {
             upgradeElem.setAttribute("amount", upgrade.amount.toString())
             upgradeElem.setAttribute("system", upgrade.system)
             elem.addContent(upgradeElem)
+        }
+
+        if (checkpointReward) {
+            elem.setAttribute("modifyPursuit", modifyPursuit.toString())
+            for ((ship, rolls) in coopItemsByShip) {
+                if (!refs.contains(ship))
+                    continue
+                for ((index, item) in rolls) {
+                    elem.addContent(Element("coopItem")
+                        .setAttribute("ship", refs[ship])
+                        .setAttribute("index", index.toString())
+                        .setAttribute("name", item.name))
+                }
+            }
         }
     }
 
@@ -350,6 +368,14 @@ class ResourceSet() : Map<Resource, Int> {
             val amount: Int = upgradeElem.getAttributeValue("amount")!!.toInt()
             val system: String = upgradeElem.getAttributeValue("system")!!
             upgrades += EventSystemUpgrade(amount, system)
+        }
+        modifyPursuit = elem.getAttributeValue("modifyPursuit")?.toInt() ?: 0
+        for (itemElem in elem.getChildren("coopItem")) {
+            val index = itemElem.getAttributeValue("index").toInt()
+            val item = game.blueprintManager[itemElem.getAttributeValue("name")] as Blueprint
+            refs.asyncResolve(Ship::class.java, itemElem.getAttributeValue("ship")) { ship ->
+                coopItemsByShip.getOrPut(requireNotNull(ship)) { mutableMapOf() }[index] = item
+            }
         }
     }
 

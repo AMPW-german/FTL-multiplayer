@@ -30,6 +30,7 @@ data class RestoredCheckpoint(
     val eventRevision: Long,
     val rollbackNotice: String,
     val initialEventSeed: Int? = null,
+    internal val restoreEventWindows: ((HeadlessBattleRuntime) -> Unit)? = null,
 ) {
     fun createRuntime(): HeadlessBattleRuntime {
         val primarySeat = seats.singleOrNull { it.opponentIndex == null }
@@ -44,6 +45,7 @@ data class RestoredCheckpoint(
         }
         return HeadlessBattleRuntime(game, seatShips = seatShips).also {
             it.restoreEventRevision(eventRevision)
+            restoreEventWindows?.invoke(it)
             initialEventSeed?.let(game::replayCurrentBeaconEventHeadless)
         }
     }
@@ -78,7 +80,7 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
         encounterId: Long = 1,
         nextCampaignBallotId: Long = 1,
     ) {
-        require(runtime.isAtSafeBeacon()) { "Co-op checkpoints can only be saved at a stable beacon" }
+        require(!runtime.navigationJumpVisualActive) { "Cannot checkpoint during jump departure" }
         val mappings = runtime.checkpointSeatMappings()
         val mappedSeats = seats.map { seat ->
             if (seat.seatId !in mappings)
@@ -86,7 +88,7 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
             seat.copy(opponentIndex = mappings[seat.seatId])
         }
         save(
-            runtime.game.saveGameState(),
+            runtime.game.saveGameState(runtime::saveEventWindows),
             gameId,
             ownerSeatId,
             mappedSeats,
@@ -94,39 +96,6 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
             encounterId,
             nextCampaignBallotId,
             runtime.currentEventRevision(),
-        )
-    }
-
-    /** Save the rollback state captured before the session's opening event started. */
-    fun saveInitial(
-        runtime: HeadlessBattleRuntime,
-        gameId: String,
-        seats: List<CheckpointSeat>,
-        committedRevision: Long,
-        ownerSeatId: Int = 1,
-        encounterId: Long = 1,
-        nextCampaignBallotId: Long = 1,
-    ) {
-        val document = runtime.initialCheckpointDocument
-            ?: throw IllegalArgumentException("Runtime has no pre-event checkpoint state")
-        val eventSeed = runtime.initialCheckpointEventSeed
-            ?: throw IllegalArgumentException("Runtime has no opening event seed")
-        val mappings = runtime.checkpointSeatMappings()
-        val mappedSeats = seats.map { seat ->
-            if (seat.seatId !in mappings)
-                throw IllegalArgumentException("No runtime hull for checkpoint seat ${seat.seatId}")
-            seat.copy(opponentIndex = mappings[seat.seatId])
-        }
-        save(
-            document,
-            gameId,
-            ownerSeatId,
-            mappedSeats,
-            committedRevision,
-            encounterId,
-            nextCampaignBallotId,
-            0,
-            eventSeed,
         )
     }
 
@@ -139,7 +108,6 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
         encounterId: Long,
         nextCampaignBallotId: Long,
         eventRevision: Long,
-        initialEventSeed: Int? = null,
     ) {
         require(gameId.matches(Regex("[A-Za-z0-9-]{1,64}")))
         require(committedRevision >= 0)
@@ -170,7 +138,6 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
             seat.opponentIndex?.let { seatElement.setAttribute("opponentIndex", it.toString()) }
             root.addContent(seatElement)
         }
-        initialEventSeed?.let { root.setAttribute("initialEventSeed", it.toString()) }
         root.addContent(gameStateDocument.rootElement.clone())
         val temp = file.resolveSibling("${file.fileName}.tmp")
         Files.createDirectories(file.toAbsolutePath().parent)
@@ -195,7 +162,7 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
         val root = document.rootElement
         if (root.name != "coopCheckpoint")
             throw CheckpointCompatibilityException("Invalid co-op checkpoint root element")
-        if (root.getAttributeValue("version")?.toIntOrNull() != VERSION)
+        if ((root.getAttributeValue("version")?.toIntOrNull() ?: 0) !in 3..VERSION)
             throw CheckpointCompatibilityException("Unsupported co-op checkpoint version")
         val gameId = root.getAttributeValue("gameId")?.takeIf { it.matches(Regex("[A-Za-z0-9-]{1,64}")) }
             ?: throw CheckpointCompatibilityException("Invalid checkpoint game id")
@@ -242,8 +209,13 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
 
         val gameState = root.getChild("xftlSaveGame")
             ?: throw CheckpointCompatibilityException("Checkpoint has no game state")
+        var restoreEventWindows: ((HeadlessBattleRuntime) -> Unit)? = null
         val game = try {
-            InGameState.forHeadlessCoopCampaign(content, Document(gameState.clone()))
+            InGameState.forHeadlessCoopCampaign(content, Document(gameState.clone())) { _, refs ->
+                gameState.getChild("coopEvents")?.let { events ->
+                    restoreEventWindows = { it.restoreEventWindows(events, refs) }
+                }
+            }
         } catch (exception: Exception) {
             throw CheckpointCompatibilityException("Checkpoint game state cannot be loaded: ${exception.message}")
         }
@@ -258,10 +230,11 @@ class CoopCheckpointStore(private val file: Path, private val gameplayFingerprin
             eventRevision,
             "Restored committed checkpoint at revision $committedRevision; later progress may be rolled back.",
             initialEventSeed,
+            restoreEventWindows,
         )
     }
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
     }
 }

@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import xyz.znix.xftl.crew.Skill
 
-const val COOP_PROTOCOL_VERSION = 65
+const val COOP_PROTOCOL_VERSION = 66
 const val DEFAULT_COOP_PING_RGB = 0xFF59BF
 const val COOP_TARGET_AUTOFIRE_FLAG = 1L shl 62
 const val CAMPAIGN_WAIT_CHOICE_ID = "wait"
@@ -103,6 +103,7 @@ enum class CoopCommandKind {
     ACTIVATE_LOCKDOWN,
     ACTIVATE_CLOAKING,
     ACTIVATE_BATTERY,
+    DISMISS_CREW,
 }
 
 enum class CoopDifficulty {
@@ -815,6 +816,7 @@ sealed interface CoopMessage {
         val reason: String,
         val revision: Long,
     ) : CoopMessage
+    // Zero indicates no deadline; keep the field for wire compatibility.
     data class SeatReserved(val seatId: Int, val reconnectDeadlineMillis: Long) : CoopMessage
     data class SeatReclaimed(val gameId: String, val seatId: Int, val reconnectCredential: String) : CoopMessage
     data class CheckpointNotice(val committedRevision: Long, val notice: String) : CoopMessage
@@ -1147,7 +1149,9 @@ object CoopFrameCodec {
                             system.hackingPulseTimeRemaining?.let(out::writeFloat)
                             out.writeBoolean(system.hackedPoweredUp)
                             out.writeBoolean(system.hackedActive)
-                            require(system.cloakTimeRemaining?.let { it.isFinite() && it >= 0f } != false)
+                            require(system.cloakTimeRemaining?.let { it.isFinite() && it >= 0f } != false) {
+                                "Invalid cloak time remaining: ${system.cloakTimeRemaining}"
+                            }
                             out.writeBoolean(system.cloakTimeRemaining != null)
                             system.cloakTimeRemaining?.let(out::writeFloat)
                             require(system.cloakAnimationTimer?.let { it.isFinite() && it >= 0f } != false)

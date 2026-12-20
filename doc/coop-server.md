@@ -12,10 +12,9 @@ Run it with an explicit private bind address:
 ./gradlew runCoopServer -PcoopServerArgs="--bind 127.0.0.1 --port 3035 --build dev --ftl-dat ftl.dat --edition ae --max-sessions 4 --max-connections 12"
 ```
 
-Stable campaign boundaries are atomically checkpointed under
+Campaign starts, jump arrivals, and stable campaign boundaries are atomically checkpointed under
 `coop-checkpoints/`; override the directory with `--checkpoint-dir <path>`.
-A new or restarted campaign also writes a pre-opening-event checkpoint, so the
-host can leave safely even before that first event is resolved. Checkpoint files
+Jump checkpoints include the destination's open event, if any. Checkpoint files
 are not loaded at startup and do not consume session capacity while they sit on
 disk. When a captain claims a saved seat, the matching checkpoint is loaded and
 the session becomes live; when the host saves and leaves, the session becomes
@@ -34,8 +33,8 @@ of 256 KiB.
 
 `--max-sessions` and `--max-connections` are positive finite integers, defaulting
 to 4 and 12. They bound live sessions and connected peers separately. A live
-session that loses every connection still counts until its reconnect grace ends
-or the session is otherwise closed. For
+session that loses every connection keeps its seats reserved and still counts
+against the session limit while the server runs. For
 four fully occupied lobbies, use at least twelve connections; larger values
 allow more live sessions/peers but do not imply tested capacity. Each session has its
 own bounded state writer, runtime, campaign holds, and checkpoint namespace;
@@ -49,22 +48,20 @@ removed and the host closes the lobby for everyone, disconnecting the other
 captains after their session-ended notice is sent. After start, new joins are
 rejected. An explicit non-host leave is permanent: the server removes that
 seat, hull, and crew and broadcasts the departure to the remaining captains.
-When the host explicitly leaves, the server writes the current stable state if
-possible, otherwise uses the last committed checkpoint, ends the live session
-for everyone, disconnects the other captains after sending them the
-continuation ID, and returns that campaign ID to the host. Combat,
-event, and other uncommitted progress after that checkpoint is rolled back;
-the saved lobby is immediately available for captains to reclaim by name. If
-no committed checkpoint can be written or found, the host leave is rejected.
+When the host explicitly leaves, the server writes a fresh checkpoint even
+during combat or an open event. If a committed jump is in progress, the save is
+made at its destination. The server ends the live session and sends the
+continuation ID only after saving succeeds; if saving fails, the fleet stays
+connected instead of silently falling back to an older checkpoint.
 The host may instead restart the campaign while every captain is connected;
 restart creates a fresh runtime for the same seats and broadcasts a restart
-notice before resetting to the new pre-event checkpoint.
+notice before writing the new campaign's checkpoint.
 
-A transient disconnect is different from an explicit leave. A disconnected
-captain can reclaim their seat for 30 seconds using its separate, rotating
-credential. At reconnect timeout, connected captains vote to resume or end the
-session. Resuming removes every still-absent seat and its hull/crew; if the
-primary hull's owner is removed, a remaining allied hull becomes primary.
+A transient disconnect is different from an explicit leave. The campaign stays
+paused and disconnected captains can reclaim their seats without a time limit.
+Connected captains can keep waiting, or vote to resume without absent captains
+or end the campaign. Resuming removes every still-absent seat and its hull/crew;
+if the primary hull's owner is removed, a remaining allied hull becomes primary.
 Tactical pause ownership and majority release votes are server-coordinated.
 Weapon target orders and system, weapon, and drone power orders apply
 immediately during tactical and reconnect holds, with their resulting battle
@@ -120,8 +117,8 @@ This describes the backend contract only. The client hangar/setup screen and
 Ready/difficulty controls are not implemented here.
 
 Player names are unique case-insensitively within a campaign and remain fixed
-after start. To reclaim a disconnected live-session seat during its reconnect
-grace, or to continue a saved campaign, a captain sends the game/continuation
+after start. To reclaim a disconnected live-session seat or to continue a saved
+campaign, a captain sends the game/continuation
 ID (the campaign ID) and their player name; the server issues a fresh reconnect
 credential. Saved-campaign claims also receive the committed-revision rollback
 notice. Seats permanently removed before the host save cannot be reclaimed.
@@ -212,7 +209,7 @@ Owners can also recall those guests instantly when the session is safe;
 ordinary guest movement does not change crew ownership. Versioned
 checkpoint recovery has loopback coverage, including independent restores,
 fresh credentials, host-save continuation, permanent guest departure, restart,
-and opening-event rollback. Checkpoint persistence is enabled only when
+and restoring open events. Checkpoint persistence is enabled only when
 `--checkpoint-dir` is configured.
 
 The listener has no public discovery, encryption, NAT traversal, or remote

@@ -5,7 +5,7 @@ built on XFTL and running on the game's original `ftl.dat`. This branch aims
 to stay as close as possible to retail FTL, changing the rules only where
 multiplayer requires it.
 
-Current release: **v0.1.0** (early access).
+Current release: **v0.1.1** (early access).
 
 Co-op uses the stock eight-sector campaign, stock player ships, sectors,
 events, enemies and equipment.

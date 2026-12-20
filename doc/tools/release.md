@@ -28,13 +28,25 @@ wants three numbers, the first not 0.
   `FTL-Multiplayer` script in it, which starts the game with the Java beside
   it, to extract anywhere and run.
 
-Each is about 125 MB. `python3 tools/release/package.py <version> mac` (or
+The current Windows and Linux archives are about 55-58 MiB; sizes vary with
+the bundled runtime. `python3 tools/release/package.py <version> mac` (or
 `windows`, or `linux`) makes just one. Without a target, macOS makes all
 three packages, while Windows and Linux make the Windows and Linux packages.
 `windows-arm64` makes a zip for ARM64
 Windows, such as Windows in Parallels on an Apple Silicon Mac (the x64 one
 runs there too, but slowly, as Windows emulates Java and its JIT compiler
 for it). It isn't made by default, or offered on the site.
+
+## Automatic GitHub releases
+
+Pushing a `vX.Y.Z` tag that matches `xftlVersion` in `gradle.properties`
+triggers `.github/workflows/release.yml`. It runs the focused multiplayer
+tests, builds Windows and Linux packages on Ubuntu and a macOS package on
+macOS, then publishes the three artifacts with checksums as a GitHub
+Release. The workflow doesn't need `ftl.dat`; content integration tests
+that require the player's game data remain a local check. If generated app
+icons aren't available on the runner, packages use the platform's default
+icon.
 
 ## How they're made
 

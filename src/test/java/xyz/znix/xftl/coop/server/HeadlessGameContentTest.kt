@@ -46,9 +46,11 @@ import xyz.znix.xftl.sector.IEvent
 import xyz.znix.xftl.sector.GameMap
 import xyz.znix.xftl.sector.Sector
 import xyz.znix.xftl.systems.BackupBattery
+import xyz.znix.xftl.systems.Drones
 import xyz.znix.xftl.systems.MainSystem
 import xyz.znix.xftl.systems.Shields
 import xyz.znix.xftl.weapons.AbstractWeaponBlueprint
+import xyz.znix.xftl.weapons.DroneBlueprint
 import xyz.znix.xftl.weapons.IRoomTargetingWeapon
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -808,7 +810,6 @@ class HeadlessGameContentTest {
                 defaultHullId = loaded.defaultPlayerShipBlueprintId,
                 maxConnections = 5,
                 maxSessions = 2,
-                reconnectGraceMillis = 100,
             ).use { server ->
                 server.start()
                 val peers = List(5) { connect(server.localPort) }
@@ -1505,7 +1506,7 @@ class HeadlessGameContentTest {
     }
 
     @Test
-    fun hostCanLeaveDuringTheOpeningEventByRestoringTheInitialCheckpoint() {
+    fun hostLeavingDuringAnEventSavesCurrentProgressAndRestoresTheOpenEvent() {
         val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
         assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
 
@@ -1566,7 +1567,17 @@ class HeadlessGameContentTest {
 
                         val checkpointPath = checkpointDirectory.resolve("${lobby.gameId}.coop.xml")
                         assertTrue(Files.isRegularFile(checkpointPath))
-                        assertNotNull(openingRuntime?.headlessEventState())
+                        val runtime = requireNotNull(openingRuntime)
+                        val openEvent = requireNotNull(runtime.headlessEventState())
+                        val scrapAfterAutosave = runtime.game.player.scrap + 19
+                        runtime.game.player.scrap = scrapAfterAutosave
+
+                        // Block the temporary file to prove an existing checkpoint isn't treated as a successful save.
+                        Files.createDirectory(checkpointPath.resolveSibling("${checkpointPath.fileName}.tmp"))
+                        host.send(CoopMessage.LeaveGame)
+                        val failure = host.receiveIgnoringSessionNoise<CoopMessage.LeaveGameResult>()
+                        assertFalse(failure.accepted)
+                        assertEquals("CHECKPOINT_WRITE_FAILED", failure.reason)
 
                         host.send(CoopMessage.LeaveGame)
                         val result = host.receiveIgnoringSessionNoise<CoopMessage.LeaveGameResult>()
@@ -1576,17 +1587,17 @@ class HeadlessGameContentTest {
                         assertEquals("HOST_LEFT", guest.receiveIgnoringSessionNoise<CoopMessage.SessionEnded>().reason)
 
                         val saved = CoopCheckpointStore(checkpointPath, loaded.gameplayFingerprint).load(loaded.content)
-                        assertEquals(startedRevision, saved.committedRevision)
+                        assertTrue(saved.committedRevision >= startedRevision)
                         assertEquals(listOf(1, 2), saved.seats.map { it.seatId })
-                        assertNotNull(saved.initialEventSeed)
-                        assertNotNull(saved.createRuntime().headlessEventState())
+                        assertEquals(scrapAfterAutosave, saved.game.player.scrap)
+                        assertEquals(openEvent, saved.createRuntime().headlessEventState())
 
                         host.send(CoopMessage.RestoreSeatClaim(result.continuationGameId, "host"))
                         val reclaimed = host.receiveIgnoringSessionNoise<CoopMessage.SeatReclaimed>()
                         assertEquals(result.continuationGameId, reclaimed.gameId)
                         assertEquals(1, reclaimed.seatId)
                         val notice = host.receiveIgnoringSessionNoise<CoopMessage.CheckpointNotice>()
-                        assertEquals(startedRevision, notice.committedRevision)
+                        assertEquals(saved.committedRevision, notice.committedRevision)
                         host.receiveIgnoringSessionNoise<CoopMessage.GameStarted>()
                         val restoredEvent = host.receiveIgnoringSessionNoise<CoopMessage.CampaignEventState>()
                         assertTrue(restoredEvent.presentation.open)
@@ -1943,7 +1954,6 @@ class HeadlessGameContentTest {
                 runtimeFactory = loaded.coopRuntimeFactory(),
                 availableHullIds = loaded.playerShipBlueprintIds,
                 defaultHullId = loaded.defaultPlayerShipBlueprintId,
-                reconnectGraceMillis = 100,
             ).use { server ->
                 server.start()
                 connect(server.localPort).use { host ->
@@ -2095,6 +2105,94 @@ class HeadlessGameContentTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun invalidSnapshotClosesConnectionsWithoutStoppingTheListener() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            CoopServer(
+                InetAddress.getLoopbackAddress(), 0, "test-build", loaded.gameplayFingerprint,
+                runtimeFactory = safeCampaignRuntimeFactory(loaded) { runtime ->
+                    runtime.setHold(SimulationHold.TACTICAL, true)
+                    runtime.game.player.cloaking!!.timeRemaining = Float.NaN
+                },
+                availableHullIds = loaded.playerShipBlueprintIds,
+                defaultHullId = "PLAYER_SHIP_STEALTH",
+            ).use { server ->
+                server.start()
+                val hello = CoopMessage.Hello(COOP_PROTOCOL_VERSION, "test-build", loaded.gameplayFingerprint)
+                connect(server.localPort).use { host ->
+                    connect(server.localPort).use { guest ->
+                        listOf(host, guest).forEach {
+                            it.send(hello)
+                            it.receive<CoopMessage.HelloAccepted>()
+                        }
+                        host.send(CoopMessage.CreateLobby("host"))
+                        val lobby = host.receive<CoopMessage.LobbyCreated>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.JoinLobby(lobby.inviteCode, "guest"))
+                        guest.receive<CoopMessage.LobbyJoined>()
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        guest.send(CoopMessage.SetReady(true))
+                        host.receive<CoopMessage.LobbyState>()
+                        guest.receive<CoopMessage.LobbyState>()
+                        host.send(CoopMessage.StartLobby)
+
+                        for (peer in listOf(host, guest)) {
+                            var started = false
+                            while (true) {
+                                val message = CoopFrameCodec.read(peer.input) ?: break
+                                started = started || message is CoopMessage.GameStarted
+                            }
+                            assertTrue(started)
+                        }
+                    }
+                }
+                connect(server.localPort).use { nextHost ->
+                    nextHost.send(hello)
+                    nextHost.receive<CoopMessage.HelloAccepted>()
+                    nextHost.send(CoopMessage.CreateLobby("next-host"))
+                    nextHost.receive<CoopMessage.LobbyCreated>()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun combatDroneIICanLaunchAndSurvivesACheckpointDuringBattle() {
+        val path = Path.of(System.getenv("XFTL_DATAFILE") ?: "ftl.dat")
+        assumeTrue("Set XFTL_DATAFILE to a compatible stock archive", path.toFile().isFile)
+        HeadlessGameContent.load(path, enableAdvancedEdition = true).use { loaded ->
+            val runtime = createTestBattleRuntime(
+                loaded, "combat-drone-checkpoint",
+                listOf(CoopSeatLoadout(1, "PLAYER_SHIP_CIRCLE"), CoopSeatLoadout(2, loaded.defaultPlayerShipBlueprintId)),
+                Difficulty.NORMAL,
+            )
+            dismissHeadlessEvent(runtime)
+            val ship = runtime.game.player
+            val droneSystem = ship.droneSystems.single()
+            val blueprint = loaded.content.blueprintManager["COMBAT_2"] as DroneBlueprint
+            droneSystem.drones[0] = Drones.DroneInfo(blueprint)
+            droneSystem.energyLevels = maxOf(droneSystem.energyLevels, blueprint.power)
+            ship.purchasedReactorPower = ship.mainSystems.sumOf { it.energyLevels }
+            ship.updateAvailablePower()
+            ship.dronesCount = 2
+
+            val result = runtime.handleCommand(1, CoopMessage.Command(1, 1, 0, 0, CoopCommandKind.SET_DRONE_POWER, 1))
+            assertTrue(result.reason, result.accepted)
+            assertEquals(1, ship.dronesCount)
+            assertTrue(runtime.snapshot(1).ships.flatMap { it.drones }.any { it.blueprintId == "COMBAT_2" })
+
+            val store = CoopCheckpointStore(temporary.root.toPath().resolve("combat-drone.coop.xml"), loaded.gameplayFingerprint)
+            store.save(runtime, "combat-drone-checkpoint", listOf(CheckpointSeat(1, "host"), CheckpointSeat(2, "guest")), 1)
+            val restored = store.load(loaded.content).createRuntime()
+            assertTrue(restored.hasHostileBattle())
+            assertEquals(1, restored.game.player.dronesCount)
+            assertTrue(restored.snapshot(1).ships.flatMap { it.drones }.any { it.blueprintId == "COMBAT_2" && it.powered })
         }
     }
 
@@ -3087,7 +3185,7 @@ class HeadlessGameContentTest {
             val delegate = loaded.coopRuntimeFactory()
             var createdRuntime: HeadlessBattleRuntime? = null
             fun prepareRuntime(runtime: HeadlessBattleRuntime): HeadlessBattleRuntime =
-                prepareCampaignRuntime(runtime).also { createdRuntime = it }
+                prepareCampaignRuntime(runtime, keepEventHandler = true).also { createdRuntime = it }
             val campaignFactory = object : CoopRuntimeFactory {
                 override fun create(gameId: String, seatCount: Int): HeadlessBattleRuntime =
                     prepareRuntime(delegate.create(gameId, seatCount))
@@ -3150,7 +3248,8 @@ class HeadlessGameContentTest {
                         val choice = hostBallot.choices.first { it.choiceId.startsWith("beacon:") }
                         val targetIndex = choice.choiceId.split(":")[3].toInt()
                         val targetBeacon = createdRuntime!!.game.currentBeacon.sector.beacons[targetIndex]
-                        targetBeacon.event = createdRuntime!!.game.eventManager["NEUTRAL"].resolve()
+                        targetBeacon.event = createdRuntime!!.game.eventManager["START_GAME"].resolve()
+                        assertFalse(targetBeacon.visited)
                         targetBeacon.ship = null
                         targetBeacon.sectorHazards = emptyList()
                         targetBeacon.hunterEnvironment = null
@@ -3206,6 +3305,9 @@ class HeadlessGameContentTest {
                             Thread.sleep(5)
                         }
                         assertNotNull(savedCheckpoint)
+                        val restored = requireNotNull(savedCheckpoint).createRuntime()
+                        assertNotNull(restored.headlessEventState())
+                        assertEquals(targetIndex, restored.game.currentBeacon.sector.beacons.indexOf(restored.game.currentBeacon))
                     }
                 }
             }
@@ -3865,12 +3967,16 @@ class HeadlessGameContentTest {
         }
     }
 
-    private fun prepareCampaignRuntime(runtime: HeadlessBattleRuntime): HeadlessBattleRuntime {
+    private fun prepareCampaignRuntime(runtime: HeadlessBattleRuntime, keepEventHandler: Boolean = false): HeadlessBattleRuntime {
         val game = runtime.game
         game.opponents.forEach { it.hostile = false }
         dismissHeadlessEvent(runtime)
-        game.setHeadlessEventHandler(null)
-        game.currentBeacon = game.currentBeacon.sector.beacons.first { it.isExit }
+        if (!keepEventHandler)
+            game.setHeadlessEventHandler(null)
+        val exit = game.currentBeacon.sector.beacons.first { it.isExit }
+        if (keepEventHandler)
+            exit.visited = true
+        game.currentBeacon = exit
         runtime.advance(1.0 / 60.0)
         val snapshot = runtime.snapshot(1)
         runtime.survivingSeatIds().sorted().forEach { seatId ->

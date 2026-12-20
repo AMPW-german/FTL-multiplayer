@@ -57,7 +57,7 @@ class CoopPauseWindow(
 
     private fun confirmLeave(quitAfterwards: Boolean) {
         val message = if (isHost)
-            "Leave and save this fleet at its last stable checkpoint?\nEvery other captain will be disconnected."
+            "Save the current campaign and leave?\nEvery other captain will be disconnected."
         else
             "Leave permanently? Your ship and crew will be removed."
         val ui = game.shipUI

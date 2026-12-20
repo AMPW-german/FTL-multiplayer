@@ -187,7 +187,7 @@ class Cloaking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
 
         // Cut 20% from our cloak
         val previous = timeRemaining ?: return
-        timeRemaining = previous - duration * 0.20f
+        timeRemaining = (previous - duration * 0.20f).coerceAtLeast(0f)
     }
 
     override fun saveSystem(elem: Element, refs: ObjectRefs) {
@@ -196,7 +196,7 @@ class Cloaking(blueprint: SystemBlueprint) : MainSystem(blueprint) {
     }
 
     override fun loadSystem(elem: Element, refs: RefLoader) {
-        timeRemaining = SaveUtil.getTagFloatOrNull(elem, "timeRemaining")
+        timeRemaining = SaveUtil.getTagFloatOrNull(elem, "timeRemaining")?.coerceAtLeast(0f)
         animationTimer = SaveUtil.getTagFloat(elem, "animationTimer")
     }
 
