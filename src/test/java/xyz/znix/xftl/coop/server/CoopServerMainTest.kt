@@ -7,7 +7,8 @@ import org.junit.Test
 class CoopServerMainTest {
     @Test
     fun capacityOptionsUseFiniteDefaultsAndAcceptPositiveIntegers() {
-        val defaults = parseOptions(arrayOf("--bind", "127.0.0.1", "--port", "3035", "--build", "test"))
+        val defaults = parseOptions(arrayOf("--port", "3035", "--build", "test"))
+        assertEquals("0.0.0.0", defaults["bind"])
         assertEquals(
             DEFAULT_COOP_MAX_SESSIONS,
             positiveIntOption(defaults, "max-sessions", DEFAULT_COOP_MAX_SESSIONS),
@@ -57,8 +58,17 @@ class CoopServerMainTest {
     @Test
     fun unknownCapacityOptionIsRejected() {
         try {
-            parseOptions(arrayOf("--bind", "127.0.0.1", "--port", "3035", "--build", "test", "--max-sessions"))
+            parseOptions(arrayOf("--port", "3035", "--build", "test", "--max-sessions"))
             fail("Expected missing option value to be rejected")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test
+    fun editionOptionIsNotAccepted() {
+        try {
+            parseOptions(arrayOf("--port", "3035", "--build", "test", "--edition", "standard"))
+            fail("Expected --edition to be rejected")
         } catch (_: IllegalArgumentException) {
         }
     }

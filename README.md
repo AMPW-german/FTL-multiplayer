@@ -56,18 +56,22 @@ invite code. Stop the Gradle task to close the server and all instances.
 
 ### LAN or trusted VPN server
 
-Start the standalone server on the machine hosting the game, bound to a
-private LAN/VPN address:
+Start the standalone server on the machine hosting the game:
 
 ```sh
 BUILD_VERSION=$(sed -n 's/^xftlVersion=//p' gradle.properties)
-./gradlew runCoopServer -PcoopServerArgs="--bind 192.168.1.10 --port 3035 --build $BUILD_VERSION --ftl-dat /path/to/ftl.dat --edition ae"
+./gradlew runCoopServer -PcoopServerArgs="--port 3035 --build $BUILD_VERSION --ftl-dat /path/to/ftl.dat"
 ```
 
-Replace `192.168.1.10` with the server machine's private address. Every
-player starts the normal game, opens `Multiplayer`, and enters that address
-and port. The server and every client need their own compatible `ftl.dat`
-and matching build/content fingerprints.
+`--bind` defaults to `0.0.0.0` (all network interfaces). To limit access to a
+specific interface, add `--bind 192.168.1.10` with the server machine's private
+LAN/VPN address. `--build` is required and should match the game build; the
+example reads it from `gradle.properties`. `--ftl-dat` selects the FTL data
+archive and defaults to `ftl.dat` in the working directory. The server always
+uses the Advanced Edition. Every player starts the normal game, opens
+`Multiplayer`, and enters the server address and port. The server and every
+client need their own compatible `ftl.dat` and matching build/content
+fingerprints.
 
 The server is intended only for trusted LAN/VPN play. It has no encryption,
 NAT traversal, public discovery or matchmaking, and a reachable peer who

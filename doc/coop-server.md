@@ -1,16 +1,24 @@
 # Headless co-op server
 
-The server loads a local stock archive and constructs a headless XFTL campaign.
-Sessions begin at the stock empty starting beacon and process its event before
-combat starts. It does not initialize graphics or audio devices. `--ftl-dat`
-defaults to `ftl.dat` in the working directory; the gameplay fingerprint is
-calculated from the selected archive and edition.
+The server loads a local stock archive and constructs a headless XFTL campaign
+using the Advanced Edition. Sessions begin at the stock empty starting beacon
+and process its event before combat starts. It does not initialize graphics or
+audio devices. `--ftl-dat` defaults to `ftl.dat` in the working directory; the
+gameplay fingerprint is calculated from the loaded archive.
 
-Run it with an explicit private bind address:
+Run it on the host machine:
 
 ```sh
-./gradlew runCoopServer -PcoopServerArgs="--bind 127.0.0.1 --port 3035 --build dev --ftl-dat ftl.dat --edition ae --max-sessions 4 --max-connections 12"
+./gradlew runCoopServer -PcoopServerArgs="--port 3035 --build dev --ftl-dat /path/to/ftl.dat --max-sessions 4 --max-connections 12"
 ```
+
+`--port` and `--build` are required. Set `--build` to the game build version
+that clients use (for example, the `xftlVersion` value in `gradle.properties`).
+`--ftl-dat <path>` selects the local FTL data archive; it defaults to
+`ftl.dat` in the working directory. `--bind <address>` controls the network
+interface and defaults to `0.0.0.0`, which listens on all interfaces. For
+example, use `--bind 192.168.1.10` to listen only on that LAN interface. The
+edition is always Advanced Edition.
 
 Campaign starts, jump arrivals, and stable campaign boundaries are atomically checkpointed under
 `coop-checkpoints/`; override the directory with `--checkpoint-dir <path>`.
@@ -22,8 +30,7 @@ disk-only again. Each restored campaign reclaims seats independently. When
 captains end a campaign, a matching `.ended` marker prevents its last
 checkpoint from being restored.
 
-The optional `--edition` is `standard` or `ae` (default `ae`). `--final` is a
-development shortcut: new campaigns start in the sector before the last stand,
+`--final` is a development shortcut: new campaigns start in the sector before the last stand,
 which is topped up to at least six stores, and each fleet hull starts with
 100,000 scrap, one Vulcan, and two Flak I guns instead of its usual weapons.
 A legacy `--fingerprint` argument is accepted only if it matches the calculated value.

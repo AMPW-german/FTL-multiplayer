@@ -4,6 +4,8 @@ import java.net.InetAddress
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 
+private const val DEFAULT_COOP_BIND_ADDRESS = "0.0.0.0"
+
 fun main(args: Array<String>) {
     val options = parseOptions(args)
     val bind = InetAddress.getByName(options.getValue("bind"))
@@ -13,11 +15,9 @@ fun main(args: Array<String>) {
     val build = options.getValue("build")
     val maxConnections = positiveIntOption(options, "max-connections", DEFAULT_COOP_MAX_CONNECTIONS)
     val maxSessions = positiveIntOption(options, "max-sessions", DEFAULT_COOP_MAX_SESSIONS)
-    val edition = options.getOrDefault("edition", "ae")
-    require(edition == "ae" || edition == "standard") { "--edition must be 'standard' or 'ae'" }
     val content = HeadlessGameContent.load(
         Path.of(options.getOrDefault("ftl-dat", "ftl.dat")),
-        enableAdvancedEdition = edition == "ae",
+        enableAdvancedEdition = true,
     )
     options["fingerprint"]?.let {
         require(it == content.gameplayFingerprint) {
@@ -51,7 +51,7 @@ fun main(args: Array<String>) {
 
 internal fun parseOptions(args: Array<String>): Map<String, String> {
     val valueOptions = setOf(
-        "--bind", "--port", "--build", "--fingerprint", "--ftl-dat", "--edition", "--checkpoint-dir",
+        "--bind", "--port", "--build", "--fingerprint", "--ftl-dat", "--checkpoint-dir",
         "--max-sessions", "--max-connections",
     )
     val options = mutableMapOf<String, String>()
@@ -72,10 +72,11 @@ internal fun parseOptions(args: Array<String>): Map<String, String> {
         }
         index += 2
     }
-    val required = listOf("bind", "port", "build")
+    options.putIfAbsent("bind", DEFAULT_COOP_BIND_ADDRESS)
+    val required = listOf("port", "build")
     require(required.all(options::containsKey)) {
-        "Usage: --bind <address> --port <port> --build <version> [--ftl-dat <path>] " +
-                "[--edition standard|ae] [--fingerprint <sha256>] [--checkpoint-dir <path>] " +
+        "Usage: --port <port> --build <version> [--bind <address>] [--ftl-dat <path>] " +
+                "[--fingerprint <sha256>] [--checkpoint-dir <path>] " +
                 "[--max-sessions <positive-int>] [--max-connections <positive-int>] [--final]"
     }
     return options
