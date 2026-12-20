@@ -124,5 +124,5 @@ The multiplayer-specific guides are listed above. The remaining guides in
 
 # AI Disclaimer
 
-This mod was created using AI and only partially reviewed. It may or may not work properly for you. Use it at your own risk.
+This mod was created using AI. 
 It tries to replicate retail FTL with multiplayer adjustments where necessary.
