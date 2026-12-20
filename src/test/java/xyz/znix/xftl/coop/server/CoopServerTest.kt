@@ -817,14 +817,20 @@ class CoopServerTest {
             assertEquals("applied", mindResult.reason)
             assertEquals(droneResult.revision + 1, mindResult.revision)
             assertEquals(6, handled.get())
+            host.send(CoopMessage.Command(11, 1, 8, mindResult.revision, CoopCommandKind.ACTIVATE_BATTERY, 0))
+            val batteryResult = host.receive<CoopMessage.CommandResult>()
+            assertTrue(batteryResult.accepted)
+            assertEquals("applied", batteryResult.reason)
+            assertEquals(mindResult.revision + 1, batteryResult.revision)
+            assertEquals(7, handled.get())
             host.send(CoopMessage.ReleasePause)
             val resumed = host.receive<CoopMessage.PauseState>()
-            assertEquals(revision + 8, resumed.revision)
+            assertEquals(revision + 9, resumed.revision)
             val applied = host.receive<CoopMessage.CommandResult>()
             assertEquals(6L, applied.commandId)
             assertTrue(applied.accepted)
             assertEquals("applied", applied.reason)
-            assertEquals(7, handled.get())
+            assertEquals(8, handled.get())
         }
     }
 
