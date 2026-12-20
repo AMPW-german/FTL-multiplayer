@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-20: version 0.1.2 — Headless co-op server update
+
+### Changes
+
+- Default the headless co-op server to listen on all network interfaces and
+  always use Advanced Edition. Use `--bind` to restrict it to a specific
+  address.
+
 ## 2026-12-19: version 0.1.1 — Co-op reliability update
 
 ### Changes
