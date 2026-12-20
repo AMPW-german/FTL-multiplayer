@@ -121,3 +121,8 @@ The multiplayer-specific guides are listed above. The remaining guides in
   [Subset Games](https://subsetgames.com/). This project isn't made or
   endorsed by them and holds none of FTL's files: it runs on the `ftl.dat`
   of your own copy of FTL.
+
+# AI Disclaimer
+
+This mod was created using AI and only partially reviewed. It may or may not work properly for you. Use it at your own risk.
+It tries to replicate retail FTL with multiplayer adjustments where necessary.
